@@ -1,6 +1,10 @@
 /**
  * Phase 2.62 — Pipeline mutation + transition isolation harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   cases 1 (BD-05), 2 and 12 (BD-05 owner-derived, `28` §2), 17 (obsolete source check replaced, BD-03).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1.  pilot off: assignCandidate succeeds (legacy-compatible)
  *   2.  pilot A: assignCandidate stamps tenantId=A on
  *       candidate_workflow_assignments row
@@ -38,6 +42,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { WorkflowService } from '../../../src/pipeline/pipeline.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, candidateAssignmentTenants } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -140,18 +145,37 @@ async function main(): Promise<void> {
   const { tA, tB, appA, appB, assignA, assignB, progressA, progressB } = seed;
 
   const out: CaseResult[] = [];
+  // Phase 1.3 REV-043 (BD-05, `28` §2): "tenant X's assignment" = stamped X,
+  // or NULL-stamped with an owner (candidate, else workflow) in X. Returns
+  // the rows that are NOT tenant X's.
+  async function notOwnedBy(rows: any[], tenantId: string): Promise<string[]> {
+    const m = await candidateAssignmentTenants(url, rows.map((r) => r.id));
+    return rows.filter((r) => {
+      const t = m.get(r.id);
+      return !t || t.effective !== tenantId || (t.stamp !== null && t.stamp !== tenantId);
+    }).map((r) => r.id);
+  }
+  const principalA = await tenantPrincipal(url, tA);
 
   // 1 — pilot off: assignCandidate works (a fresh applicant must be unassigned;
   // seeded applicant is already on the workflow so we expect ALREADY_ASSIGNED).
   // Instead of failing, sanity-check: getWorkflowCandidates returns the seeded rows.
+  // Phase 1.3 REV-043 (BD-05): was "pilot off, no principal ⇒ reads succeed
+  // (unscoped union, count >= 2)". With no principal the policy now fails
+  // closed (asserted: 0 rows). The legacy-compatible read is the one a real
+  // request makes — inside a tenant-A principal frame, pilot off — and must
+  // still return >= 2 rows (a01 + the owner-derived aNN), all tenant A's.
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const cands = await svc.getWorkflowCandidates(WORKFLOW_ID);
-      out.push({ name: '1. pilot off: assignment reads succeed (legacy-compatible)',
-        ok: Array.isArray(cands) && cands.length >= 2, detail: `count=${cands.length}` });
+      const noPrincipal = await svc.getWorkflowCandidates(WORKFLOW_ID);
+      const cands: any[] = await asWorkflowPrincipal(principalA, () => svc.getWorkflowCandidates(WORKFLOW_ID));
+      const foreign = await notOwnedBy(cands, tA);
+      out.push({ name: '1. pilot off: no principal fails closed; tenant-A principal reads succeed (legacy-compatible)',
+        ok: Array.isArray(noPrincipal) && noPrincipal.length === 0 && Array.isArray(cands) && cands.length >= 2 && foreign.length === 0,
+        detail: `noPrincipal=${noPrincipal.length} principalA=${cands.length} notA=${foreign.length}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -166,9 +190,13 @@ async function main(): Promise<void> {
       const cands: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a'); return svc.getWorkflowCandidates(WORKFLOW_ID);
       });
-      out.push({ name: '2. pilot A reads: every returned assignment has tenantId=A',
-        ok: cands.length >= 1 && cands.every((c) => c.tenantId === tA),
-        detail: `count=${cands.length}` });
+      // Phase 1.3 REV-043 (BD-05, `28` §2): was `every c.tenantId === tA`.
+      // The NULL-stamped assignment of a tenant-A candidate is attributed to
+      // A (owner-derived); every row must still be tenant A's.
+      const foreign = await notOwnedBy(cands, tA);
+      out.push({ name: '2. pilot A reads: every returned assignment is tenant A\'s (stamped A or owner-derived A)',
+        ok: cands.length >= 1 && foreign.length === 0,
+        detail: `count=${cands.length} notA=${foreign.length}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -317,23 +345,42 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
-  // 12 — tenant A cannot mutate NULL-tenant legacy assignment in pilot mode
+  // 12 — NULL-tenant legacy assignment in pilot mode
+  // Phase 1.3 REV-043 (BD-05, `28` §2): was "tenant A cannot mutate the
+  // NULL-tenant legacy assignment (NotFound)". The row's candidate is tenant
+  // A's, so the policy attributes it to A (owner-derived, read-time, no
+  // rewrite; BD-09 not invoked). New expectation:
+  //   (a) tenant B is refused (ASSIGNMENT_NOT_FOUND) — the cross-tenant
+  //       guarantee the old case protected;
+  //   (b) tenant A passes the tenant gate (any outcome but NotFound, as in
+  //       case 7).
   await withFlags(PILOT, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      let threw = false;
+      let bBlocked = false;
+      try {
+        await withRequestContext({ requestId: newRequestId() }, async () => {
+          attach(tB, 'b');
+          await svc.advanceToStage(NULL_ASSIGN_ID, seed.stage2, 'actor');
+        });
+      } catch (err: any) {
+        bBlocked = /ASSIGNMENT_NOT_FOUND|Assignment not found/i.test((err?.message ?? '') + ' ' + JSON.stringify(err?.response ?? ''));
+      }
+      let aKind = '';
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           attach(tA, 'a');
           await svc.advanceToStage(NULL_ASSIGN_ID, seed.stage2, 'actor');
         });
+        aKind = 'success';
       } catch (err: any) {
-        threw = /ASSIGNMENT_NOT_FOUND|Assignment not found/i.test((err?.message ?? '') + ' ' + JSON.stringify(err?.response ?? ''));
+        const m = (err?.message ?? '') + ' ' + JSON.stringify(err?.response ?? '');
+        aKind = /ASSIGNMENT_NOT_FOUND|Assignment not found/i.test(m) ? 'tenant_blocked' : 'success_business_rule_or_other';
       }
-      out.push({ name: '12. tenant A cannot mutate NULL-tenant legacy assignment (NotFound)',
-        ok: threw, detail: threw ? 'NotFound' : 'UNEXPECTED' });
+      out.push({ name: '12. NULL-tenant legacy assignment of a tenant-A candidate: tenant B refused (NotFound); tenant A passes the tenant gate (owner-derived)',
+        ok: bBlocked && aKind !== 'tenant_blocked' && aKind !== '', detail: `B=${bBlocked ? 'NotFound' : 'UNEXPECTED'} A=${aKind}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -431,15 +478,43 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
-  // 17 — source-level: assignment.create stamps tenantData()
+  // 17 — source-level: every assignment.create site stamps a tenant
+  // Phase 1.3 REV-043 (obsolete source check, replaced — BD-03): was "every
+  // candidateWorkflowAssignment.create spreads tenantData()". Since Phase 1.2
+  // (B4) the create stamps the CANDIDATE's tenant explicitly (else the
+  // workflow's), never NULL because the pilot is off, never an implicit
+  // tenant. The equivalent check of the current mechanism:
+  //   (a) every create site (balanced-paren extraction, comments stripped)
+  //       writes `tenantId: assignmentTenant`;
+  //   (b) `assignmentTenant` is `candidateTenant ?? workflowTenant`, and
+  //       `candidateTenant` is `personTenantOf(candidate…)`;
+  //   (c) a candidate/workflow tenant mismatch is refused
+  //       (WORKFLOW.TENANT_MISMATCH).
+  // Behaviour is verified by the security suite (WF-ASSIGN-STAMP-01,
+  // WF-CONC-ASSIGN-01).
   const svcSrc = await fs.readFile(SVC_SRC, 'utf8');
   const stripped = svcSrc.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-  // Find candidateWorkflowAssignment.create(...) blocks (active code, comments
-  // stripped) and check each contains a `tenantData()` spread.
-  const createBlocks = stripped.match(/candidateWorkflowAssignment\.create\([\s\S]+?\}\)/g) ?? [];
-  const allStamped = createBlocks.length >= 1 && createBlocks.every((b) => /tenantData\(\)/.test(b));
-  out.push({ name: '17. source-level: every candidateWorkflowAssignment.create site spreads tenantData()',
-    ok: allStamped, detail: `creates=${createBlocks.length} stamped=${createBlocks.filter((b)=>/tenantData\(\)/.test(b)).length}` });
+  const createBlocks: string[] = [];
+  {
+    const re = /candidateWorkflowAssignment\.create\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(stripped))) {
+      let depth = 0, i = m.index + m[0].length - 1;
+      for (; i < stripped.length; i++) {
+        if (stripped[i] === '(') depth++;
+        else if (stripped[i] === ')') { depth--; if (depth === 0) break; }
+      }
+      createBlocks.push(stripped.slice(m.index, i + 1));
+    }
+  }
+  const stampRe = /tenantId:\s*assignmentTenant\b/;
+  const allStamped = createBlocks.length >= 1 && createBlocks.every((b) => stampRe.test(b));
+  const derivesFromCandidate = /const\s+candidateTenant\s*=\s*personTenantOf\(\s*candidate\b/.test(stripped)
+    && /const\s+assignmentTenant\s*=\s*candidateTenant\s*\?\?\s*workflowTenant\b/.test(stripped);
+  const refusesMismatch = /WORKFLOW\.TENANT_MISMATCH/.test(stripped);
+  out.push({ name: '17. source-level: every candidateWorkflowAssignment.create site stamps the candidate\'s tenant explicitly (was: spreads tenantData())',
+    ok: allStamped && derivesFromCandidate && refusesMismatch,
+    detail: `creates=${createBlocks.length} stamped=${createBlocks.filter((b) => stampRe.test(b)).length} fromCandidate=${derivesFromCandidate} mismatchRefused=${refusesMismatch}` });
 
   await fs.mkdir(OUT_DIR, { recursive: true });
   const passed = out.filter((c) => c.ok).length;

@@ -28,3 +28,38 @@ export function activeTenantWhere(
   const id = (caller?.tenantId ?? '').toString().trim();
   return id ? { tenantId: id } : {};
 }
+
+/**
+ * Phase 2 Package E (REV-047) — strict variant for routes that must never
+ * fall back to an empty predicate for a tenantless session.
+ *
+ *   • no caller (internal job / script)       → `{}` (unchanged)
+ *   • caller with a selected tenant           → `{ tenantId }`
+ *   • platform principal, no selected tenant  → `{}` (cross-tenant view;
+ *     platform authority comes from the PlatformAdmin row, BD-01/BD-03)
+ *   • any other tenantless session            → matches no row
+ */
+export function strictCallerTenantWhere(
+  caller: { tenantId?: string | null; agencyIsSystem?: boolean } | undefined | null,
+): Record<string, any> {
+  if (!caller) return {};
+  const id = (caller.tenantId ?? '').toString().trim();
+  if (id) return { tenantId: id };
+  if (caller.agencyIsSystem === true) return {};
+  return { tenantId: { in: [] } };
+}
+
+/**
+ * Same rules for a person row (applicant / employee) whose tenant is its own
+ * stamp or, when unstamped, its agency's tenant. Returned as an `AND` term so
+ * it never collides with an `OR` of the caller's own predicate.
+ */
+export function strictPersonTenantWhere(
+  caller: { tenantId?: string | null; agencyIsSystem?: boolean } | undefined | null,
+): Record<string, any> {
+  if (!caller) return {};
+  const id = (caller.tenantId ?? '').toString().trim();
+  if (id) return { AND: [{ OR: [{ tenantId: id }, { tenantId: null, agency: { tenantId: id } }] }] };
+  if (caller.agencyIsSystem === true) return {};
+  return { tenantId: { in: [] } };
+}

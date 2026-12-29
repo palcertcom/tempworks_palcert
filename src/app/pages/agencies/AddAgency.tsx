@@ -77,7 +77,9 @@ export function AddAgency() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  if (!canCreate('agencies')) {
+  // Phase 7A-RBAC (R-01): creating an agency is a System Admin operation that
+  // needs agencies:create; HR Manager keeps agency read/update only.
+  if (!(getCurrentUser()?.role === 'System Admin' && canCreate('agencies'))) {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground">
         <ShieldOff className="w-12 h-12 opacity-30" />

@@ -1,0 +1,7075 @@
+{
+  "generatedFrom": "src/**/*.controller.ts (static)",
+  "summary": {
+    "total": 449,
+    "publicAuth": 94,
+    "rolesOnly": 8,
+    "permissionOnly": 6,
+    "roleAndPermission": 279,
+    "platform": 62,
+    "systemAdminListedInRoles": 348,
+    "problems": []
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/agencies",
+      "handler": "AgenciesController.findAll",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "agencies:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/agencies/:id",
+      "handler": "AgenciesController.findOne",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "agencies:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/agencies/:id/users",
+      "handler": "AgenciesController.getUsers",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "agencies:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/agencies/:id/employees",
+      "handler": "AgenciesController.getEmployees",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "agencies:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/agencies/:id/stats",
+      "handler": "AgenciesController.getStats",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "agencies:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/agencies",
+      "handler": "AgenciesController.create",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "agencies:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/agencies/:id",
+      "handler": "AgenciesController.update",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "agencies:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/agencies/bulk-assign-unassigned-tenant",
+      "handler": "AgenciesController.bulkAssignUnassignedTenant",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:update"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/agencies/:id/permission-overrides",
+      "handler": "AgenciesController.listPermissionOverrides",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "agencies:manage-permissions"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/agencies/:id/permission-overrides",
+      "handler": "AgenciesController.setPermissionOverride",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:manage-permissions"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/agencies/:id/permission-overrides/:permission",
+      "handler": "AgenciesController.removePermissionOverride",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:manage-permissions"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/agencies/:id/logo",
+      "handler": "AgenciesController.uploadLogo",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "agencies:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/agencies/:id",
+      "handler": "AgenciesController.remove",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/agencies/:id/manager",
+      "handler": "AgenciesController.setManager",
+      "file": "src/agencies/agencies.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "agencies:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants",
+      "handler": "ApplicantsController.findAll",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "applicants:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/:id",
+      "handler": "ApplicantsController.findOne",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "applicants:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/:id/photo",
+      "handler": "ApplicantsController.photo",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "applicants:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/public/submit",
+      "handler": "ApplicantsController.publicSubmit",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/applicants",
+      "handler": "ApplicantsController.create",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id",
+      "handler": "ApplicantsController.update",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/photo",
+      "handler": "ApplicantsController.uploadPhoto",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/status",
+      "handler": "ApplicantsController.updateStatus",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/stage",
+      "handler": "ApplicantsController.setCurrentStage",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/owner",
+      "handler": "ApplicantsController.assignOwner",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/:id/approve",
+      "handler": "ApplicantsController.approveApplicant",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:approve"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/:id/reject",
+      "handler": "ApplicantsController.rejectApplicant",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:approve"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/:id/convert-to-candidate",
+      "handler": "ApplicantsController.convertLeadToCandidate",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:convert"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/agency",
+      "handler": "ApplicantsController.reassignAgency",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/:id/financial",
+      "handler": "ApplicantsController.getFinancialProfile",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/:id/financial",
+      "handler": "ApplicantsController.upsertFinancialProfile",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/:id/agency-history",
+      "handler": "ApplicantsController.getAgencyHistory",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/bulk-action",
+      "handler": "ApplicantsController.bulkAction",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "applicants:bulk-action"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/export/csv",
+      "handler": "ApplicantsController.exportCsv",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "applicants:export"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/applicants/export/xlsx",
+      "handler": "ApplicantsController.exportExcel",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "applicants:export"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/:id/convert",
+      "handler": "ApplicantsController.convertToEmployee",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:convert"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/applicants/:id",
+      "handler": "ApplicantsController.remove",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/delete-requests",
+      "handler": "ApplicantsController.getDeleteRequests",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/applicants/delete-requests/:requestId",
+      "handler": "ApplicantsController.reviewDeleteRequest",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "applicants:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/applicants/:id/delete-request",
+      "handler": "ApplicantsController.requestDelete",
+      "file": "src/applicants/applicants.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/application-drafts/mine",
+      "handler": "ApplicationDraftsController.getMine",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/application-drafts/mine",
+      "handler": "ApplicationDraftsController.saveMine",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/application-drafts/mine",
+      "handler": "ApplicationDraftsController.deleteMine",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/application-drafts/mine/submit",
+      "handler": "ApplicationDraftsController.submitMine",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/application-drafts/mine/photo",
+      "handler": "ApplicationDraftsController.uploadPhoto",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/application-drafts/mine/photo",
+      "handler": "ApplicationDraftsController.readPhoto",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/application-drafts/mine/documents/:docId/file",
+      "handler": "ApplicationDraftsController.readDocument",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/application-drafts/mine/photo",
+      "handler": "ApplicationDraftsController.deletePhoto",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/application-drafts/mine/documents",
+      "handler": "ApplicationDraftsController.uploadDocument",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/application-drafts/mine/documents/:docId",
+      "handler": "ApplicationDraftsController.deleteDocument",
+      "file": "src/application-drafts/application-drafts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User"
+      ],
+      "permissions": [
+        "applicants:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments",
+      "handler": "AppointmentsController.list",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments/types",
+      "handler": "AppointmentsController.types",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments/person",
+      "handler": "AppointmentsController.forPerson",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments/responsible-options",
+      "handler": "AppointmentsController.responsibleOptions",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/appointments",
+      "handler": "AppointmentsController.create",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments/:id",
+      "handler": "AppointmentsController.get",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/appointments/:id/history",
+      "handler": "AppointmentsController.history",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/appointments/:id",
+      "handler": "AppointmentsController.update",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/appointments/:id/complete",
+      "handler": "AppointmentsController.complete",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/appointments/:id/cancel",
+      "handler": "AppointmentsController.cancel",
+      "file": "src/appointments/appointments.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/attendance/employees",
+      "handler": "AttendanceController.listEmployees",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/attendance/export/excel",
+      "handler": "AttendanceController.exportExcel",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/attendance/employees/:employeeId",
+      "handler": "AttendanceController.getEmployeeAttendance",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/attendance",
+      "handler": "AttendanceController.upsert",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/attendance/bulk",
+      "handler": "AttendanceController.bulkUpsert",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/attendance/bulk-apply",
+      "handler": "AttendanceController.bulkApply",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/attendance/locked-periods",
+      "handler": "AttendanceController.listLockedPeriods",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/attendance/locked-periods",
+      "handler": "AttendanceController.lockPeriod",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Finance",
+        "HR Manager"
+      ],
+      "permissions": [
+        "attendance:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/attendance/locked-periods/:id",
+      "handler": "AttendanceController.unlockPeriod",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Finance",
+        "HR Manager"
+      ],
+      "permissions": [
+        "attendance:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/attendance/:id",
+      "handler": "AttendanceController.update",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/attendance/:id/attachments/:documentId",
+      "handler": "AttendanceController.removeAttachment",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/attendance/:id",
+      "handler": "AttendanceController.remove",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/attendance/:id/clear",
+      "handler": "AttendanceController.clear",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/attendance/employees/:employeeId/month/:year/:month",
+      "handler": "AttendanceController.resetEmployeeMonth",
+      "file": "src/attendance/attendance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "attendance:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "handler": "AuthController.login",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login-v2",
+      "handler": "AuthController.loginV2",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/switch-tenant",
+      "handler": "AuthController.switchTenant",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/logout",
+      "handler": "AuthController.logout",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/refresh",
+      "handler": "AuthController.refresh",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "handler": "AuthController.getMe",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/change-password",
+      "handler": "AuthController.changePassword",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/2fa/verify",
+      "handler": "AuthController.verifyTwoFactor",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/2fa/resend",
+      "handler": "AuthController.resendTwoFactor",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/2fa/enable",
+      "handler": "AuthController.enableTwoFactor",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/2fa/disable",
+      "handler": "AuthController.disableTwoFactor",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/activate",
+      "handler": "AuthController.activateAccount",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/forgot-password",
+      "handler": "AuthController.forgotPassword",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/reset-password",
+      "handler": "AuthController.resetPassword",
+      "file": "src/auth/auth.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/auth/admin/reset-password/:userId",
+      "handler": "AuthController.adminResetPassword",
+      "file": "src/auth/auth.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/auth/resend-activation/:userId",
+      "handler": "AuthController.resendActivation",
+      "file": "src/auth/auth.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup",
+      "handler": "BackupController.createBackup",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/direct-download",
+      "handler": "BackupController.directDownload",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/direct-history",
+      "handler": "BackupController.directHistory",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup",
+      "handler": "BackupController.findAll",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/status",
+      "handler": "BackupController.getStatus",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/schedule",
+      "handler": "BackupController.scheduleStatus",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/storage-purge",
+      "handler": "BackupController.runStoragePurge",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/preflight",
+      "handler": "BackupController.preflight",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/legacy-inventory",
+      "handler": "BackupController.listLegacyInventories",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/legacy-inventory",
+      "handler": "BackupController.legacyInventory",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/reconcile",
+      "handler": "BackupController.reconcile",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id",
+      "handler": "BackupController.findOne",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id/preview",
+      "handler": "BackupController.previewRestore",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/:id/verify",
+      "handler": "BackupController.verify",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/backup/:id/download",
+      "handler": "BackupController.download",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/backup/:id/restore",
+      "handler": "BackupController.restore",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/backup/:id",
+      "handler": "BackupController.deleteBackup",
+      "file": "src/backup/backup.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/company-profiles",
+      "handler": "CompanyProfilesController.list",
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer",
+        "Recruiter",
+        "Officer"
+      ],
+      "permissions": [
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/company-profiles/:id",
+      "handler": "CompanyProfilesController.get",
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "settings:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/company-profiles",
+      "handler": "CompanyProfilesController.create",
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/company-profiles/:id",
+      "handler": "CompanyProfilesController.update",
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/company-profiles/:id",
+      "handler": "CompanyProfilesController.remove",
+      "file": "src/company-profiles/company-profiles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/compliance/dashboard",
+      "handler": "ComplianceController.getDashboard",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "compliance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/compliance/alerts",
+      "handler": "ComplianceController.getAlerts",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "compliance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/compliance/expiring-documents",
+      "handler": "ComplianceController.getExpiringDocuments",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "compliance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/compliance/employees/:id",
+      "handler": "ComplianceController.getEmployeeCompliance",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "compliance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/compliance/generate-alerts",
+      "handler": "ComplianceController.generateAlerts",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "compliance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/compliance/alerts/:id",
+      "handler": "ComplianceController.updateAlert",
+      "file": "src/compliance/compliance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "compliance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/contracts/settings/document-types",
+      "handler": "ContractsAdminController.getDocumentTypes",
+      "file": "src/contracts/contracts-admin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/contracts/settings/document-types",
+      "handler": "ContractsAdminController.setDocumentTypes",
+      "file": "src/contracts/contracts-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/contracts/settings/run-status-sweep",
+      "handler": "ContractsAdminController.runStatusSweep",
+      "file": "src/contracts/contracts-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:employeeId/contracts",
+      "handler": "ContractsController.list",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:employeeId/contracts",
+      "handler": "ContractsController.create",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:employeeId/contracts/with-document",
+      "handler": "ContractsController.createWithDocument",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:employeeId/contracts/:contractId",
+      "handler": "ContractsController.update",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:employeeId/contracts/:contractId/with-document",
+      "handler": "ContractsController.updateWithDocument",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:employeeId/contracts/:contractId/end",
+      "handler": "ContractsController.endContract",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/:employeeId/contracts/:contractId",
+      "handler": "ContractsController.remove",
+      "file": "src/contracts/contracts.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/document-procurements",
+      "handler": "DocumentProcurementController.list",
+      "file": "src/document-procurement/document-procurement.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/document-procurements/requirements",
+      "handler": "DocumentProcurementController.requirements",
+      "file": "src/document-procurement/document-procurement.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/document-procurements",
+      "handler": "DocumentProcurementController.set",
+      "file": "src/document-procurement/document-procurement.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents",
+      "handler": "DocumentsController.findAll",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/expiring",
+      "handler": "DocumentsController.getExpiring",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/kpis",
+      "handler": "DocumentsController.getKpis",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/counters",
+      "handler": "DocumentsController.getCounters",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/entity/:entityType/:entityId",
+      "handler": "DocumentsController.findByEntity",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/:id",
+      "handler": "DocumentsController.findOne",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read",
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/:id/file",
+      "handler": "DocumentsController.streamFile",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:read",
+        "attendance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/bulk-download",
+      "handler": "DocumentsController.bulkDownload",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "documents:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/public/upload",
+      "handler": "DocumentsController.publicUpload",
+      "file": "src/documents/documents.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/documents/upload",
+      "handler": "DocumentsController.upload",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "documents:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/renew",
+      "handler": "DocumentsController.renew",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "documents:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/verify",
+      "handler": "DocumentsController.verify",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/revert-verification",
+      "handler": "DocumentsController.revertVerification",
+      "file": "src/documents/documents.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "documents:revert-verification"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/documents/:id",
+      "handler": "DocumentsController.update",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/archive",
+      "handler": "DocumentsController.archive",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/notifications/mute",
+      "handler": "DocumentsController.muteNotifications",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/documents/:id/notifications/mute",
+      "handler": "DocumentsController.unmuteNotifications",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/:id/unarchive",
+      "handler": "DocumentsController.unarchive",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "documents:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/documents/:id",
+      "handler": "DocumentsController.remove",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "documents:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/documents/type-permissions/:documentTypeId",
+      "handler": "DocumentsController.getDocTypePermissions",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "documents:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/documents/type-permissions/:documentTypeId/:roleId",
+      "handler": "DocumentsController.upsertDocTypePermission",
+      "file": "src/documents/documents.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "documents:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:employeeId/work-history",
+      "handler": "EmployeeWorkHistoryController.list",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:employeeId/work-history",
+      "handler": "EmployeeWorkHistoryController.create",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:employeeId/work-history/:entryId",
+      "handler": "EmployeeWorkHistoryController.update",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/:employeeId/work-history/:entryId",
+      "handler": "EmployeeWorkHistoryController.remove",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:employeeId/work-history/:entryId/attachments",
+      "handler": "EmployeeWorkHistoryController.addAttachment",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:employeeId/work-history/:entryId/attachments/:attachmentId/file",
+      "handler": "EmployeeWorkHistoryController.attachmentFile",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/:employeeId/work-history/:entryId/attachments/:attachmentId",
+      "handler": "EmployeeWorkHistoryController.removeAttachment",
+      "file": "src/employee-work-history/employee-work-history.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/kpis",
+      "handler": "EmployeesController.kpis",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees",
+      "handler": "EmployeesController.findAll",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/export/xlsx",
+      "handler": "EmployeesController.exportExcel",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id",
+      "handler": "EmployeesController.findOne",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/photo",
+      "handler": "EmployeesController.photo",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/agency-access",
+      "handler": "EmployeesController.listAgencyAccess",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:manage-agency-access"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees/:id/agency-access",
+      "handler": "EmployeesController.grantAgencyAccess",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:manage-agency-access"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:id/agency-access/:agencyId",
+      "handler": "EmployeesController.updateAgencyAccess",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:manage-agency-access"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/:id/agency-access/:agencyId",
+      "handler": "EmployeesController.revokeAgencyAccess",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:manage-agency-access"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/documents",
+      "handler": "EmployeesController.getDocuments",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/workflow",
+      "handler": "EmployeesController.getWorkflow",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/compliance",
+      "handler": "EmployeesController.getCompliance",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/certifications",
+      "handler": "EmployeesController.getCertifications",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/training",
+      "handler": "EmployeesController.getTraining",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/performance",
+      "handler": "EmployeesController.getPerformance",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Read Only"
+      ],
+      "permissions": [
+        "employees:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/employees/:id/financial-profile",
+      "handler": "EmployeesController.getFinancialProfile",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer",
+        "Read Only"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/employees",
+      "handler": "EmployeesController.create",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:id",
+      "handler": "EmployeesController.update",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:id/photo",
+      "handler": "EmployeesController.uploadPhoto",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:id/status",
+      "handler": "EmployeesController.updateStatus",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/:id/profile-lock",
+      "handler": "EmployeesController.setProfileLock",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "employees:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/:id",
+      "handler": "EmployeesController.remove",
+      "file": "src/employees/employees.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "employees:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/constants",
+      "handler": "FinanceController.getConstants",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance",
+      "handler": "FinanceController.findAll",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/export",
+      "handler": "FinanceController.exportExcel",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:export"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/totals/:entityType/:entityId",
+      "handler": "FinanceController.getTotals",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/person/:applicantId",
+      "handler": "FinanceController.getPersonRecords",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/finance/bulk/preview",
+      "handler": "FinanceController.bulkPreview",
+      "file": "src/finance/finance.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "finance:bulk-create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/finance/bulk",
+      "handler": "FinanceController.bulkConfirm",
+      "file": "src/finance/finance.controller.ts",
+      "category": "permission-only",
+      "roles": [],
+      "permissions": [
+        "finance:bulk-create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/bulk/:batchId",
+      "handler": "FinanceController.bulkGet",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/:id",
+      "handler": "FinanceController.findOne",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/:id/history",
+      "handler": "FinanceController.getHistory",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/finance",
+      "handler": "FinanceController.create",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/finance/:id",
+      "handler": "FinanceController.update",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/finance/:id/status",
+      "handler": "FinanceController.updateStatus",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:status"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/finance/:id",
+      "handler": "FinanceController.remove",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/finance/:id/deductions",
+      "handler": "FinanceController.addDeduction",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:status"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/finance/deductions/:deductionId",
+      "handler": "FinanceController.removeDeduction",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:status"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/finance/:id/attachments",
+      "handler": "FinanceController.addAttachment",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/finance/:id/attachments/:attachmentId/file",
+      "handler": "FinanceController.attachmentFile",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Recruiter"
+      ],
+      "permissions": [
+        "finance:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/finance/:id/attachments/:attachmentId",
+      "handler": "FinanceController.removeAttachment",
+      "file": "src/finance/finance.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "finance:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/public/jobs",
+      "handler": "PublicJobAdsController.findPublished",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/public/jobs/:slug",
+      "handler": "PublicJobAdsController.findBySlug",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/public/tenants/:tenant/jobs",
+      "handler": "PublicTenantJobAdsController.findPublished",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/public/tenants/:tenant/jobs/:slug",
+      "handler": "PublicTenantJobAdsController.findBySlug",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/job-ads/constants",
+      "handler": "JobAdsController.getConstants",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "job-ads:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/job-ads",
+      "handler": "JobAdsController.findAll",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "job-ads:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/job-ads/:id",
+      "handler": "JobAdsController.findOne",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "job-ads:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/job-ads",
+      "handler": "JobAdsController.create",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "job-ads:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/job-ads/:id",
+      "handler": "JobAdsController.update",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "job-ads:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/job-ads/:id",
+      "handler": "JobAdsController.remove",
+      "file": "src/job-ads/job-ads.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "job-ads:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/logs",
+      "handler": "LogsController.findAll",
+      "file": "src/logs/logs.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "logs:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/logs/stats",
+      "handler": "LogsController.getStats",
+      "file": "src/logs/logs.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "logs:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/logs",
+      "handler": "LogsController.clearLogs",
+      "file": "src/logs/logs.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "logs:delete"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/logs/:id",
+      "handler": "LogsController.deleteOne",
+      "file": "src/logs/logs.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "logs:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant-audit",
+      "handler": "TenantAuditController.list",
+      "file": "src/logs/tenant-audit.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "Compliance Officer"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant-audit/stats",
+      "handler": "TenantAuditController.stats",
+      "file": "src/logs/tenant-audit.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "Compliance Officer"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant-audit/retention-preview",
+      "handler": "TenantAuditController.retentionPreview",
+      "file": "src/logs/tenant-audit.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "Compliance Officer"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant-audit/export.csv",
+      "handler": "TenantAuditController.exportCsv",
+      "file": "src/logs/tenant-audit.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "Compliance Officer"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant-audit/:id",
+      "handler": "TenantAuditController.byId",
+      "file": "src/logs/tenant-audit.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin",
+        "Compliance Officer"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/document-digest/send-me",
+      "handler": "NotificationsAdminController.digestSendMe",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/document-digest/send-all",
+      "handler": "NotificationsAdminController.digestSendAll",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/document-digest/runs",
+      "handler": "NotificationsAdminController.digestRuns",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/document-digest/schedule",
+      "handler": "NotificationsAdminController.getDigestSchedule",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/notifications/admin/document-digest/schedule",
+      "handler": "NotificationsAdminController.setDigestSchedule",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/role-defaults",
+      "handler": "NotificationsAdminController.listRoleDefaults",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/admin/role-defaults/:roleId",
+      "handler": "NotificationsAdminController.getRoleDefaults",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/notifications/admin/role-defaults/:roleId",
+      "handler": "NotificationsAdminController.setRoleDefaults",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/maintenance",
+      "handler": "NotificationsAdminController.announceMaintenance",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/audit-alert",
+      "handler": "NotificationsAdminController.announceAuditAlert",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/bulk-job-result",
+      "handler": "NotificationsAdminController.announceBulkJobResult",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/admin/version-updated",
+      "handler": "NotificationsAdminController.announceVersionUpdate",
+      "file": "src/notifications/notifications-admin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications",
+      "handler": "NotificationsController.getNotifications",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/meta",
+      "handler": "NotificationsController.getMeta",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/unread-count",
+      "handler": "NotificationsController.getUnreadCount",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/notifications/:notificationId/read",
+      "handler": "NotificationsController.markAsRead",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/notifications/:notificationId/unread",
+      "handler": "NotificationsController.markAsUnread",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/notifications/read-all",
+      "handler": "NotificationsController.markAllAsRead",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/mark-all-read",
+      "handler": "NotificationsController.markAllAsReadPost",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/bulk-delete",
+      "handler": "NotificationsController.bulkDelete",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/bulk-mark-read",
+      "handler": "NotificationsController.bulkMarkRead",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/bulk-mark-unread",
+      "handler": "NotificationsController.bulkMarkUnread",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/notifications/:notificationId",
+      "handler": "NotificationsController.deleteOne",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/preferences",
+      "handler": "NotificationsController.getPreferences",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/notifications/preferences",
+      "handler": "NotificationsController.updatePreferences",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/notifications/preferences",
+      "handler": "NotificationsController.updatePreferencesPut",
+      "file": "src/notifications/notifications.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows",
+      "handler": "WorkflowController.listWorkflows",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/unassigned-candidates",
+      "handler": "WorkflowController.listUnassignedCandidates",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/:id",
+      "handler": "WorkflowController.getWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/:id/board",
+      "handler": "WorkflowController.getBoardView",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/:id/candidates",
+      "handler": "WorkflowController.getWorkflowCandidates",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/:id/stats",
+      "handler": "WorkflowController.getWorkflowStats",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows",
+      "handler": "WorkflowController.createWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/:id",
+      "handler": "WorkflowController.updateWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/:id/archive",
+      "handler": "WorkflowController.archiveWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/:id/copy",
+      "handler": "WorkflowController.copyWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/:id",
+      "handler": "WorkflowController.deleteWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/:id/access-users",
+      "handler": "WorkflowController.listAccessUsers",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/:id/access-users/:userId",
+      "handler": "WorkflowController.addAccessUser",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/:id/access-users/:userId",
+      "handler": "WorkflowController.removeAccessUser",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/:id/stages",
+      "handler": "WorkflowController.addStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/:id/stages/reorder",
+      "handler": "WorkflowController.reorderStages",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/stages/:stageId/details",
+      "handler": "WorkflowController.getWorkflowStageDetails",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/stages/:stageId",
+      "handler": "WorkflowController.updateStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/stages/:stageId",
+      "handler": "WorkflowController.deleteStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/assign",
+      "handler": "WorkflowController.assignCandidate",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/assign-bulk",
+      "handler": "WorkflowController.assignCandidatesBulk",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/candidate/:candidateId/assignments",
+      "handler": "WorkflowController.getCandidateAssignments",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/candidate/:candidateId/notes",
+      "handler": "WorkflowController.getCandidateNotes",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/candidate/:candidateId/assignments/:assignmentId",
+      "handler": "WorkflowController.removeCandidateAssignment",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/assign-employee",
+      "handler": "WorkflowController.assignEmployee",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflows/employee/:employeeId/assignments",
+      "handler": "WorkflowController.getEmployeeWorkflows",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/employee/:employeeId/current-stage",
+      "handler": "WorkflowController.setEmployeeCurrentStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/employee/:employeeId/stages/:stageId/approve",
+      "handler": "WorkflowController.approveEmployeeStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/employee/:employeeId/assignments/:workflowId",
+      "handler": "WorkflowController.removeEmployeeWorkflow",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/assignments/:assignmentId/advance",
+      "handler": "WorkflowController.advanceToStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/progress/:progressId",
+      "handler": "WorkflowController.updateProgress",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/progress/:progressId/complete",
+      "handler": "WorkflowController.completeStage",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/progress/:progressId/notes",
+      "handler": "WorkflowController.addNote",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/workflows/notes/:noteId",
+      "handler": "WorkflowController.deleteNote",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflows/progress/:progressId/flag",
+      "handler": "WorkflowController.toggleFlag",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflows/progress/:progressId/approve",
+      "handler": "WorkflowController.submitApproval",
+      "file": "src/pipeline/pipeline.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes/reminders",
+      "handler": "NoteRemindersController.listForOwner",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes/reminders/:id/history",
+      "handler": "NoteRemindersController.history",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/profile-notes/reminders/:id",
+      "handler": "NoteRemindersController.update",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile-notes/reminders/:id/complete",
+      "handler": "NoteRemindersController.complete",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile-notes/reminders/:id/cancel",
+      "handler": "NoteRemindersController.cancel",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes/:noteId/reminders",
+      "handler": "NoteRemindersController.listForNote",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes/:noteId/reminder-assignees",
+      "handler": "NoteRemindersController.assignees",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile-notes/:noteId/reminders",
+      "handler": "NoteRemindersController.create",
+      "file": "src/profile-notes/note-reminders.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes",
+      "handler": "ProfileNotesController.list",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile-notes",
+      "handler": "ProfileNotesController.create",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/profile-notes/:id",
+      "handler": "ProfileNotesController.update",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/profile-notes/:id",
+      "handler": "ProfileNotesController.remove",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile-notes/:id/attachments",
+      "handler": "ProfileNotesController.attach",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile-notes/attachments/:attachmentId/file",
+      "handler": "ProfileNotesController.attachmentFile",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/profile-notes/attachments/:attachmentId",
+      "handler": "ProfileNotesController.removeAttachment",
+      "file": "src/profile-notes/profile-notes.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin",
+      "handler": "RecycleBinController.findAll",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin/counts",
+      "handler": "RecycleBinController.getCounts",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin/:entityType/:id/related",
+      "handler": "RecycleBinController.getRelated",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin/:entityType/:id/preview-hard-delete",
+      "handler": "RecycleBinController.previewHardDelete",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/recycle-bin/:entityType/:id/restore",
+      "handler": "RecycleBinController.restoreRecord",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "recycle-bin:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/recycle-bin/:entityType/:id",
+      "handler": "RecycleBinController.hardDeleteRecord",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "recycle-bin:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/recycle-bin/cleanup/preview",
+      "handler": "RecycleBinController.cleanupPreview",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "recycle-bin:read"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/recycle-bin/cleanup/execute",
+      "handler": "RecycleBinController.cleanupExecute",
+      "file": "src/recycle-bin/recycle-bin.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "recycle-bin:create"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/reports/dashboard",
+      "handler": "ReportsController.getDashboard",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/reports/data-sources",
+      "handler": "ReportsController.getDataSources",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/reports",
+      "handler": "ReportsController.findAll",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/reports",
+      "handler": "ReportsController.create",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "reports:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/reports/preview",
+      "handler": "ReportsController.preview",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/reports/:id",
+      "handler": "ReportsController.findOne",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/reports/:id",
+      "handler": "ReportsController.update",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "reports:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/reports/:id",
+      "handler": "ReportsController.remove",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "reports:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/reports/:id/visibility",
+      "handler": "ReportsController.setVisibility",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/reports/:id/share",
+      "handler": "ReportsController.share",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/reports/:id/share/:userId",
+      "handler": "ReportsController.revoke",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/reports/:id/run",
+      "handler": "ReportsController.run",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "reports:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/reports/:id/export",
+      "handler": "ReportsController.exportReport",
+      "file": "src/reports/reports.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "reports:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/roles",
+      "handler": "RolesController.findAll",
+      "file": "src/roles/roles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Read Only"
+      ],
+      "permissions": [
+        "roles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/roles/permissions",
+      "handler": "RolesController.getPermissions",
+      "file": "src/roles/roles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/roles/permissions-matrix",
+      "handler": "RolesController.getPermissionsMatrix",
+      "file": "src/roles/roles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "roles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/roles/:id",
+      "handler": "RolesController.findOne",
+      "file": "src/roles/roles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "roles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/roles",
+      "handler": "RolesController.create",
+      "file": "src/roles/roles.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/roles/:id",
+      "handler": "RolesController.update",
+      "file": "src/roles/roles.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/roles/:id",
+      "handler": "RolesController.remove",
+      "file": "src/roles/roles.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "roles:delete"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/_platform/admin/grants",
+      "handler": "PlatformAdminController.grant",
+      "file": "src/saas/platform-admin/platform-admin.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/_platform/admin/grants/:userId",
+      "handler": "PlatformAdminController.revoke",
+      "file": "src/saas/platform-admin/platform-admin.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/_platform/admin/grants",
+      "handler": "PlatformAdminController.list",
+      "file": "src/saas/platform-admin/platform-admin.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "ALL",
+      "path": "/api/v1/saas/diagnostics/*",
+      "handler": "SaasDiagnosticsController.catchProduction",
+      "file": "src/saas/tenancy/diagnostics.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/saas/diagnostics/context",
+      "handler": "SaasDiagnosticsController.context",
+      "file": "src/saas/tenancy/diagnostics.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/saas/diagnostics/flags",
+      "handler": "SaasDiagnosticsController.flags_",
+      "file": "src/saas/tenancy/diagnostics.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/saas/diagnostics/tenant-resolution",
+      "handler": "SaasDiagnosticsController.resolution",
+      "file": "src/saas/tenancy/diagnostics.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings",
+      "handler": "SettingsController.findAll",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings",
+      "handler": "SettingsController.batchUpdate",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/public/form",
+      "handler": "SettingsController.getPublicFormSettings",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "GET",
+      "path": "/settings/vehicle",
+      "handler": "SettingsController.getVehicleSettings",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/vehicle/:key",
+      "handler": "SettingsController.updateVehicleSetting",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/job-types",
+      "handler": "SettingsController.findJobTypes",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/job-types",
+      "handler": "SettingsController.createJobType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/job-types/:id",
+      "handler": "SettingsController.updateJobType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/job-types/:id",
+      "handler": "SettingsController.deleteJobType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/transaction-types",
+      "handler": "SettingsController.findTransactionTypes",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/settings/transaction-types",
+      "handler": "SettingsController.createTransactionType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/transaction-types/:id",
+      "handler": "SettingsController.updateTransactionType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/work-history-event-types",
+      "handler": "SettingsController.findWorkHistoryEventTypes",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/settings/work-history-event-types",
+      "handler": "SettingsController.createWorkHistoryEventType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/work-history-event-types/:id",
+      "handler": "SettingsController.updateWorkHistoryEventType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/work-history-event-types/:id",
+      "handler": "SettingsController.deleteWorkHistoryEventType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/transaction-types/:id",
+      "handler": "SettingsController.deleteTransactionType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "Finance"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/document-types",
+      "handler": "SettingsController.findDocumentTypes",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/document-types/:id",
+      "handler": "SettingsController.findDocumentType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/settings/document-types",
+      "handler": "SettingsController.createDocumentType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/document-types/:id",
+      "handler": "SettingsController.updateDocumentType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/document-types/:id",
+      "handler": "SettingsController.deleteDocumentType",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/workflow-stages",
+      "handler": "SettingsController.findWorkflowStages",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/settings/workflow-stages",
+      "handler": "SettingsController.createWorkflowStage",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/workflow-stages/reorder",
+      "handler": "SettingsController.reorderWorkflowStages",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/workflow-stages/:id",
+      "handler": "SettingsController.updateWorkflowStage",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/workflow-stages/:id",
+      "handler": "SettingsController.deleteWorkflowStage",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "SUPER",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/branding",
+      "handler": "SettingsController.getBranding",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": true
+    },
+    {
+      "method": "POST",
+      "path": "/settings/branding/logo",
+      "handler": "SettingsController.uploadLogo",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/system-info",
+      "handler": "SettingsController.getSystemInfo",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/system-stats",
+      "handler": "SettingsController.getSystemStats",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/system-info",
+      "handler": "SettingsController.updateSystemInfo",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/notifications/expiry-reminder-days",
+      "handler": "SettingsController.getExpiryReminderDays",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/settings/notifications/expiry-reminder-days",
+      "handler": "SettingsController.setExpiryReminderDays",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/settings/notification-rules",
+      "handler": "SettingsController.findNotificationRules",
+      "file": "src/settings/settings.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/settings/notification-rules",
+      "handler": "SettingsController.createNotificationRule",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:create"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/settings/notification-rules/:id",
+      "handler": "SettingsController.updateNotificationRule",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "settings:update"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/settings/notification-rules/:id",
+      "handler": "SettingsController.deleteNotificationRule",
+      "file": "src/settings/settings.controller.ts",
+      "category": "platform",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "settings:delete"
+      ],
+      "platformOnly": "OPERATOR",
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/tenants/:id/memberships",
+      "handler": "TenantMembersController.list",
+      "file": "src/tenants/tenant-members.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants/:id/memberships",
+      "handler": "TenantMembersController.grant",
+      "file": "src/tenants/tenant-members.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/tenants/:id/memberships/:userId",
+      "handler": "TenantMembersController.revoke",
+      "file": "src/tenants/tenant-members.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/tenants/:id/memberships/:userId/role",
+      "handler": "TenantMembersController.setRole",
+      "file": "src/tenants/tenant-members.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/tenants",
+      "handler": "TenantsController.list",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/tenants/:id",
+      "handler": "TenantsController.get",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/tenants/:id/stats",
+      "handler": "TenantsController.stats",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants",
+      "handler": "TenantsController.create",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/tenants/:id",
+      "handler": "TenantsController.update",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants/:id/archive",
+      "handler": "TenantsController.archive",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants/:id/activate",
+      "handler": "TenantsController.activate",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/tenants/:id/restore",
+      "handler": "TenantsController.restore",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/tenants/:id",
+      "handler": "TenantsController.remove",
+      "file": "src/tenants/tenants.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/bulk-import",
+      "handler": "UsersController.bulkImport",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/bulk-export",
+      "handler": "UsersController.bulkExport",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/me",
+      "handler": "UsersController.getMe",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/profile",
+      "handler": "UsersController.updateProfile",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "users:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/preferences",
+      "handler": "UsersController.updatePreferences",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "users:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/me/profile",
+      "handler": "UsersController.updateMeProfile",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "users:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users",
+      "handler": "UsersController.findAll",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Read Only",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/:id",
+      "handler": "UsersController.findOne",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users",
+      "handler": "UsersController.create",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "Agency Manager"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/:id",
+      "handler": "UsersController.update",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PUT",
+      "path": "/users/:id/platform-admin-level",
+      "handler": "UsersController.setPlatformAdminLevel",
+      "file": "src/users/users.controller.ts",
+      "category": "roles-only",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/users/:id",
+      "handler": "UsersController.remove",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "users:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/:id/avatar",
+      "handler": "UsersController.avatar",
+      "file": "src/users/users.controller.ts",
+      "category": "public-auth",
+      "roles": [],
+      "permissions": [],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/me/photo",
+      "handler": "UsersController.uploadOwnPhoto",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/:id/photo",
+      "handler": "UsersController.uploadPhoto",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/:id/unlock",
+      "handler": "UsersController.unlockUser",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/:id/approve",
+      "handler": "UsersController.approveAgencyUser",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/:id/manager-override",
+      "handler": "UsersController.setManagerOverride",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/:id/activation-link",
+      "handler": "UsersController.getActivationLink",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/users/:id/permissions",
+      "handler": "UsersController.getUserPermissions",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "users:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/users/:id/permissions",
+      "handler": "UsersController.setPermission",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "users:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/users/:id/permissions/:permission",
+      "handler": "UsersController.removePermission",
+      "file": "src/users/users.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin"
+      ],
+      "permissions": [
+        "users:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles",
+      "handler": "VehiclesController.list",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/stats",
+      "handler": "VehiclesController.getStats",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/export/excel",
+      "handler": "VehiclesController.exportExcel",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "vehicles:export",
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/types",
+      "handler": "VehiclesController.listMaintenanceTypes",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/maintenance/types",
+      "handler": "VehiclesController.createMaintenanceType",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/vehicles/maintenance/types/:id",
+      "handler": "VehiclesController.updateMaintenanceType",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/maintenance/types/:id",
+      "handler": "VehiclesController.deleteMaintenanceType",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/records",
+      "handler": "VehiclesController.listMaintenance",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/records/export/excel",
+      "handler": "VehiclesController.exportMaintenanceExcel",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "vehicles:export",
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/records/export/pdf",
+      "handler": "VehiclesController.exportMaintenancePdf",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Finance",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "vehicles:export",
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/records/:id",
+      "handler": "VehiclesController.getMaintenance",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/maintenance/records",
+      "handler": "VehiclesController.createMaintenance",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/vehicles/maintenance/records/:id",
+      "handler": "VehiclesController.updateMaintenance",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/maintenance/records/:id",
+      "handler": "VehiclesController.deleteMaintenance",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/maintenance/records/:id/attachments",
+      "handler": "VehiclesController.uploadMaintenanceAttachment",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/maintenance/records/:id/attachments",
+      "handler": "VehiclesController.getMaintenanceAttachments",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/maintenance/attachments/:id",
+      "handler": "VehiclesController.deleteMaintenanceAttachment",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/workshops",
+      "handler": "VehiclesController.listWorkshops",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/workshops",
+      "handler": "VehiclesController.createWorkshop",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/workshops/:id",
+      "handler": "VehiclesController.getWorkshop",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/vehicles/workshops/:id",
+      "handler": "VehiclesController.updateWorkshop",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/workshops/:id",
+      "handler": "VehiclesController.deleteWorkshop",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/:id",
+      "handler": "VehiclesController.getOne",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles",
+      "handler": "VehiclesController.create",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/vehicles/:id",
+      "handler": "VehiclesController.update",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/:id",
+      "handler": "VehiclesController.remove",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/:vehicleId/drivers",
+      "handler": "VehiclesController.getDriverHistory",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/:vehicleId/drivers",
+      "handler": "VehiclesController.assignDriver",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/:vehicleId/drivers/:assignmentId",
+      "handler": "VehiclesController.unassignDriver",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/vehicles/:vehicleId/documents",
+      "handler": "VehiclesController.addDocument",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/vehicles/:vehicleId/documents/:docId/file",
+      "handler": "VehiclesController.documentFile",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "permissions": [
+        "vehicles:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/vehicles/:vehicleId/documents/:docId",
+      "handler": "VehiclesController.updateDocument",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/vehicles/:vehicleId/documents/:docId",
+      "handler": "VehiclesController.deleteDocument",
+      "file": "src/vehicles/vehicles.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "permissions": [
+        "vehicles:delete"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/stages",
+      "handler": "WorkflowController.getStages",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/overview",
+      "handler": "WorkflowController.getOverview",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/stages/:stageId/people",
+      "handler": "WorkflowController.getStageDetails",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/analytics",
+      "handler": "WorkflowController.getAnalytics",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/timeline/:employeeId",
+      "handler": "WorkflowController.getTimeline",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflow/employees/:id/workflow-stage/:stageId",
+      "handler": "WorkflowController.updateEmployeeWorkflowStage",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflow/employees/:id/current-stage",
+      "handler": "WorkflowController.setEmployeeCurrentStage",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/work-permits",
+      "handler": "WorkflowController.getWorkPermits",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflow/work-permits",
+      "handler": "WorkflowController.createWorkPermit",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflow/work-permits/:id",
+      "handler": "WorkflowController.updateWorkPermit",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "GET",
+      "path": "/workflow/visas",
+      "handler": "WorkflowController.getVisas",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Read Only"
+      ],
+      "permissions": [
+        "workflow:read"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "POST",
+      "path": "/workflow/visas",
+      "handler": "WorkflowController.createVisa",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "workflow:create"
+      ],
+      "platformOnly": null,
+      "public": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/workflow/visas/:id",
+      "handler": "WorkflowController.updateVisa",
+      "file": "src/workflow/workflow.controller.ts",
+      "category": "role-and-permission",
+      "roles": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "permissions": [
+        "workflow:update"
+      ],
+      "platformOnly": null,
+      "public": false
+    }
+  ]
+}

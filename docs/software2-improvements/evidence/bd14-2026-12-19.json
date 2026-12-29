@@ -1,0 +1,181 @@
+{
+  "date": "2026-12-19",
+  "baseline": "fb13d621318abf28aeb54cd2aaf91a75ba8d89a7",
+  "before": {
+    "lockSHA256": {
+      "package-lock.json": "86dff56287c77c1620657e8ef6e0e3fdc5651db92aea08a60d7bd62df53e59c5",
+      "backend/package-lock.json": "d9d195fc5c16c063d6118cab9cef934355d248b31852ead23f7380ac8a451734"
+    },
+    "frontend-runtime": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "uniqueAdvisories": 0,
+      "advisories": {}
+    },
+    "frontend-full": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "uniqueAdvisories": 0,
+      "advisories": {}
+    },
+    "backend-runtime": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 15,
+        "high": 1,
+        "critical": 0,
+        "total": 16
+      },
+      "uniqueAdvisories": 18,
+      "advisories": {
+        "GHSA-2g4f-4pwh-qvx6": "ajv",
+        "GHSA-36xv-jgw5-4q75": "@nestjs/core",
+        "GHSA-4mjr-xmp4-gh2g": "qs",
+        "GHSA-5v7r-6r5c-r473": "file-type",
+        "GHSA-6pq8-jhm2-2vcw": "qs",
+        "GHSA-7q85-xj36-vmfc": "adm-zip",
+        "GHSA-8238-w5pm-2374": "adm-zip",
+        "GHSA-c6fg-446q-cg94": "adm-zip",
+        "GHSA-c6wh-w8c3-cv3g": "glob",
+        "GHSA-j47w-4g3g-c36v": "file-type",
+        "GHSA-j5f4-cc29-5x44": "adm-zip",
+        "GHSA-p634-w6r4-rjp2": "adm-zip",
+        "GHSA-q8mj-m7cp-5q26": "qs",
+        "GHSA-rcw4-f5rp-g42v": "adm-zip",
+        "GHSA-vwc7-r8mq-g2x9": "adm-zip",
+        "GHSA-w5hq-g745-h8pq": "uuid",
+        "GHSA-x5fp-wj9c-mxmx": "qs",
+        "GHSA-xcpc-8h2w-3j85": "adm-zip"
+      }
+    },
+    "backend-full": {
+      "packages": {
+        "info": 0,
+        "low": 3,
+        "moderate": 22,
+        "high": 2,
+        "critical": 0,
+        "total": 27
+      },
+      "uniqueAdvisories": 25,
+      "advisories": {
+        "GHSA-2g4f-4pwh-qvx6": "ajv",
+        "GHSA-36xv-jgw5-4q75": "@nestjs/core",
+        "GHSA-38r7-794h-5758": "webpack",
+        "GHSA-3g3m-2fjr-6pw4": "glob",
+        "GHSA-4mjr-xmp4-gh2g": "qs",
+        "GHSA-52f5-9888-hmc6": "tmp",
+        "GHSA-5v7r-6r5c-r473": "file-type",
+        "GHSA-6pq8-jhm2-2vcw": "qs",
+        "GHSA-7q85-xj36-vmfc": "adm-zip",
+        "GHSA-8238-w5pm-2374": "adm-zip",
+        "GHSA-8fgc-7cc6-rx7x": "webpack",
+        "GHSA-c6fg-446q-cg94": "adm-zip",
+        "GHSA-c6wh-w8c3-cv3g": "glob",
+        "GHSA-c859-jr93-m5j4": "minimatch",
+        "GHSA-g3hv-75wg-m249": "minimatch",
+        "GHSA-j47w-4g3g-c36v": "file-type",
+        "GHSA-j5f4-cc29-5x44": "adm-zip",
+        "GHSA-p634-w6r4-rjp2": "adm-zip",
+        "GHSA-ph9p-34f9-6g65": "tmp",
+        "GHSA-q8mj-m7cp-5q26": "qs",
+        "GHSA-rcw4-f5rp-g42v": "adm-zip",
+        "GHSA-vwc7-r8mq-g2x9": "adm-zip",
+        "GHSA-w5hq-g745-h8pq": "uuid",
+        "GHSA-x5fp-wj9c-mxmx": "qs",
+        "GHSA-xcpc-8h2w-3j85": "adm-zip"
+      }
+    }
+  },
+  "after": {
+    "lockSHA256": {
+      "package-lock.json": "86dff56287c77c1620657e8ef6e0e3fdc5651db92aea08a60d7bd62df53e59c5",
+      "backend/package-lock.json": "1b7a7d4a0becd779907fb4929f2dd1d97c0b272fc83d7ca4eef24effa5274dcf"
+    },
+    "frontend-runtime": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "uniqueAdvisories": 0,
+      "advisories": {}
+    },
+    "frontend-full": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "uniqueAdvisories": 0,
+      "advisories": {}
+    },
+    "backend-runtime": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 13,
+        "high": 0,
+        "critical": 0,
+        "total": 13
+      },
+      "uniqueAdvisories": 5,
+      "advisories": {
+        "GHSA-36xv-jgw5-4q75": "@nestjs/core",
+        "GHSA-5v7r-6r5c-r473": "file-type",
+        "GHSA-c6wh-w8c3-cv3g": "glob",
+        "GHSA-j47w-4g3g-c36v": "file-type",
+        "GHSA-w5hq-g745-h8pq": "uuid"
+      }
+    },
+    "backend-full": {
+      "packages": {
+        "info": 0,
+        "low": 0,
+        "moderate": 16,
+        "high": 0,
+        "critical": 0,
+        "total": 16
+      },
+      "uniqueAdvisories": 8,
+      "advisories": {
+        "GHSA-36xv-jgw5-4q75": "@nestjs/core",
+        "GHSA-3g3m-2fjr-6pw4": "glob",
+        "GHSA-5v7r-6r5c-r473": "file-type",
+        "GHSA-c6wh-w8c3-cv3g": "glob",
+        "GHSA-c859-jr93-m5j4": "minimatch",
+        "GHSA-g3hv-75wg-m249": "minimatch",
+        "GHSA-j47w-4g3g-c36v": "file-type",
+        "GHSA-w5hq-g745-h8pq": "uuid"
+      }
+    }
+  },
+  "manualMulter1": {
+    "before": "1.4.5-lts.2",
+    "after": "absent",
+    "negativeControlsRejected": [
+      "direct",
+      "nested",
+      "alias"
+    ]
+  }
+}

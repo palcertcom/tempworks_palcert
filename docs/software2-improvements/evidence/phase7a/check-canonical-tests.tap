@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: CHECK-CANON-01 flattened nested AND (dump/restore form) is the same constraint
+ok 1 - CHECK-CANON-01 flattened nested AND (dump/restore form) is the same constraint
+  ---
+  duration_ms: 1.24557
+  type: 'test'
+  ...
+# Subtest: CHECK-CANON-02 a changed literal is still a different constraint
+ok 2 - CHECK-CANON-02 a changed literal is still a different constraint
+  ---
+  duration_ms: 0.39667
+  type: 'test'
+  ...
+# Subtest: CHECK-CANON-03 AND vs OR, operand order and mixed grouping still differ
+ok 3 - CHECK-CANON-03 AND vs OR, operand order and mixed grouping still differ
+  ---
+  duration_ms: 0.268707
+  type: 'test'
+  ...
+# Subtest: CHECK-CANON-04 AND inside a quoted literal is not an operator
+ok 4 - CHECK-CANON-04 AND inside a quoted literal is not an operator
+  ---
+  duration_ms: 0.098378
+  type: 'test'
+  ...
+# Subtest: CHECK-CANON-05 NOT VALID is preserved
+ok 5 - CHECK-CANON-05 NOT VALID is preserved
+  ---
+  duration_ms: 0.073292
+  type: 'test'
+  ...
+# Subtest: CHECK-CANON-06 canonical form is idempotent for every expected CHECK
+ok 6 - CHECK-CANON-06 canonical form is idempotent for every expected CHECK
+  ---
+  duration_ms: 5.3373
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 283.749026

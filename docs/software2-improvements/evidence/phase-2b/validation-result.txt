@@ -1,0 +1,21 @@
+Phase 2B: static, build and localization validation
+
+Run inside both release gates (gate-pg18-summary.txt, gate-pg16-summary.txt) on the final code, plus saas:validate separately:
+1. backend: npx tsc --noEmit (gate step 02) -> exit 0
+2. backend: npm run build (gate step 03) -> exit 0
+3. frontend: tsc (gate step 04) -> exit 0
+4. frontend: vite build (gate step 05) -> exit 0
+5. static checks (gate step 06): 28 PASS, 0 FAIL, including i18n key/literal/backend checks, rbac, superuser,
+   tenant and reports-phase-a ... e checks
+6. api-error localization: 183 passed, 0 failed; the new or reused codes REPORT.TENANT_CONTEXT_REQUIRED,
+   FINANCE.PLATFORM_AUDIT_UNAVAILABLE, TENANT.SELECTION_NOT_AUTHORIZED and VALIDATION.INVALID are present in
+   en, ar, de, sk, ru, tr (errors.json)
+7. mutation-body guard (gate step 07): 36 controllers (was 35: + PlatformFinancialReviewController, GET only),
+   180 @Body parameters on mutation routes, unchanged; OK
+8. runner self-tests (gate step 08): 187 pure self-tests pass; manifest 961 declared / 961 found
+9. backend: npm run saas:validate -> exit 0; all 6 suites passed (feature-flags 6, als-context 7, rls-helpers 7,
+   tenant-scoped-models 5, tenant-aware-job-processor 3, reports-scaffolding 41)
+10. browser locale coverage (P2BBR-07): page, navigation and error texts present in all six locales (plural forms
+    per language: ar six, sk/ru four)
+
+Diff hygiene: evidence/phase-2b/diff-check.txt.

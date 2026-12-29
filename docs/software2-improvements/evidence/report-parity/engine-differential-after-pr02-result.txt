@@ -1,0 +1,17 @@
+# Doc 105 test 77 after PR-02 (fresh synthetic fixture, in-process, tenant A)
+node --test exit 0
+RESULT D105-PARITY-SOURCES-01 PASS 
+NOTES D105-PARITY-SOURCES-01 totals legacy/safe: employees 13/13, applicants 17/17, agencies 3/3, documents 37/37, compliance_alerts 2/2, work_permits 0/0 | totals legacy/safe: visas 0/0, employees_documents 38/38, employees_work_permits 13/13, employees_compliance 14/14, applicants_documents 17/17, applicants_compliance 17/17 | totals legacy/safe: employees_visas 13/13, applicants_visas 17/17, employees_agencies 13/13, documents_with_type 37/37, employees_documents_type 38/38, vehicles 1/1 | totals legacy/safe: workshops 0/0, attendance 2/2, finance 1/1, workflows 5/5, job_ads 0/0, maintenance_records 0/0
+RESULT D105-PR01-SOFT-DELETED-AGENCY-01 PASS 
+RESULT D105-PR02-NULL-STAMPED-ROW-01 PASS 
+RESULT D105-PR02-NULL-STAMPED-JOINED-ROW-01 PASS 
+RESULT D105-PR02-NEVER-WIDER-01 PASS 
+RESULT D105-PR02-BUILDER-NEVER-WIDER-01 PASS 
+RESULT D105-PARITY-AGENCY-SCOPE OBSERVED 
+OBSERVED D105-PARITY-AGENCY-SCOPE {"legacy":["PA1","PA2","PGRANT","PNULL"],"safeWithAgencyA2":["PA2"],"safeWithAgencyA1":["PA1","PGRANT","PNULL"],"safeWithoutUserContext":["PA1","PA2","PGRANT","PNULL"]}
+RESULT D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE OBSERVED 
+OBSERVED D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE {"legacy":3,"safeWithAgencyA1":1}
+RESULT D105-PR04-UNKNOWN-COLUMN-01 PASS 
+RESULT D105-PR05-COLUMN-HEADINGS-01 PASS 
+RESULT D105-PARITY-EMPTY-COLUMNS OBSERVED 
+OBSERVED D105-PARITY-EMPTY-COLUMNS {"legacyCount":17,"safeCount":17,"onlyLegacy":["id:string"],"onlySafe":["id:uuid"]}

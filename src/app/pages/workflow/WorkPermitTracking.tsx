@@ -11,7 +11,7 @@ export function WorkPermitTracking() {
   const { t } = useTranslation('pages');
   const navigate = useNavigate();
   const workPermitDrivers = mockDrivers.filter(d =>
-    d.currentStage === 'work_permit' || d.currentStage === 'visa_application'
+    d.currentStage === 'work_permit_application' || d.currentStage === 'visa_application'
   );
 
   return (

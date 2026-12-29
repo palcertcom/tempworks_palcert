@@ -1,0 +1,4322 @@
+{
+  "before": [
+    {
+      "name": "review-all",
+      "size": 10000,
+      "statements": 4,
+      "parts": [
+        {
+          "ms": 98.884,
+          "indexLoops": 74724,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 129.995,
+          "indexLoops": 87072,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 377.45,
+          "indexLoops": 325404,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sharedHits": 651167,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sort": "quicksort",
+              "sharedHits": 651167,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 651167,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 181582,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 15300,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 15300,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 15300,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7650,
+              "rowsPerLoop": 1,
+              "sharedHits": 15300,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 63552,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 61200,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 61200,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15300,
+              "rowsPerLoop": 1,
+              "sharedHits": 30600,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 63552,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 63552,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15888,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 94.472,
+          "indexLoops": 80541,
+          "nodes": [
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 161442,
+              "tempWrites": 0
+            },
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 161442,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 160392,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 160392,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 359,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 80016,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 80016,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 20004,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 92,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 92,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 92,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 92,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 23,
+              "rowsPerLoop": 1,
+              "sharedHits": 46,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "review-conflicts",
+      "size": 10000,
+      "statements": 4,
+      "parts": [
+        {
+          "ms": 95.392,
+          "indexLoops": 74724,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 138.201,
+          "indexLoops": 99420,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 199198,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sort": "quicksort",
+              "sharedHits": 199198,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 199198,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 115.308,
+          "indexLoops": 87072,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sort": "quicksort",
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 174502,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 132.425,
+          "indexLoops": 91663,
+          "nodes": [
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 185743,
+              "tempWrites": 0
+            },
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 185743,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 184793,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 184793,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 151864,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 149806,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 40008,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 10002,
+              "rowsPerLoop": 1,
+              "sharedHits": 20004,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 38832,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9708,
+              "rowsPerLoop": 1,
+              "sharedHits": 19416,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 31776,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7944,
+              "rowsPerLoop": 1,
+              "sharedHits": 15888,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 2058,
+              "rowsPerLoop": 5,
+              "sharedHits": 2058,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 16464,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 16464,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 4116,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "review-tenant",
+      "size": 10000,
+      "statements": 4,
+      "parts": [
+        {
+          "ms": 74.235,
+          "indexLoops": 74124,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 148606,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sort": "quicksort",
+              "sharedHits": 148606,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 148606,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 1184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 87.673,
+          "indexLoops": 86472,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 173302,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sort": "quicksort",
+              "sharedHits": 173302,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 173302,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 8232,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2058,
+              "rowsPerLoop": 1,
+              "sharedHits": 4116,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 1184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 325.849,
+          "indexLoops": 318860,
+          "nodes": [
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 638079,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sort": "quicksort",
+              "sharedHits": 638079,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sharedHits": 638079,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sharedHits": 179198,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 1184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 9706,
+              "rowsPerLoop": 1,
+              "sharedHits": 19412,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 61184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 61184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 61184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 61184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 61184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 15296,
+              "rowsPerLoop": 1,
+              "sharedHits": 30592,
+              "tempWrites": 0
+            }
+          ]
+        },
+        {
+          "ms": 92.149,
+          "indexLoops": 78781,
+          "nodes": [
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 167627,
+              "tempWrites": 0
+            },
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 167627,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 166545,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 166545,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 11248,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 1542,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 1184,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 296,
+              "rowsPerLoop": 1,
+              "sharedHits": 592,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 9706,
+              "rowsPerLoop": 5,
+              "sharedHits": 9706,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 77648,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 77648,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 19412,
+              "rowsPerLoop": 1,
+              "sharedHits": 38824,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 100,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 44,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 11,
+              "rowsPerLoop": 1,
+              "sharedHits": 22,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "name": "review-all",
+      "size": 10000,
+      "statements": 1,
+      "parts": [
+        {
+          "ms": 32.239,
+          "indexLoops": 148,
+          "nodes": [
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 1040,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Unique",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 164,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sort": "quicksort",
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 77,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "quicksort",
+              "sharedHits": 77,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 77,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 2,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 75,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "review-conflicts",
+      "size": 10000,
+      "statements": 1,
+      "parts": [
+        {
+          "ms": 24.108,
+          "indexLoops": 198,
+          "nodes": [
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 1137,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Unique",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 164,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 0,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "quicksort",
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 125,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 75,
+              "tempWrites": 0
+            },
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 2058,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 75,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "review-tenant",
+      "size": 10000,
+      "statements": 1,
+      "parts": [
+        {
+          "ms": 33.352,
+          "indexLoops": 7846,
+          "nodes": [
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 16433,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Unique",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 164,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sort": "quicksort",
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sort": "quicksort",
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 7648,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 7648,
+              "rowsPerLoop": 1,
+              "sharedHits": 15296,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "quicksort",
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 175,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 125,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 75,
+              "tempWrites": 0
+            },
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 25,
+              "sort": "top-N heapsort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 9706,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 75,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 25,
+              "rowsPerLoop": 1,
+              "sharedHits": 50,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "review-deep",
+      "size": 10000,
+      "statements": 1,
+      "parts": [
+        {
+          "ms": 34.671,
+          "indexLoops": 129,
+          "nodes": [
+            {
+              "type": "Result",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 977,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Unique",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 164,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 41,
+              "rowsPerLoop": 1,
+              "sharedHits": 82,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 358,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 41,
+              "sharedHits": 604,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 3,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 962,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sort": "quicksort",
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Subquery Scan",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 7,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash Join",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Seq Scan",
+              "loops": 1,
+              "rowsPerLoop": 6,
+              "sharedHits": 1,
+              "tempWrites": 0
+            },
+            {
+              "type": "Hash",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 7944,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Aggregate",
+              "loops": 1,
+              "rowsPerLoop": 1,
+              "sharedHits": 14,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sort": "quicksort",
+              "sharedHits": 14,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 14,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 10,
+              "tempWrites": 0
+            },
+            {
+              "type": "Nested Loop",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 6,
+              "tempWrites": 0
+            },
+            {
+              "type": "Limit",
+              "loops": 1,
+              "rowsPerLoop": 2,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Sort",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sort": "quicksort",
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "CTE Scan",
+              "loops": 1,
+              "rowsPerLoop": 10002,
+              "sharedHits": 0,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2,
+              "rowsPerLoop": 1,
+              "sharedHits": 6,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2,
+              "rowsPerLoop": 1,
+              "sharedHits": 4,
+              "tempWrites": 0
+            },
+            {
+              "type": "Index Scan",
+              "loops": 2,
+              "rowsPerLoop": 1,
+              "sharedHits": 4,
+              "tempWrites": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

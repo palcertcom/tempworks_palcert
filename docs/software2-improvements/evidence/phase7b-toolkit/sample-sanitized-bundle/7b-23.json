@@ -1,0 +1,86 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 23,
+  "id": "7b-23",
+  "title": "Real current role grants",
+  "method": "Q-11 (final matrix comparison, fingerprints)",
+  "manualInputRequired": [],
+  "facts": {
+    "comparedWith": "final matrix (permission-catalog.json)",
+    "perRole": [
+      {
+        "name": "System Admin",
+        "status": "DIFFERS",
+        "grants": 95,
+        "toAdd": 5,
+        "toReview": 0,
+        "fingerprint": "14c5efa79fb02562"
+      },
+      {
+        "name": "HR Manager",
+        "status": "DIFFERS",
+        "grants": 43,
+        "toAdd": 16,
+        "toReview": 0,
+        "fingerprint": "e74945000a976b82"
+      },
+      {
+        "name": "Compliance Officer",
+        "status": "DIFFERS",
+        "grants": 20,
+        "toAdd": 4,
+        "toReview": 0,
+        "fingerprint": "2f1f4120efd90719"
+      },
+      {
+        "name": "Recruiter",
+        "status": "DIFFERS",
+        "grants": 23,
+        "toAdd": 3,
+        "toReview": 0,
+        "fingerprint": "fd44f390b7472df6"
+      },
+      {
+        "name": "Agency Manager",
+        "status": "DIFFERS",
+        "grants": 13,
+        "toAdd": 1,
+        "toReview": 0,
+        "fingerprint": "b383c0d602856928"
+      },
+      {
+        "name": "Agency User",
+        "status": "DIFFERS",
+        "grants": 6,
+        "toAdd": 1,
+        "toReview": 0,
+        "fingerprint": "2e5c4583f8f4e4f0"
+      },
+      {
+        "name": "Finance",
+        "status": "DIFFERS",
+        "grants": 17,
+        "toAdd": 3,
+        "toReview": 0,
+        "fingerprint": "4c577f94732aaecd"
+      },
+      {
+        "name": "Read Only",
+        "status": "DIFFERS",
+        "grants": 20,
+        "toAdd": 0,
+        "toReview": 7,
+        "fingerprint": "df84c72b26397303"
+      }
+    ],
+    "grantSetSha256": "edb8af33ad9daa77"
+  },
+  "reasons": [
+    "current grants observed with per-role fingerprints; differences to the final matrix are expected and are applied only by approved change sets"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

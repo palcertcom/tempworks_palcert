@@ -291,6 +291,7 @@
     "APPLICANT": "Bewerber",
     "EMPLOYEE": "Mitarbeiter",
     "VEHICLE": "Fahrzeug",
-    "AGENCY": "Agentur"
+    "AGENCY": "Agentur",
+    "CANDIDATE": "Kandidat"
   }
 }

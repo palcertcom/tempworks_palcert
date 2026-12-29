@@ -191,6 +191,36 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+/// Phase 7A-RBAC (D-07 / REV-078): durable history of effective changes to a
+/// global role's grants. Written in the same transaction as the change and its
+/// audit entry by the supported paths only (fresh install, role init, Roles
+/// UI, approved change sets, role hard delete). No foreign keys: the history
+/// outlives the role / permission rows. Never read by effective-permission
+/// resolution; not a tenant-specific grant model (scope is GLOBAL_ROLE).
+/// Migration: saas_p7a_rbac_1_role_permission_history (CHECK constraint there).
+model RolePermissionChange {
+  id                String   @id @default(uuid())
+  roleId            String
+  roleName          String
+  permissionId      String
+  permissionName    String
+  operation         String
+  previousState     String
+  newState          String
+  source            String
+  actorId           String?
+  approvalRef       String?
+  changeSetId       String?
+  changeSetChecksum String?
+  releaseSha        String?
+  scope             String   @default("GLOBAL_ROLE")
+  createdAt         DateTime @default(now())
+
+  @@index([roleId, permissionId, createdAt], map: "role_permission_changes_role_permission_idx")
+  @@index([changeSetId])
+  @@map("role_permission_changes")
+}
+
 model User {
   id             String     @id @default(uuid())
   userNumber     String?    @unique
@@ -251,6 +281,14 @@ model User {
   uploadedDocuments   Document[]      @relation("UploadedDocuments")
   verifiedDocuments   Document[]      @relation("VerifiedDocuments")
   profileNotesCreated ProfileNote[]   @relation("ProfileNoteCreatedBy")
+  /// Phase 6 (TW-019): note reminders assigned to / created by this user.
+  noteRemindersAssigned ProfileNoteReminder[] @relation("NoteReminderAssignee")
+  noteRemindersCreated  ProfileNoteReminder[] @relation("NoteReminderCreatedBy")
+  /// Phase 6 (TW-020): appointments this user is responsible for / created.
+  appointmentsResponsible Appointment[] @relation("AppointmentResponsible")
+  appointmentsCreated     Appointment[] @relation("AppointmentCreatedBy")
+  /// Phase 6 (TW-026): bulk financial batches this user committed.
+  financialBatches        FinancialBatch[] @relation("FinancialBatchActor")
   profileNotesUpdated ProfileNote[]   @relation("ProfileNoteUpdatedBy")
   assignedStages      EmployeeStage[] @relation("AssignedStages")
 
@@ -501,6 +539,9 @@ model Employee {
   // and through Phase 1; promoted to NOT NULL in Phase 2.
   tenantId String?
 
+  /// Phase 6 (TW-020): appointments of this employee.
+  appointments Appointment[]
+
   @@index([tenantId])
   @@index([tenantId, status])
   @@map("employees")
@@ -530,6 +571,12 @@ model EmploymentContract {
   status       String    @default("ACTIVE")
   /// The source/attached contract Document, when derived from an upload.
   documentId   String?
+  /// Phase 4 (TW-006-SCHEMA, BD-21): the independent termination Document
+  /// filed when the contract was ended. Never the contract document itself
+  /// (CHECK constraint in migration saas_tw006_contract_termination_document)
+  /// and never shared between contracts (unique). Set only by the
+  /// end-contract flow; historical contracts stay NULL (no automatic linking).
+  terminationDocumentId String? @unique
   notes        String?
   /// MANUAL | DOCUMENT — provenance of the row.
   source       String    @default("MANUAL")
@@ -542,6 +589,7 @@ model EmploymentContract {
 
   employee Employee  @relation("EmployeeContracts", fields: [employeeId], references: [id])
   document Document? @relation("ContractDocument", fields: [documentId], references: [id])
+  terminationDocument Document? @relation("ContractTerminationDocument", fields: [terminationDocumentId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([tenantId])
@@ -565,6 +613,8 @@ model StageTemplate {
 
   employeeStages    EmployeeStage[]
   applicantsCurrent Applicant[]     @relation("ApplicantCurrentStage")
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs   DocumentRequirementRef[]
 
   @@map("stage_templates")
 }
@@ -609,6 +659,8 @@ model JobType {
 
   applicants Applicant[]
   employees  Employee[]
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs DocumentRequirementRef[]
 
   @@index([deletedAt])
   @@map("job_types")
@@ -730,6 +782,9 @@ model Applicant {
   // SaaS Phase 1 transitional column. NULL until backfill; NOT NULL in Phase 2.
   tenantId String?
 
+  /// Phase 6 (TW-020): appointments of this applicant / candidate (kept as provenance after a conversion).
+  appointments Appointment[]
+
   @@index([tenantId])
   @@index([tenantId, status, createdAt(sort: Desc)])
   @@map("applicants")
@@ -786,6 +841,12 @@ model DocumentType {
   required          Boolean   @default(false)
   trackExpiry       Boolean   @default(true)
   renewalPeriodDays Int?
+  /// Phase 5 (TW-022 / BD-37) per-document-type expiry reminder intervals
+  /// (days before expiry). NULL = inherit the global default
+  /// (system_settings `notifications.expiryReminderDays`, else 60,30,14,7).
+  /// 1–6 distinct integers 1–365, stored strictly descending (DB CHECK).
+  /// Not renewalPeriodDays (that is the compliance alert lead time).
+  expiryReminderDays Int[]
   isActive          Boolean   @default(true)
   /// Per-locale overrides. Shape: { "ar": { "name": "…", "description": "…" }, "de": { … }, … }.
   translations      Json?
@@ -798,8 +859,46 @@ model DocumentType {
   documents         Document[]
   permissions       DocumentTypePermission[]
   workflowStageReqs WorkflowStageRequiredDoc[]
+  procurements      DocumentProcurement[]
+  requirementRefs   DocumentRequirementRef[]
 
   @@map("document_types")
+}
+
+/// Phase 4 (TW-005-SCHEMA / BD-20, migration saas_tw005_document_procurement):
+/// procurement tracking of a required document for one applicant / candidate
+/// (ownerType APPLICANT) or employee (EMPLOYEE). Separate from document
+/// verification: a procurement state never verifies a document and never
+/// satisfies a requirement. One row per owner and document type; every change
+/// is written to the audit log in the same transaction.
+enum DocumentProcurementStatus {
+  REQUESTED
+  APPLIED
+  IN_PROGRESS
+  RECEIVED
+  CANCELLED
+}
+
+model DocumentProcurement {
+  id             String                    @id @default(uuid())
+  /// Owning tenant (the owner's authoritative tenant, never the session's).
+  tenantId       String
+  /// 'APPLICANT' | 'EMPLOYEE' (CHECK constraint in the migration).
+  ownerType      EntityType
+  ownerId        String
+  documentTypeId String
+  status         DocumentProcurementStatus
+  note           String?
+  createdById    String
+  updatedById    String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  documentType DocumentType @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([ownerType, ownerId, documentTypeId])
+  @@index([tenantId])
+  @@map("document_procurements")
 }
 
 model Document {
@@ -840,6 +939,15 @@ model Document {
   /// archives an old document once its replacement is on file.
   archivedAt      DateTime?
   archivedBy      String?
+  /// Phase 5 (TW-023 / BD-38) per-document notification mute. NOT a
+  /// DocumentStatus: a muted document stays in every counter, list and
+  /// compliance report; only expiry reminders (in-app and email, including
+  /// queued and deferred ones) are suppressed. The three fields are set
+  /// together (reason mandatory) or all NULL (DB CHECK). A renewal starts
+  /// unmuted (a new row); the archived predecessor sends nothing anyway.
+  notificationsMutedAt    DateTime?
+  notificationsMutedById  String?
+  notificationsMuteReason String?
 
   documentType     DocumentType      @relation(fields: [documentTypeId], references: [id])
   uploadedBy       User              @relation("UploadedDocuments", fields: [uploadedById], references: [id])
@@ -848,6 +956,7 @@ model Document {
   renewedFrom      Document?         @relation("DocumentRenewal", fields: [renewedFromId], references: [id])
   renewals         Document[]        @relation("DocumentRenewal")
   employmentContracts EmploymentContract[]         @relation("ContractDocument")
+  terminatedContract  EmploymentContract?          @relation("ContractTerminationDocument")
   // Phase 2.3 entity-keyed denorm. NULL until backfill; remains nullable
   // through Phase 2; promoted to NOT NULL no earlier than Phase 3.
   tenantId         String?
@@ -858,6 +967,7 @@ model Document {
   @@index([expiryDate])
   @@index([tenantId])
   @@index([tenantId, status])
+  @@index([notificationsMutedAt])
   @@map("documents")
 }
 
@@ -1289,6 +1399,10 @@ model FinancialRecord {
   deductions  FinancialRecordDeduction[]
   // Phase 2.3 entity-keyed denorm.
   tenantId    String?
+  /// Phase 6 (TW-026): the bulk batch that created this record (NULL for an
+  /// individually created record). Never changed after creation.
+  batchId     String?
+  batch       FinancialBatch?             @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([entityType, entityId])
   @@index([applicantId])
@@ -1297,7 +1411,40 @@ model FinancialRecord {
   @@index([transactionType])
   @@index([tenantId])
   @@index([tenantId, transactionDate])
+  @@index([batchId])
   @@map("financial_records")
+}
+
+/// Phase 6 (TW-026 / BD-39, BD-40, BD-42): one committed bulk financial
+/// transaction — the same existing transaction type, date, currency and
+/// amount applied to an explicit set of employees of ONE tenant, all in one
+/// database transaction. A row exists only for a committed batch (it is
+/// written in the same transaction as its records), so it is also the
+/// durable idempotency state: one batch per (actor, idempotency key), bound
+/// to the request hash. Never updated or deleted. CHECK constraints in the
+/// migration.
+model FinancialBatch {
+  id                String   @id @default(uuid())
+  tenantId          String
+  actorId           String
+  idempotencyKey    String
+  requestHash       String
+  transactionType   String
+  transactionDate   DateTime
+  currency          String
+  amountPerEmployee Decimal  @db.Decimal(10, 2)
+  employeeCount     Int
+  totalAmount       Decimal  @db.Decimal(14, 2)
+  description       String?
+  createdAt         DateTime @default(now())
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor   User              @relation("FinancialBatchActor", fields: [actorId], references: [id], onDelete: Restrict)
+  records FinancialRecord[]
+
+  @@unique([actorId, idempotencyKey], map: "financial_batches_idempotency_key")
+  @@index([tenantId, createdAt])
+  @@map("financial_batches")
 }
 
 // ── Job Ads ───────────────────────────────────────────────────────────────────
@@ -1332,6 +1479,8 @@ model JobAd {
 
   createdBy  User?       @relation("JobAdsCreated", fields: [createdById], references: [id])
   applicants Applicant[]
+  /// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): stable required-document references.
+  requirementRefs DocumentRequirementRef[]
   // Phase 2.9 tenant-scoped pilot — additive nullable column. The
   // existing global `slug @unique` is preserved; a future Phase 3
   // migration will swap to a `(tenantId, slug)` composite unique once
@@ -1564,6 +1713,46 @@ model WorkflowStageUser {
   @@map("workflow_stage_users")
 }
 
+/// Phase 6 (P6-DOCUMENT-TYPE-SCHEMA) — a required document of a job type, a
+/// job ad or a legacy stage template, by STABLE documentTypeId (the
+/// historical name lists on those tables are kept unchanged). Reconciled
+/// legacy entries that cannot be resolved stay as rows without a
+/// documentTypeId (resolution UNRESOLVED / AMBIGUOUS / MALFORMED) and fail
+/// closed. Migration saas_twp6_2_document_requirement_refs (CHECK: one
+/// source, kind/id consistency, resolution/documentTypeId consistency).
+model DocumentRequirementRef {
+  id              String    @id @default(uuid())
+  /// JOB_TYPE | JOB_AD | STAGE_TEMPLATE
+  sourceKind      String
+  /// = jobTypeId / jobAdId / stageTemplateId (CHECK)
+  sourceId        String
+  jobTypeId       String?
+  jobAdId         String?
+  stageTemplateId String?
+  documentTypeId  String?
+  /// RESOLVED | TYPE_DELETED | UNRESOLVED | AMBIGUOUS | MALFORMED
+  resolution      String
+  /// lower-cased legacy value, set only when documentTypeId is NULL
+  unresolvedKey   String?
+  /// original configured entry (provenance); NULL when configured by id
+  legacyValue     String?
+  /// RECONCILIATION | CONFIGURATION
+  origin          String
+  position        Int       @default(0)
+  createdById     String?
+  createdAt       DateTime  @default(now())
+
+  jobType       JobType?       @relation(fields: [jobTypeId], references: [id], onDelete: Cascade)
+  jobAd         JobAd?         @relation(fields: [jobAdId], references: [id], onDelete: Cascade)
+  stageTemplate StageTemplate? @relation(fields: [stageTemplateId], references: [id], onDelete: Cascade)
+  documentType  DocumentType?  @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceKind, sourceId, documentTypeId], map: "document_requirement_refs_source_type_key")
+  @@unique([sourceKind, sourceId, unresolvedKey], map: "document_requirement_refs_source_unresolved_key")
+  @@index([documentTypeId])
+  @@map("document_requirement_refs")
+}
+
 /// Document types required for a workflow stage to be completed
 model WorkflowStageRequiredDoc {
   id             String  @id @default(uuid())
@@ -1773,19 +1962,25 @@ model AttendanceLockedPeriod {
 
   lockedBy User? @relation("AttendanceLockedBy", fields: [lockedById], references: [id])
 
-  // Phase 2.49 — per-tenant payroll locks. NULL retained for legacy
-  // global rows. The composite `@@unique([tenantId, year, month])` permits
-  // multiple NULL-tenant rows per (year, month) under standard NULLS
-  // DISTINCT semantics; the pre-2.49 invariant "one GLOBAL lock per
-  // (year, month)" is preserved by a partial unique index defined in
-  // the migration SQL: `(year, month) WHERE tenantId IS NULL`.
+  // Phase 2.49 — per-tenant payroll locks. NULL retained for legacy rows.
   tenantId   String?
-  // Phase 2C (#33) — per-employee lock. NULL = legacy/global lock
-  // covering every employee for (tenantId, year, month). New locks
-  // should be employee-specific. isPeriodLocked() ORs the two paths.
+  // Phase 2C (#33) — per-employee lock. NULL = tenant-wide (tenantId set)
+  // or legacy global (tenantId NULL) record.
   employeeId String?
 
-  @@unique([tenantId, year, month], map: "attendance_locked_periods_tenant_year_month_key")
+  // Phase 3 (SEC-35, BD-41-A) — uniqueness is defined by three PARTIAL
+  // unique indexes in migration saas_sec35_attendance_lock_isolation
+  // (Prisma cannot express partial indexes, so they are not declared here):
+  //   attendance_locked_periods_employee_month_uq
+  //     ("employeeId", year, month) WHERE "employeeId" IS NOT NULL
+  //   attendance_locked_periods_tenant_month_uq
+  //     ("tenantId", year, month) WHERE "employeeId" IS NULL AND "tenantId" IS NOT NULL
+  //   attendance_locked_periods_legacy_global_month_uq
+  //     (year, month) WHERE "employeeId" IS NULL AND "tenantId" IS NULL
+  // The former @@unique([tenantId, year, month]) is removed: it allowed only
+  // one lock per tenant and month, so several employees of one tenant could
+  // not be locked in the same month.
+  @@index([tenantId, year, month], map: "attendance_locked_periods_tenant_year_month_idx")
   @@index([tenantId])
   @@index([year, month])
   @@index([employeeId])
@@ -2481,6 +2676,12 @@ model Tenant {
   memberships TenantMembership[]
   domains     TenantDomain[]
 
+  /// Phase 6 (TW-019): note reminders attributed to this tenant.
+  noteReminders ProfileNoteReminder[]
+  /// Phase 6 (TW-020): appointments attributed to this tenant.
+  appointments  Appointment[]
+  /// Phase 6 (TW-026): bulk financial batches committed in this tenant.
+  financialBatches FinancialBatch[]
   @@map("tenants")
 }
 
@@ -2681,16 +2882,38 @@ model ProfileNote {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   deletedAt   DateTime?
+  /// Phase 4 (BD-32 / BD-30 / BD-33, migration saas_bd32_unified_profile_notes):
+  /// unified notes store. All columns are additive; existing rows keep their
+  /// values (isPrivate=false, sourceType='PROFILE').
+  deletedById          String?
+  /// Visible only to the author and System Admins of the owning tenant (BD-30).
+  isPrivate            Boolean           @default(false)
+  /// 'PROFILE' | 'WORKFLOW_STAGE' (CHECK constraint in the migration).
+  sourceType           String            @default("PROFILE")
+  /// Provenance of a note carried over from candidate_stage_notes (one row per stage note).
+  sourceStageNoteId    String?           @unique
+  workflowAssignmentId String?
+  workflowProgressId   String?
+  workflowStageId      String?
+  /// Stage name at the time the note was written (the stage may be renamed or removed later).
+  workflowStageName    String?
+  /// Owner before a lifecycle conversion (BD-33); NULL when never reassigned.
+  originalOwnerType    ProfileNoteOwner?
+  originalOwnerId      String?
 
   createdBy   User                    @relation("ProfileNoteCreatedBy", fields: [createdById], references: [id])
   updatedBy   User?                   @relation("ProfileNoteUpdatedBy", fields: [updatedById], references: [id])
   attachments ProfileNoteAttachment[]
+  /// Phase 6 (TW-019): reminders of this note.
+  reminders   ProfileNoteReminder[]
 
   @@index([ownerType, ownerId])
   @@index([tenantId])
   @@index([category])
   @@index([priority])
   @@index([status])
+  @@index([workflowProgressId])
+  @@index([originalOwnerType, originalOwnerId])
   @@map("profile_notes")
 }
 
@@ -2702,9 +2925,260 @@ model ProfileNoteAttachment {
   fileSize  Int
   mimeType  String
   createdAt DateTime @default(now())
+  /// Phase 4 (BD-32): attachments are soft-deleted, never physically removed.
+  deletedAt   DateTime?
+  deletedById String?
 
   note ProfileNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
 
   @@index([noteId])
   @@map("profile_note_attachments")
+}
+
+/// Phase 5 (BD-37 / REV-059) — durable de-duplication ledger for expiry
+/// reminders: ONE row per (tenant, recipient, document, expiry lifecycle,
+/// event, interval, channel). A reminder is emitted only by the transaction
+/// that inserts its row (INSERT … ON CONFLICT DO NOTHING), so a re-scan, a
+/// restart or a second instance never repeats it. `tenantKey` is the tenant
+/// id or 'PLATFORM'; `expiryLifecycle` is the document's expiry date
+/// (YYYY-MM-DD, Europe/Bratislava) — a changed expiry date starts a new
+/// lifecycle. No foreign keys: the ledger outlives the rows it names.
+model NotificationDedupLedger {
+  id              String   @id @default(uuid())
+  tenantKey       String
+  recipientUserId String
+  documentId      String
+  expiryLifecycle String
+  eventType       String
+  intervalDays    Int
+  channel         String
+  createdAt       DateTime @default(now())
+
+  /// Phase 6: the delivery state of an EMAIL key (scheduled digest).
+  digestItem NotificationDigestItem?
+
+  @@unique([tenantKey, recipientUserId, documentId, expiryLifecycle, eventType, intervalDays, channel], map: "notification_dedup_ledger_key")
+  @@index([documentId])
+  @@map("notification_dedup_ledger")
+}
+
+/// Phase 6 (REV-068 / R-4) — one durable row per scheduled document digest
+/// (slotKey 'SCHEDULED:<Bratislava date>'). `scheduledFor` is the evaluation
+/// instant, `eligibleAt` the earliest execution (Monday 08:00 for a weekend
+/// run). Claimed with claimToken / claimedAt / leaseUntil; progress is
+/// persisted (phase, cursors, counters). CHECK constraints and the partial
+/// UNIQUE index "one RUNNING run" are owned by migration
+/// saas_twp6_1_notification_reliability.
+model NotificationDigestRun {
+  id           String    @id @default(uuid())
+  slotKey      String    @unique
+  scheduledFor DateTime
+  eligibleAt   DateTime
+  status       String    @default("PENDING")
+  phase        String    @default("SCAN")
+  scanCursor   String?
+  flushCursor  String?
+  claimToken   String?
+  claimedAt    DateTime?
+  leaseUntil   DateTime?
+  attemptCount Int       @default(0)
+  counters     Json      @default("{}")
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  items NotificationDigestItem[]
+
+  @@index([status, eligibleAt])
+  @@map("notification_digest_runs")
+}
+
+/// Phase 6 (REV-067) — delivery state of one logical e-mail reminder (one
+/// EMAIL key of the document ledger): PENDING → QUEUED (in an outbox
+/// message) → SENT / CANCELLED (reason) / FAILED.
+model NotificationDigestItem {
+  id              String    @id @default(uuid())
+  ledgerId        String    @unique
+  runId           String
+  tenantId        String
+  recipientUserId String
+  documentId      String
+  eventType       String
+  intervalDays    Int
+  expiryLifecycle String
+  status          String    @default("PENDING")
+  outboxId        String?
+  cancelReason    String?
+  createdAt       DateTime  @default(now())
+  settledAt       DateTime?
+
+  ledger NotificationDedupLedger @relation(fields: [ledgerId], references: [id], onDelete: Restrict)
+  run    NotificationDigestRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
+
+  @@index([status, recipientUserId])
+  @@index([outboxId])
+  @@index([runId])
+  @@map("notification_digest_items")
+}
+
+/// Phase 6 (R-3, TW-019, TW-020) — durable de-duplication for reminders whose
+/// subject is not a document: CONTRACT (employee contract end date),
+/// WORKFLOW_PROGRESS (stage deadline), NOTE_REMINDER, APPOINTMENT_REMINDER.
+/// `lifecycle` is the subject's date / instant (a changed date is a new
+/// lifecycle); `interval` is the reminder tier in the subject's unit (days
+/// for contracts, hours for workflow deadlines, 0 for a one-off reminder).
+model NotificationSubjectLedger {
+  id              String   @id @default(uuid())
+  tenantKey       String
+  recipientUserId String
+  subjectType     String
+  subjectId       String
+  lifecycle       String
+  eventType       String
+  interval        Int
+  channel         String
+  outboxId        String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantKey, recipientUserId, subjectType, subjectId, lifecycle, eventType, interval, channel], map: "notification_subject_ledger_key")
+  @@index([subjectType, subjectId])
+  @@map("notification_subject_ledger")
+}
+
+/// Phase 6 Package C (TW-019, BD-34; migration saas_twp6_3_note_reminders):
+/// one reminder of one unified profile note for one responsible assignee at
+/// one scheduled instant (Europe/Bratislava entry). Never deleted. `version`
+/// changes on every reschedule / reassignment; the delivery identity is
+/// (reminder, version) on notification_subject_ledger.
+model ProfileNoteReminder {
+  id                String    @id @default(uuid())
+  noteId            String
+  tenantId          String
+  assigneeId        String
+  remindAt          DateTime
+  localDate         String
+  localTime         String
+  timeZone          String    @default("Europe/Bratislava")
+  /// SCHEDULED | COMPLETED | CANCELLED (CHECK constraint in the migration).
+  status            String    @default("SCHEDULED")
+  version           Int       @default(1)
+  dispatchedVersion Int?
+  deliveredAt       DateTime?
+  suppressedAt      DateTime?
+  suppressedReason  String?
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedById       String?
+  updatedAt         DateTime  @default(now()) @updatedAt
+  completedById     String?
+  completedAt       DateTime?
+  cancelledById     String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+
+  note      ProfileNote                @relation(fields: [noteId], references: [id], onDelete: Restrict)
+  tenant    Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  assignee  User                       @relation("NoteReminderAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  createdBy User                       @relation("NoteReminderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events    ProfileNoteReminderEvent[]
+
+  @@index([status, remindAt])
+  @@index([noteId])
+  @@index([assigneeId, status])
+  @@index([tenantId])
+  @@map("profile_note_reminders")
+}
+
+/// Phase 6 (TW-019): append-only reminder history (no note text).
+model ProfileNoteReminderEvent {
+  id         String   @id @default(uuid())
+  reminderId String
+  /// CREATED | RESCHEDULED | REASSIGNED | COMPLETED | CANCELLED | DISPATCHED | SUPPRESSED
+  action     String
+  actorId    String?
+  version    Int
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  reminder ProfileNoteReminder @relation(fields: [reminderId], references: [id], onDelete: Restrict)
+
+  @@index([reminderId, createdAt])
+  @@map("profile_note_reminder_events")
+}
+
+/// Phase 6 (TW-020 / BD-35): an appointment of one applicant / candidate or
+/// employee. Never deleted (cancellation is a state). One optional,
+/// explicitly entered reminder for the responsible user; its delivery
+/// version changes whenever the reminder time, the appointment time or the
+/// responsible user changes. CHECK constraints in the migration.
+model Appointment {
+  id                        String    @id @default(uuid())
+  tenantId                  String
+  /// APPLICANT | EMPLOYEE
+  ownerType                 String
+  applicantId               String?
+  employeeId                String?
+  type                      String
+  typeDetail                String?
+  startsAt                  DateTime
+  localDate                 String
+  localTime                 String
+  timeZone                  String    @default("Europe/Bratislava")
+  location                  String?
+  notes                     String?
+  responsibleUserId         String
+  /// SCHEDULED | COMPLETED | CANCELLED
+  status                    String    @default("SCHEDULED")
+  version                   Int       @default(1)
+  reminderAt                DateTime?
+  reminderLocalDate         String?
+  reminderLocalTime         String?
+  reminderVersion           Int       @default(1)
+  reminderDispatchedVersion Int?
+  reminderDeliveredAt       DateTime?
+  reminderSuppressedAt      DateTime?
+  reminderSuppressedReason  String?
+  idempotencyKey            String?
+  createdById               String
+  createdAt                 DateTime  @default(now())
+  updatedById               String?
+  updatedAt                 DateTime  @default(now()) @updatedAt
+  completedById             String?
+  completedAt               DateTime?
+  cancelledById             String?
+  cancelledAt               DateTime?
+  cancelReason              String?
+  convertedAt               DateTime?
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  applicant   Applicant?         @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  employee    Employee?          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  responsible User               @relation("AppointmentResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  createdBy   User               @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events      AppointmentEvent[]
+
+  @@index([tenantId, startsAt])
+  @@index([applicantId])
+  @@index([employeeId])
+  @@index([responsibleUserId, status])
+  @@index([status, reminderAt])
+  @@map("appointments")
+}
+
+/// Phase 6 (TW-020): append-only appointment history.
+model AppointmentEvent {
+  id            String   @id @default(uuid())
+  appointmentId String
+  /// CREATED | UPDATED | RESCHEDULED | REASSIGNED | COMPLETED | CANCELLED | CONVERTED | REMINDER_DISPATCHED | REMINDER_SUPPRESSED
+  action        String
+  actorId       String?
+  version       Int
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_events")
 }

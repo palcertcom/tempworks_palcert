@@ -1,0 +1,73 @@
+Phase 2B diff check (synthetic; read-only git inspection)
+base: 559ee73ad5986c66b8945231765e9dc0885aea09
+head (committed code under gate): 3bfe50bdd40fe33ebfcf27cb7b965810a990af68
+
+== Files changed vs base (excluding screenshots) ==
+ backend/src/finance/finance.module.ts                                                   |   7 +-
+ backend/src/finance/platform-finance-audit.ts                                           |  87 +++++++++++++++
+ backend/src/finance/platform-financial-review.controller.ts                             |  62 +++++++++++
+ backend/src/finance/platform-financial-review.service.ts                                | 247 +++++++++++++++++++++++++++++++++++++++++++
+ backend/src/reports/report-agency-scope.ts                                              |  31 ++++++
+ backend/src/reports/report-tenant-scope.ts                                              |  15 +++
+ backend/src/reports/reports.service.ts                                                  | 137 ++++++++++++++++++------
+ backend/test/browser/phase2b-acceptance.mjs                                             | 385 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ backend/test/security/manifest.mjs                                                      |  20 +++-
+ backend/test/security/negative-controls.mjs                                             | 145 +++++++++++++++++++++++++
+ backend/test/security/tests/79-phase2a-report-compatibility.test.mjs                    |  84 +++++++++++----
+ backend/test/security/tests/80-phase2b-platform-financial-review.test.mjs               | 603 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ docs/software2-improvements/08-OPEN-BUSINESS-DECISIONS.md                               |  22 +++-
+ docs/software2-improvements/107-PHASE-2B-REPORT-ACCESS-AND-PLATFORM-FINANCIAL-REVIEW.md | 274 +++++++++++++++++++++++++++++++++++++++++++++++
+ src/app/components/layout/Sidebar.tsx                                                   |  10 +-
+ src/app/pages/platform/PlatformFinancialReview.tsx                                      | 284 +++++++++++++++++++++++++++++++++++++++++++++++++
+ src/app/routes.ts                                                                       |   5 +
+ src/app/services/api.ts                                                                 |  32 ++++++
+ src/i18n/locales/ar/errors.json                                                         |   3 +-
+ src/i18n/locales/ar/nav.json                                                            |   3 +-
+ src/i18n/locales/ar/pages.json                                                          |  74 +++++++++++++
+ src/i18n/locales/de/errors.json                                                         |   3 +-
+ src/i18n/locales/de/nav.json                                                            |   3 +-
+ src/i18n/locales/de/pages.json                                                          |  70 ++++++++++++
+ src/i18n/locales/en/errors.json                                                         |   3 +-
+ src/i18n/locales/en/nav.json                                                            |   3 +-
+ src/i18n/locales/en/pages.json                                                          |  70 ++++++++++++
+ src/i18n/locales/ru/errors.json                                                         |   3 +-
+ src/i18n/locales/ru/nav.json                                                            |   3 +-
+ src/i18n/locales/ru/pages.json                                                          |  72 +++++++++++++
+ src/i18n/locales/sk/errors.json                                                         |   3 +-
+ src/i18n/locales/sk/nav.json                                                            |   3 +-
+ src/i18n/locales/sk/pages.json                                                          |  72 +++++++++++++
+ src/i18n/locales/tr/errors.json                                                         |   3 +-
+ src/i18n/locales/tr/nav.json                                                            |   3 +-
+ src/i18n/locales/tr/pages.json                                                          |  70 ++++++++++++
+ 36 files changed, 2838 insertions(+), 76 deletions(-)
+
+== Screenshot files added ==
+16
+     16 A
+
+== Protected paths (must be empty) ==
+backend/prisma: 0 changed
+backend/package.json: 0 changed
+backend/package-lock.json: 0 changed
+frontend/package.json: 0 changed
+frontend/package-lock.json: 0 changed
+package.json: 0 changed
+package-lock.json: 0 changed
+.github: 0 changed
+backend/src/config: 0 changed
+backend/.env.example: 0 changed
+.env.example: 0 changed
+backend/scripts/ci/release-gate.sh: 0 changed
+
+== Phase 2A evidence and doc 106 (must be empty) ==
+0
+
+== Write-operation scan of added backend source lines ==
+78:+    await (prisma as any).platformAuditLog.create({
+
+== Flag default ==
+backend/src/saas/feature-flags/feature-flags.service.ts:38:  tenantSafeReportsEnabled():boolean{ return this.snapshot.TENANT_SAFE_REPORTS_ENABLED; }
+backend/src/saas/feature-flags/flags.ts:22:  | 'TENANT_SAFE_REPORTS_ENABLED'
+backend/src/saas/feature-flags/flags.ts:40:  'TENANT_SAFE_REPORTS_ENABLED',
+backend/src/saas/feature-flags/flags.ts:60:  TENANT_SAFE_REPORTS_ENABLED:                false,
+backend/src/saas/reports/runtime/index.ts:4: * Loaded behind `TENANT_SAFE_REPORTS_ENABLED`. The default (false) keeps

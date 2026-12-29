@@ -1,0 +1,23 @@
+::group::02-backend-tsc
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.0-rc.43                 │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+
+✔ Generated Prisma Client (v7.10.1) to ./node_modules/@prisma/client in 898ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+::endgroup::
+02-backend-tsc exit=0 seconds=16
+release gate: all requested steps passed (backend-tsc)

@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { Link, useParams } from 'react-router';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -97,6 +98,7 @@ export function AgencyProfile() {
           </Link>
         </Button>
       </div>
+      <ScreenTools scope="agency" id={id} />
 
       {/* Agency Info Card */}
       <Card>

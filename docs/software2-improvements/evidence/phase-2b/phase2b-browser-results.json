@@ -1,0 +1,185 @@
+{
+  "results": [
+    {
+      "id": "P2BBR-01-NAVIGATION",
+      "title": "the Financial Review entry is shown to the OPERATOR and SUPER administrators with finance:read and hidden from SUPPORT, OPERATOR without finance:read, tenant System Admin, Finance and partner-agency HR",
+      "outcome": "PASS",
+      "observed": {
+        "CREATOR": true,
+        "SUPER": true,
+        "SUPPORT": false,
+        "PA_REC": false,
+        "SYSADMIN": false,
+        "FIN": false,
+        "AGHR": false
+      }
+    },
+    {
+      "id": "P2BBR-02-DIRECT-ACCESS-DENIED",
+      "title": "typing the URL shows the localized denied state with no rows and no successful review response; the API refuses the same users (403)",
+      "outcome": "PASS",
+      "observed": {
+        "SUPPORT": {
+          "denied": 1,
+          "rows": 0,
+          "ok200": 0,
+          "http": 403
+        },
+        "PA_REC": {
+          "denied": 1,
+          "rows": 0,
+          "ok200": 0,
+          "http": 403
+        },
+        "SYSADMIN": {
+          "denied": 1,
+          "rows": 0,
+          "ok200": 0,
+          "http": 403
+        },
+        "FIN": {
+          "denied": 1,
+          "rows": 0,
+          "ok200": 0,
+          "http": 403
+        }
+      }
+    },
+    {
+      "id": "P2BBR-03-PLATFORM-VIEW",
+      "title": "the page is labelled platform-wide and read-only, shows the scope, the class counts (52 + seed matching, 2 inferred, 14 conflict, 0 unresolved), per-currency totals with a separate conflict group, and a first page of 25 rows; no edit, export or delete control",
+      "outcome": "PASS",
+      "observed": {
+        "badge": "Platform-wide · read-only",
+        "counts": {
+          "MATCHING": 54,
+          "INFERRED": 2,
+          "CONFLICT": 14,
+          "UNRESOLVED": 0
+        },
+        "totals": 6,
+        "conflictTotals": 3,
+        "rows": 25
+      }
+    },
+    {
+      "id": "P2BBR-03b-READ-ONLY",
+      "title": "no export, edit, delete, save or download control on the page",
+      "outcome": "PASS",
+      "observed": {
+        "mutatingButtons": 0
+      }
+    },
+    {
+      "id": "P2BBR-04-CONFLICTS-ONLY",
+      "title": "the conflicts-only view lists exactly the 14 conflict records (all marked conflict), its attributed totals are zero, and the reset control returns to all 25-row pages",
+      "outcome": "PASS",
+      "observed": {
+        "rows": 14,
+        "back": 25
+      }
+    },
+    {
+      "id": "P2BBR-05-TENANT-FILTER",
+      "title": "the tenant filter explains its semantics; Oakmoor shows its 2 inferred records and the 14 conflicts (stored Redwater, derived Oakmoor), no matching record, and the scope names the tenant",
+      "outcome": "PASS",
+      "observed": {
+        "note": 1,
+        "rows": 16,
+        "counts": {
+          "INFERRED": 2,
+          "CONFLICT": 14,
+          "MATCHING": 0
+        }
+      }
+    },
+    {
+      "id": "P2BBR-06-PAGING",
+      "title": "next shows a disjoint second page of 25, previous returns the identical first page; the pager states page and total",
+      "outcome": "PASS",
+      "observed": {
+        "p1": 25,
+        "p2": 25,
+        "summary": "Page 2 of 3 · 70 records\nPrevious\nNext"
+      }
+    },
+    {
+      "id": "P2BBR-07-ARABIC-RTL",
+      "title": "Arabic renders RTL (desktop and 390 px) with an Arabic title and navigation entry; amounts stay LTR; all six locales carry the page, navigation and error texts",
+      "outcome": "PASS",
+      "observed": {
+        "dir": "rtl",
+        "mdir": "rtl",
+        "title": true,
+        "amountDirs": [
+          "ltr"
+        ],
+        "locales": {
+          "en": true,
+          "ar": true,
+          "de": true,
+          "sk": true,
+          "ru": true,
+          "tr": true
+        }
+      }
+    },
+    {
+      "id": "P2BBR-08-REVOCATION",
+      "title": "after finance:read is removed from the role, the next page request is refused and the page drops every row and shows the denied state",
+      "outcome": "PASS",
+      "observed": {
+        "before": 25,
+        "after": 0,
+        "denied": 1
+      }
+    },
+    {
+      "id": "P2BBR-09-AUDIT-FAILURE",
+      "title": "when the audit entry cannot be recorded the API answers 503 and the page shows the localized error (English and Arabic) with no rows, counts or amounts",
+      "outcome": "PASS",
+      "observed": {
+        "en": {
+          "message": true,
+          "rows": 0,
+          "statuses": [
+            503
+          ],
+          "noAmounts": true
+        },
+        "ar": {
+          "message": true,
+          "rows": 0,
+          "statuses": [
+            503
+          ],
+          "noAmounts": true
+        }
+      }
+    },
+    {
+      "id": "P2BBR-10-SIGN-OUT",
+      "title": "after sign-out and sign-in as another user (Finance, no platform authority) in the same browser, the page is denied with no rows; no review data is kept in browser storage",
+      "outcome": "PASS",
+      "observed": {
+        "before": 25,
+        "loggedOut": true,
+        "after": 0,
+        "denied": 1
+      }
+    },
+    {
+      "id": "P2BBR-11-TENANT-SWITCH",
+      "title": "switching the selected tenant re-evaluates finance:read with the role of the new tenant: without it the entry disappears and the page is denied with no rows; with it the data is fetched afresh",
+      "outcome": "PASS",
+      "observed": {
+        "before": 25,
+        "switched": true,
+        "oRoleHasFinance": true,
+        "after": 25,
+        "denied": 0,
+        "navShown": true
+      }
+    }
+  ]
+}

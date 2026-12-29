@@ -1,221 +1,65 @@
 /**
- * Permissions & system-role sync.
+ * `npm run db:sync-permissions` — Phase 7A-RBAC (D-07 / REV-078, approval 1.1).
  *
- * Adds/updates permission rows and refreshes the permission lists on every
- * system role, without touching any other seeded data (users, agencies,
- * sample employees, document types, etc.). Safe to run repeatedly.
+ * This command USED to delete every grant of each system role and re-insert
+ * the code's default set, without a transaction: it re-granted revoked
+ * permissions, removed customized grants and could leave roles half-written.
+ * That behaviour is gone. The command is now the READ-ONLY reconciliation
+ * report (P4): it compares each role's current grants with the approved
+ * defaults (prisma/permissions/permission-catalog.json) and lists missing
+ * defaults (recorded revocations vs unknown history), extra grants (recorded
+ * custom grants vs unknown origin), holders and candidate entries. It runs in
+ * a READ ONLY transaction and changes nothing — not even permission
+ * definitions.
  *
- * Run once after deploying changes that introduce new permissions:
- *   npm run db:sync-permissions
+ * Any change to an existing installation needs an approved, reviewed change
+ * set applied with the local-only tool:
+ *   node scripts/permissions/permission-admin.mjs apply --change-set=<file> --checksum=<sha256> --release-sha=<HEAD> --local-only
+ * Every argument that used to mean "apply" is refused.
  *
- * Uses pg.Pool directly rather than Prisma Client so it works under Prisma
- * 7's new "client" engine type (which requires a driver adapter or
- * Accelerate URL). This script only needs straightforward INSERT ... ON
- * CONFLICT statements on three tables, so raw SQL is the simplest fix.
+ *   npm run db:sync-permissions                      # report to stdout
+ *   npm run db:sync-permissions -- --out=report.json # report to a file
  */
-import { Pool } from 'pg';
-import { randomUUID } from 'crypto';
+import { Client } from 'pg';
+import { writeFileSync } from 'fs';
 import { join } from 'path';
 import * as dotenv from 'dotenv';
 import { resolvePoolSsl } from './pg-ssl';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const permissionCore = require('./permissions/permission-core.cjs');
 
 dotenv.config({ path: join(__dirname, '../.env') });
 
-const modules = [
-  'dashboard',
-  'employees', 'applicants', 'applications', 'documents',
-  'workflow', 'agencies', 'compliance', 'reports',
-  'notifications', 'settings', 'users', 'roles', 'logs',
-  'vehicles', 'finance', 'attendance', 'job-ads', 'recycle-bin',
-];
-const actions = ['read', 'create', 'update', 'delete'];
-
-const specialPermissions: { name: string; module: string; action: string }[] = [
-  { name: 'documents:verify',      module: 'documents',   action: 'verify' },
-  { name: 'compliance:resolve',    module: 'compliance',  action: 'resolve' },
-  { name: 'reports:export',        module: 'reports',     action: 'export' },
-  { name: 'applicants:export',     module: 'applicants',  action: 'export' },
-  { name: 'employees:export',      module: 'employees',   action: 'export' },
-  { name: 'vehicles:export',       module: 'vehicles',    action: 'export' },
-  { name: 'finance:export',        module: 'finance',     action: 'export' },
-  { name: 'attendance:export',     module: 'attendance',  action: 'export' },
-  { name: 'applicants:approve',    module: 'applicants',  action: 'approve' },
-  { name: 'applicants:convert',    module: 'applicants',  action: 'convert' },
-  { name: 'applicants:bulk-action',module: 'applicants',  action: 'bulk-action' },
-  { name: 'users:approve',         module: 'users',       action: 'approve' },
-  { name: 'users:override',        module: 'users',       action: 'override' },
-  { name: 'agencies:manage-permissions',    module: 'agencies',  action: 'manage-permissions' },
-  { name: 'employees:manage-agency-access', module: 'employees', action: 'manage-agency-access' },
-  { name: 'finance:status',        module: 'finance',     action: 'status' },
-  { name: 'recycle-bin:restore',   module: 'recycle-bin', action: 'restore' },
-  { name: 'job-ads:publish',       module: 'job-ads',     action: 'publish' },
-];
-
-/**
- * System role → permission names. System Admin always gets every row so its
- * list is resolved dynamically. Agency roles intentionally have no finance /
- * lead / internal-only permissions — those gates must remain Tempworks only.
- */
-const rolePermissionSets: Record<string, string[]> = {
-  'HR Manager': [
-    'dashboard:read',
-    'employees:read','employees:create','employees:update','employees:export',
-    'employees:manage-agency-access',
-    'applicants:read','applicants:create','applicants:update','applicants:export',
-    'applicants:approve','applicants:convert','applicants:bulk-action',
-    'applications:read','applications:create','applications:update',
-    'documents:read','documents:create','documents:update','documents:verify',
-    'workflow:read','workflow:update',
-    'agencies:read','agencies:update',
-    'compliance:read','compliance:resolve',
-    'reports:read','reports:export',
-    'notifications:read','notifications:create',
-    'users:read','users:create','users:update','users:approve','users:override',
-    'logs:read',
-    'vehicles:read',
-    'attendance:read','attendance:export',
-    'job-ads:read','job-ads:create','job-ads:update','job-ads:publish',
-    'recycle-bin:read',
-  ],
-  'Compliance Officer': [
-    'dashboard:read',
-    'employees:read','applicants:read','applications:read',
-    'documents:read','documents:create','documents:update','documents:verify',
-    'workflow:read','workflow:update',
-    'compliance:read','compliance:resolve',
-    'reports:read','reports:export',
-    'notifications:read','notifications:create',
-    'logs:read',
-    'vehicles:read',
-    'attendance:read',
-    'recycle-bin:read',
-  ],
-  'Recruiter': [
-    'dashboard:read',
-    'employees:read',
-    'applicants:read','applicants:create','applicants:update','applicants:export',
-    'applicants:convert','applicants:bulk-action',
-    'applications:read','applications:create','applications:update',
-    'documents:read','documents:create',
-    'workflow:read',
-    'agencies:read',
-    'compliance:read',
-    'reports:read',
-    'notifications:read',
-    'logs:read',
-    'job-ads:read','job-ads:create','job-ads:update',
-    'attendance:read',
-  ],
-  // Agency-side roles are scoped to their own agency. Tenancy filters
-  // in each service enforce "own-agency only" — the permissions below
-  // cover the three allowed surfaces: candidates, agency profile, and
-  // agency user management (Manager only). Tempworks internals
-  // (workflow, reports, documents, employees, compliance, finance,
-  // logs, notifications, roles, settings, recycle bin, etc.) are
-  // intentionally absent and must be granted explicitly later.
-  'Agency Manager': [
-    'applicants:read','applicants:create','applicants:update',
-    'applicants:export','applicants:bulk-action',
-    'employees:read','employees:update',
-    'agencies:read','agencies:update',
-    'users:read','users:create','users:update','users:delete',
-  ],
-  'Agency User': [
-    'applicants:read','applicants:create','applicants:update',
-    'employees:read','employees:update',
-    'agencies:read',
-  ],
-  'Finance': [
-    'dashboard:read',
-    'employees:read','applicants:read','applications:read',
-    'agencies:read',
-    'reports:read','reports:export',
-    'notifications:read',
-    'logs:read',
-    'finance:read','finance:create','finance:update','finance:delete',
-    'finance:export','finance:status',
-    'attendance:read','attendance:export',
-  ],
-};
+const REFUSED_ARGS = ['--apply', '--force', '--sync', '--reset', '--write', '--yes'];
 
 async function main() {
-  const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: resolvePoolSsl(process.env.DATABASE_URL),
-  });
+  const args = process.argv.slice(2);
+  const refused = args.filter((a) => REFUSED_ARGS.includes(a.split('=')[0]));
+  if (refused.length) {
+    console.error(`REFUSED (${refused.join(', ')}): db:sync-permissions is a read-only report since Phase 7A-RBAC (D-07). ` +
+      'Changes to an existing installation need an approved change set: scripts/permissions/permission-admin.mjs (local-only).');
+    process.exit(3);
+  }
+  const unknown = args.filter((a) => !a.startsWith('--out='));
+  if (unknown.length) { console.error(`unknown argument(s): ${unknown.join(' ')}`); process.exit(2); }
+  const out = args.find((a) => a.startsWith('--out='))?.slice(6);
 
+  const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: resolvePoolSsl(process.env.DATABASE_URL) });
+  await client.connect();
   try {
-    const permissionData: { name: string; module: string; action: string }[] = [];
-    for (const mod of modules) {
-      for (const action of actions) {
-        permissionData.push({ name: `${mod}:${action}`, module: mod, action });
-      }
-    }
-    permissionData.push(...specialPermissions);
-
-    // Upsert permission rows. Prisma-generated `permissions.id` is a text
-    // column populated by Prisma with a uuid; when inserting directly we
-    // supply our own uuid and only on a fresh insert — conflicts update the
-    // module/action but leave the id alone.
-    for (const p of permissionData) {
-      await pool.query(
-        `INSERT INTO permissions (id, name, module, action, "createdAt")
-         VALUES ($1, $2, $3, $4, NOW())
-         ON CONFLICT (name) DO UPDATE SET module = EXCLUDED.module, action = EXCLUDED.action`,
-        [randomUUID(), p.name, p.module, p.action],
-      );
-    }
-    console.log(`Upserted ${permissionData.length} permissions`);
-
-    const { rows: allPermissions } = await pool.query<{ id: string; name: string; action: string }>(
-      `SELECT id, name, action FROM permissions`,
-    );
-    const pMap = new Map(allPermissions.map(p => [p.name, p.id]));
-    const resolve = (names: string[]) =>
-      names.filter(n => pMap.has(n)).map(n => pMap.get(n)!);
-
-    // System Admin — always all permissions.
-    const adminNames = allPermissions.map(p => p.name);
-
-    const rolesToSync: Record<string, string[]> = {
-      'System Admin': adminNames,
-      ...rolePermissionSets,
-      // Read Only picks up every `:read` permission, including new modules.
-      'Read Only': allPermissions.filter(p => p.action === 'read').map(p => p.name),
-    };
-
-    for (const [roleName, names] of Object.entries(rolesToSync)) {
-      const { rows: roleRows } = await pool.query<{ id: string }>(
-        `SELECT id FROM roles WHERE name = $1 LIMIT 1`,
-        [roleName],
-      );
-      if (roleRows.length === 0) {
-        console.warn(`  · Role "${roleName}" not found — skipping`);
-        continue;
-      }
-      const roleId = roleRows[0].id;
-      const permissionIds = resolve(names);
-
-      await pool.query(`DELETE FROM role_permissions WHERE "roleId" = $1`, [roleId]);
-      if (permissionIds.length) {
-        // Bulk insert via unnest so we can send all rows in one round-trip.
-        await pool.query(
-          `INSERT INTO role_permissions ("roleId", "permissionId")
-           SELECT $1, pid FROM UNNEST($2::text[]) AS pid
-           ON CONFLICT DO NOTHING`,
-          [roleId, permissionIds],
-        );
-      }
-      console.log(`  · ${roleName}: ${permissionIds.length} permissions`);
-    }
-
-    console.log('Permissions sync complete.');
+    const report = await permissionCore.reconcile(client, {});
+    const text = JSON.stringify(report, null, 2);
+    if (out) writeFileSync(out, text + '\n');
+    else console.log(text);
+    console.error(`Read-only reconciliation: ${report.summary.matching}/${report.summary.roles} catalog roles match; ` +
+      `missing (unknown history) ${report.summary.missingUnknownHistory}, recorded revocations ${report.summary.recordedRevocations}, ` +
+      `extra (unknown origin) ${report.summary.extraUnknownOrigin}, recorded custom grants ${report.summary.recordedCustomGrants}. Nothing was changed.`);
   } finally {
-    await pool.end();
+    await client.end();
   }
 }
 
-main().catch(err => {
-  console.error('Sync failed:', err);
+main().catch((err) => {
+  console.error('Reconciliation report failed:', err?.code ?? '', err?.message ?? err);
   process.exit(1);
 });

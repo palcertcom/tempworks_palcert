@@ -1,0 +1,520 @@
+
+[+] Added enums
+  - DocumentProcurementStatus
+
+[+] Added tables
+  - role_permission_changes
+  - document_procurements
+  - financial_batches
+  - document_requirement_refs
+  - notification_dedup_ledger
+  - notification_digest_runs
+  - notification_digest_items
+  - notification_subject_ledger
+  - profile_note_reminders
+  - profile_note_reminder_events
+  - appointments
+  - appointment_events
+
+[-] Removed enums
+  - VehicleStatus
+  - VehicleType
+  - WorkHistoryEventType
+
+[-] Removed tables
+  - backup_schedule_claims
+  - maintenance_record_attachments
+  - maintenance_type
+  - notification_email_outbox
+  - storage_purge_queue
+
+[*] Changed the `NotificationType` enum
+  [+] Added variant `VEHICLE_MOT_EXPIRING`
+  [+] Added variant `VEHICLE_TAX_EXPIRING`
+  [+] Added variant `VEHICLE_INSURANCE_EXPIRING`
+  [+] Added variant `VEHICLE_REGISTRATION_EXPIRING`
+  [+] Added variant `VEHICLE_TACHOGRAPH_EXPIRING`
+  [+] Added variant `VEHICLE_ATP_EXPIRING`
+  [+] Added variant `VEHICLE_PRESSURE_TEST_DUE`
+  [+] Added variant `VEHICLE_SERVICE_DUE`
+  [+] Added variant `VEHICLE_SERVICE_OVERDUE`
+
+[*] Changed the `activation_tokens` table
+  [-] Removed foreign key on columns (userId)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `agencies` table
+  [+] Added foreign key on columns (managerId)
+
+[*] Changed the `agency_memberships` table
+  [+] Added foreign key on columns (membershipId)
+
+[*] Changed the `agency_permission_overrides` table
+  [-] Removed foreign key on columns (agencyId)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [+] Added foreign key on columns (agencyId)
+  [*] Renamed index `idx_agency_permission_overrides_agency` to `agency_permission_overrides_agencyId_idx`
+
+[*] Changed the `agency_user_permissions` table
+  [-] Removed foreign key on columns (userId)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `applicants` table
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed index on columns (ownerUserId)
+  [-] Removed index on columns (approvalStatus)
+  [*] Altered column `approvedAt` (type changed)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (ownerUserId)
+
+[*] Changed the `application_drafts` table
+  [-] Removed foreign key on columns (createdById)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [+] Added foreign key on columns (createdById)
+  [*] Renamed index `application_drafts_jobadid_idx` to `application_drafts_jobAdId_idx`
+
+[*] Changed the `appointment_events` table
+  [+] Added index on columns (appointmentId, createdAt)
+  [+] Added foreign key on columns (appointmentId)
+
+[*] Changed the `appointments` table
+  [+] Added index on columns (tenantId, startsAt)
+  [+] Added index on columns (applicantId)
+  [+] Added index on columns (employeeId)
+  [+] Added index on columns (responsibleUserId, status)
+  [+] Added index on columns (status, reminderAt)
+  [+] Added foreign key on columns (tenantId)
+  [+] Added foreign key on columns (applicantId)
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (responsibleUserId)
+  [+] Added foreign key on columns (createdById)
+
+[*] Changed the `attendance_locked_periods` table
+  [-] Removed foreign key on columns (lockedById)
+  [-] Removed unique index on columns (tenantId, year, month)
+  [-] Removed unique index on columns (year, month)
+  [*] Altered column `lockedAt` (type changed)
+  [+] Added index on columns (tenantId, year, month)
+  [+] Added foreign key on columns (lockedById)
+
+[*] Changed the `attendance_records` table
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (updatedById)
+
+[*] Changed the `audit_logs` table
+  [+] Added index on columns (tenantId, createdAt)
+
+[*] Changed the `candidate_delete_requests` table
+  [-] Removed foreign key on columns (candidateId)
+  [-] Removed foreign key on columns (requestedById)
+  [-] Removed foreign key on columns (reviewedById)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (candidateId)
+  [+] Added foreign key on columns (requestedById)
+  [+] Added foreign key on columns (reviewedById)
+
+[*] Changed the `candidate_stage_approvals` table
+  [+] Added foreign key on columns (progressId)
+  [+] Added foreign key on columns (approvedById)
+
+[*] Changed the `candidate_stage_notes` table
+  [+] Added foreign key on columns (progressId)
+  [+] Added foreign key on columns (authorId)
+
+[*] Changed the `candidate_stage_progress` table
+  [+] Added foreign key on columns (assignmentId)
+  [+] Added foreign key on columns (stageId)
+
+[*] Changed the `candidate_workflow_assignments` table
+  [*] Renamed the primary key on columns (id)
+  [*] Altered column `assignedAt` (type changed)
+  [*] Altered column `completedAt` (type changed)
+  [+] Added foreign key on columns (candidateId)
+  [+] Added foreign key on columns (workflowId)
+  [+] Added foreign key on columns (assignedById)
+  [*] Renamed index `candidate_pipeline_assignments_candidateId_idx` to `candidate_workflow_assignments_candidateId_idx`
+  [*] Renamed index `candidate_pipeline_assignments_pipelineId_idx` to `candidate_workflow_assignments_workflowId_idx`
+
+[*] Changed the `company_export_profiles` table
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+
+[*] Changed the `document_procurements` table
+  [+] Added index on columns (tenantId)
+  [+] Added unique index on columns (ownerType, ownerId, documentTypeId)
+  [+] Added foreign key on columns (documentTypeId)
+
+[*] Changed the `document_requirement_refs` table
+  [+] Added index on columns (documentTypeId)
+  [+] Added unique index on columns (sourceKind, sourceId, documentTypeId)
+  [+] Added unique index on columns (sourceKind, sourceId, unresolvedKey)
+  [+] Added foreign key on columns (jobTypeId)
+  [+] Added foreign key on columns (jobAdId)
+  [+] Added foreign key on columns (stageTemplateId)
+  [+] Added foreign key on columns (documentTypeId)
+
+[*] Changed the `document_types` table
+  [+] Added column `expiryReminderDays`
+
+[*] Changed the `documents` table
+  [+] Added column `notificationsMuteReason`
+  [+] Added column `notificationsMutedAt`
+  [+] Added column `notificationsMutedById`
+  [+] Added index on columns (notificationsMutedAt)
+
+[*] Changed the `employee_agency_access` table
+  [-] Removed foreign key on columns (agencyId)
+  [-] Removed foreign key on columns (employeeId)
+  [-] Removed foreign key on columns (grantedById)
+  [*] Altered column `grantedAt` (type changed)
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (agencyId)
+  [*] Renamed index `idx_employee_agency_access_agency` to `employee_agency_access_agencyId_idx`
+  [*] Renamed index `idx_employee_agency_access_employee` to `employee_agency_access_employeeId_idx`
+
+[*] Changed the `employee_stage_approvals` table
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (stageId)
+  [+] Added foreign key on columns (approvedById)
+
+[*] Changed the `employee_stages` table
+  [*] Renamed the foreign key "employee_workflow_stages_assignedToId_fkey" to "employee_stages_assignedToId_fkey"
+  [*] Renamed the foreign key "employee_workflow_stages_employeeId_fkey" to "employee_stages_employeeId_fkey"
+  [*] Renamed the foreign key "employee_workflow_stages_stageId_fkey" to "employee_stages_stageId_fkey"
+
+[*] Changed the `employee_work_history` table
+  [-] Removed foreign key on columns (approvedById)
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed foreign key on columns (employeeId)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [*] Altered column `deletedAt` (type changed)
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (approvedById)
+
+[*] Changed the `employee_work_history_attachments` table
+  [-] Removed foreign key on columns (uploadedById)
+  [-] Removed foreign key on columns (workHistoryId)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `deletedAt` (type changed)
+  [+] Added foreign key on columns (workHistoryId)
+  [+] Added foreign key on columns (uploadedById)
+
+[*] Changed the `employee_workflow_assignments` table
+  [*] Column `status` would be dropped and recreated (type changed)
+  [*] Altered column `assignedAt` (type changed)
+  [*] Altered column `completedAt` (type changed)
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (workflowId)
+  [+] Added foreign key on columns (currentStageId)
+  [+] Added foreign key on columns (assignedById)
+
+[*] Changed the `employees` table
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed foreign key on columns (jobTypeId)
+  [-] Removed index on columns (jobTypeId)
+  [+] Added unique index on columns (employeeNumber)
+  [+] Added unique index on columns (email)
+  [+] Added foreign key on columns (jobTypeId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (profileLockedBy)
+
+[*] Changed the `employment_contracts` table
+  [-] Dropped the primary key on columns (id)
+  [+] Added column `terminationDocumentId`
+  [*] Altered column `id` (default changed from `Some(DbGenerated(Some("gen_random_uuid()")))` to `None`, type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added primary key on columns (id)
+)
+  [+] Added unique index on columns (terminationDocumentId)
+  [+] Added foreign key on columns (employeeId)
+  [+] Added foreign key on columns (documentId)
+  [+] Added foreign key on columns (terminationDocumentId)
+
+[*] Changed the `finance_transaction_types` table
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+
+[*] Changed the `financial_batches` table
+  [+] Added index on columns (tenantId, createdAt)
+  [+] Added unique index on columns (actorId, idempotencyKey)
+  [+] Added foreign key on columns (tenantId)
+  [+] Added foreign key on columns (actorId)
+
+[*] Changed the `financial_record_deductions` table
+  [-] Removed foreign key on columns (financialRecordId)
+  [*] Altered column `deductionDate` (type changed)
+  [*] Altered column `createdAt` (type changed)
+  [+] Added foreign key on columns (financialRecordId)
+  [+] Added foreign key on columns (createdById)
+
+[*] Changed the `financial_records` table
+  [+] Added column `batchId`
+  [+] Added index on columns (batchId)
+  [+] Added foreign key on columns (batchId)
+  [*] Renamed index `financial_records_tenantId_txnDate_idx` to `financial_records_tenantId_transactionDate_idx`
+
+[*] Changed the `maintenance_record_attachments` table
+  [-] Removed foreign key on columns (maintenanceRecordId)
+  [-] Removed foreign key on columns (uploadedById)
+
+[*] Changed the `maintenance_record_spare_parts` table
+  [-] Removed foreign key on columns (maintenanceRecordId)
+  [+] Added foreign key on columns (maintenanceRecordId)
+  [*] Renamed index `maintenance_record_spare_parts_recordId_idx` to `maintenance_record_spare_parts_maintenanceRecordId_idx`
+
+[*] Changed the `maintenance_records` table
+  [-] Removed foreign key on columns (approvedById)
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed foreign key on columns (driverId)
+  [-] Removed foreign key on columns (dropOffDriverId)
+  [-] Removed foreign key on columns (pickUpDriverId)
+  [-] Removed foreign key on columns (maintenanceTypeId)
+  [-] Removed foreign key on columns (updatedById)
+  [-] Removed foreign key on columns (vehicleId)
+  [-] Removed foreign key on columns (workshopId)
+  [-] Removed index on columns (approvedById)
+  [-] Removed index on columns (completedDate)
+  [-] Removed index on columns (deletedAt)
+  [-] Removed index on columns (driverId)
+  [-] Removed index on columns (dropOffDriverId)
+  [-] Removed index on columns (pickUpDriverId)
+  [-] Removed column `approvedAt`
+  [-] Removed column `approvedById`
+  [-] Removed column `driverId`
+  [-] Removed column `driverNameOverride`
+  [-] Removed column `dropOffDateTime`
+  [-] Removed column `dropOffDriverId`
+  [-] Removed column `dropOffDriverNameOverride`
+  [-] Removed column `pickUpDateTime`
+  [-] Removed column `pickUpDriverId`
+  [-] Removed column `pickUpDriverNameOverride`
+  [-] Removed column `workDescription`
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (vehicleId)
+  [+] Added foreign key on columns (maintenanceTypeId)
+  [+] Added foreign key on columns (workshopId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (updatedById)
+
+[*] Changed the `maintenance_types` table
+  [-] Removed index on columns (deletedAt)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+
+[*] Changed the `membership_permission_overrides` table
+  [+] Added foreign key on columns (membershipId)
+
+[*] Changed the `membership_roles` table
+  [+] Added foreign key on columns (membershipId)
+
+[*] Changed the `notification_dedup_ledger` table
+  [+] Added index on columns (documentId)
+  [+] Added unique index on columns (tenantKey, recipientUserId, documentId, expiryLifecycle, eventType, intervalDays, channel)
+
+[*] Changed the `notification_digest_items` table
+  [+] Added unique index on columns (ledgerId)
+  [+] Added index on columns (status, recipientUserId)
+  [+] Added index on columns (outboxId)
+  [+] Added index on columns (runId)
+  [+] Added foreign key on columns (ledgerId)
+  [+] Added foreign key on columns (runId)
+
+[*] Changed the `notification_digest_runs` table
+  [+] Added unique index on columns (slotKey)
+  [+] Added index on columns (status, eligibleAt)
+
+[*] Changed the `notification_preferences` table
+  [-] Removed foreign key on columns (userId)
+  [-] Removed index on columns (userId)
+  [-] Removed column `preferences`
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `notification_subject_ledger` table
+  [+] Added index on columns (subjectType, subjectId)
+  [+] Added unique index on columns (tenantKey, recipientUserId, subjectType, subjectId, lifecycle, eventType, interval, channel)
+
+[*] Changed the `notifications` table
+  [-] Removed index on columns (priority, createdAt)
+  [-] Removed column `digestedAt`
+  [*] Altered column `severity` (default changed from `Some(Value(String("MEDIUM")))` to `None`)
+
+[*] Changed the `password_reset_tokens` table
+  [-] Removed foreign key on columns (userId)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `platform_admins` table
+  [*] Altered column `grantedAt` (type changed)
+
+[*] Changed the `platform_audit_logs` table
+  [-] Removed index on columns (tenantId)
+  [*] Altered column `createdAt` (type changed)
+
+[*] Changed the `profile_note_attachments` table
+  [-] Removed foreign key on columns (noteId)
+  [+] Added column `deletedAt`
+  [+] Added column `deletedById`
+  [+] Added foreign key on columns (noteId)
+
+[*] Changed the `profile_note_reminder_events` table
+  [+] Added index on columns (reminderId, createdAt)
+  [+] Added foreign key on columns (reminderId)
+
+[*] Changed the `profile_note_reminders` table
+  [+] Added index on columns (status, remindAt)
+  [+] Added index on columns (noteId)
+  [+] Added index on columns (assigneeId, status)
+  [+] Added index on columns (tenantId)
+  [+] Added foreign key on columns (noteId)
+  [+] Added foreign key on columns (tenantId)
+  [+] Added foreign key on columns (assigneeId)
+  [+] Added foreign key on columns (createdById)
+
+[*] Changed the `profile_notes` table
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed foreign key on columns (updatedById)
+  [+] Added column `deletedById`
+  [+] Added column `isPrivate`
+  [+] Added column `originalOwnerId`
+  [+] Added column `originalOwnerType`
+  [+] Added column `sourceStageNoteId`
+  [+] Added column `sourceType`
+  [+] Added column `workflowAssignmentId`
+  [+] Added column `workflowProgressId`
+  [+] Added column `workflowStageId`
+  [+] Added column `workflowStageName`
+  [+] Added unique index on columns (sourceStageNoteId)
+  [+] Added index on columns (workflowProgressId)
+  [+] Added index on columns (originalOwnerType, originalOwnerId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (updatedById)
+
+[*] Changed the `report_shares` table
+  [-] Removed foreign key on columns (reportId)
+  [+] Added foreign key on columns (reportId)
+
+[*] Changed the `reports` table
+  [+] Added foreign key on columns (createdById)
+
+[*] Changed the `role_permission_changes` table
+  [+] Added index on columns (roleId, permissionId, createdAt)
+  [+] Added index on columns (changeSetId)
+
+[*] Changed the `roles` table
+  [-] Removed column `notificationDefaults`
+
+[*] Changed the `saas_phase1_seq_snapshot` table
+  [-] Removed index on columns (tenantId)
+  [-] Removed column `tenantId`
+  [*] Altered column `computed_at` (type changed)
+  [*] Renamed index `saas_phase1_seq_snapshot_unique` to `saas_phase1_seq_snapshot_tenant_id_prefix_year_month_key`
+
+[*] Changed the `saas_reconciliation_queue` table
+  [*] Altered column `decided_at` (type changed)
+  [*] Altered column `createdAt` (type changed)
+
+[*] Changed the `stage_templates` table
+  [*] Renamed index `workflow_stages_name_key` to `stage_templates_name_key`
+
+[*] Changed the `tenant_domains` table
+  [*] Altered column `verifiedAt` (type changed)
+  [*] Altered column `createdAt` (type changed)
+  [+] Added foreign key on columns (tenantId)
+
+[*] Changed the `tenant_memberships` table
+  [*] Altered column `invitedAt` (type changed)
+  [*] Altered column `joinedAt` (type changed)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [+] Added foreign key on columns (tenantId)
+
+[*] Changed the `tenants` table
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+
+[*] Changed the `two_factor_challenges` table
+  [-] Removed foreign key on columns (userId)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `users` table
+  [-] Removed index on columns (approvalStatus)
+  [*] Altered column `preferredLanguage` (changed from Required to Nullable)
+  [*] Altered column `timeZone` (changed from Required to Nullable)
+  [*] Altered column `approvedAt` (type changed)
+  [+] Added foreign key on columns (createdById)
+
+[*] Changed the `vehicle_documents` table
+  [-] Removed foreign key on columns (uploadedById)
+  [-] Removed foreign key on columns (vehicleId)
+  [-] Removed index on columns (deletedAt)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (vehicleId)
+  [+] Added foreign key on columns (uploadedById)
+
+[*] Changed the `vehicle_driver_assignments` table
+  [-] Removed foreign key on columns (employeeId)
+  [-] Removed foreign key on columns (vehicleId)
+  [+] Added foreign key on columns (vehicleId)
+  [+] Added foreign key on columns (employeeId)
+
+[*] Changed the `vehicles` table
+  [-] Removed foreign key on columns (agencyId)
+  [-] Removed foreign key on columns (createdById)
+  [-] Removed foreign key on columns (updatedById)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+  [+] Added foreign key on columns (agencyId)
+  [+] Added foreign key on columns (createdById)
+  [+] Added foreign key on columns (updatedById)
+
+[*] Changed the `work_history_event_types` table
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+
+[*] Changed the `workflow_access_users` table
+  [*] Renamed the primary key on columns (workflowId, userId)
+  [*] Altered column `grantedAt` (type changed)
+  [+] Added foreign key on columns (workflowId)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `workflow_stage_required_docs` table
+  [*] Renamed the primary key on columns (id)
+  [+] Added foreign key on columns (stageId)
+  [+] Added foreign key on columns (documentTypeId)
+  [*] Renamed index `pipeline_stage_required_docs_stageId_documentTypeId_key` to `workflow_stage_required_docs_stageId_documentTypeId_key`
+
+[*] Changed the `workflow_stage_users` table
+  [*] Renamed the primary key on columns (stageId, userId)
+  [+] Added foreign key on columns (stageId)
+  [+] Added foreign key on columns (userId)
+
+[*] Changed the `workflow_stages` table
+  [-] Removed index on columns (tenantId)
+  [*] Renamed the primary key on columns (id)
+  [-] Removed column `tenantId`
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [+] Added foreign key on columns (workflowId)
+  [*] Renamed index `pipeline_stages_pipelineId_idx` to `workflow_stages_workflowId_idx`
+
+[*] Changed the `workflows` table
+  [*] Renamed the primary key on columns (id)
+  [*] Altered column `createdAt` (type changed)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`, type changed)
+  [*] Altered column `deletedAt` (type changed)
+  [+] Added foreign key on columns (createdById)
+  [*] Renamed index `pipelines_status_idx` to `workflows_status_idx`
+
+[*] Changed the `workshops` table
+  [-] Removed index on columns (businessRegistrationNumber)
+  [-] Removed index on columns (companyName)
+  [-] Removed index on columns (deletedAt)
+  [-] Removed index on columns (email)
+  [-] Removed index on columns (status)
+  [-] Removed index on columns (vatNumber)
+  [*] Altered column `status` (changed from Nullable to Required)
+  [*] Altered column `updatedAt` (default changed from `Some(Now)` to `None`)
+

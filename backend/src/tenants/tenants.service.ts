@@ -2,6 +2,11 @@ import {
   Injectable, BadRequestException, ConflictException, ForbiddenException, NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RevalidationCaller, revalidateActorInTx } from '../auth/actor-revalidation';
+import { TenantRoleSource, hasPlatformAuthority, resolveEffectivePermissions } from '../auth/tenant-authority';
+import {
+  TENANT_ADMIN_REQUIREMENT, assertTenantsKeepAdministrator, isActiveTenantAdmin, lockTenantMembers, tenantRoleOf,
+} from './tenant-admin-invariant';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 
@@ -43,6 +48,9 @@ function pickBrandingFromDto(dto: Partial<CreateTenantDto>): BrandingBlob {
   }
   return out;
 }
+
+/** Phase 7A-RBAC (D-01): the request principal of a membership mutation. */
+export type MembershipCaller = RevalidationCaller & { roleSource?: TenantRoleSource };
 
 @Injectable()
 export class TenantsService {
@@ -123,7 +131,7 @@ export class TenantsService {
     if (query.status) where.status = query.status;
 
     const [rows, total] = await Promise.all([
-      (this.prisma as any).tenant.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
+      (this.prisma as any).tenant.findMany({ where, skip, take: limit, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
       (this.prisma as any).tenant.count({ where }),
     ]);
 
@@ -367,6 +375,36 @@ export class TenantsService {
       orderBy: { joinedAt: 'desc' },
     });
     const userIds = rows.map((r: any) => r.userId);
+    // Phase 1.2 (BD-05): the tenant-specific role of each membership, and
+    // whether this tenant is the user's home tenant (where the user's own
+    // role applies). A foreign membership without a tenant role grants
+    // entry only (tenant-authority.ts).
+    const membershipIds = rows.map((r: any) => r.id);
+    const [membershipRoles, homeRows] = await Promise.all([
+      membershipIds.length
+        ? (this.prisma as any).membershipRole.findMany({
+            where: { membershipId: { in: membershipIds } }, select: { membershipId: true, roleId: true },
+          })
+        : [],
+      userIds.length
+        ? (this.prisma as any).user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, role: { select: { id: true, name: true } }, agency: { select: { tenantId: true } } },
+          })
+        : [],
+    ]);
+    const roleIds = [...new Set<string>(membershipRoles.map((m: any) => m.roleId))];
+    const roleRows = roleIds.length
+      ? await (this.prisma as any).role.findMany({ where: { id: { in: roleIds } }, select: { id: true, name: true } })
+      : [];
+    const roleName = new Map<string, string>(roleRows.map((r: any) => [r.id, r.name]));
+    const tenantRoleBy = new Map<string, any[]>();
+    for (const m of membershipRoles) {
+      const list = tenantRoleBy.get(m.membershipId) ?? [];
+      list.push({ id: m.roleId, name: roleName.get(m.roleId) ?? null });
+      tenantRoleBy.set(m.membershipId, list);
+    }
+    const homeBy = new Map<string, any>(homeRows.map((u: any) => [u.id, u]));
     const [users, platformAdmins] = await Promise.all([
       userIds.length
         ? (this.prisma as any).user.findMany({
@@ -390,82 +428,234 @@ export class TenantsService {
       // can hide the revoke action for SUPER users (only another SUPER
       // can remove them; the backend re-checks this on revoke).
       platformAdminLevel: paById.get(r.userId) ?? null,
+      // Phase 1.2 (BD-05)
+      isHomeTenant: homeBy.get(r.userId)?.agency?.tenantId === tenantId,
+      homeRole: homeBy.get(r.userId)?.agency?.tenantId === tenantId ? (homeBy.get(r.userId)?.role ?? null) : null,
+      tenantRole: (tenantRoleBy.get(r.id) ?? [])[0] ?? null,
     }));
   }
 
-  async grantMembership(tenantId: string, userId: string, actorId: string) {
-    const t = await (this.prisma as any).tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
-    if (!t) throw new NotFoundException({ code: 'TENANT.NOT_FOUND' });
-    const u = await (this.prisma as any).user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
-    if (!u) throw new NotFoundException({ code: 'USER.NOT_FOUND' });
+  // ─── Phase 7A-RBAC (D-01) — membership administration ─────────────────────
+  //
+  // Every membership mutation (grant, revoke, tenant-role change) runs in ONE
+  // transaction that:
+  //   1. serializes all membership changes of the tenant (advisory lock
+  //      'tempworks:tenant-members:<tenantId>'), so the last-administrator
+  //      invariant is evaluated against committed state only;
+  //   2. re-validates the caller on the same connection (revalidateActorInTx):
+  //      active account, current membership / session tenant (tenant caller)
+  //      or PlatformAdmin level SUPER (platform caller), the same role, and
+  //      the requirement System Admin AND tenants:manage-members against the
+  //      CURRENT grants (a revocation or downgrade that committed first wins);
+  //   3. applies the guardrails (no self-modification, PlatformAdmin
+  //      hierarchy, no role escalation, last active administrator);
+  //   4. writes the platform audit row with tx — an audit failure rolls the
+  //      membership change back (no swallowed audit error on this path).
+  //
+  // "Active tenant administrator" (D-01 review): an ACTIVE, non-deleted user
+  // whose effective role IN THIS TENANT (authorizedTenantRoles: ACTIVE
+  // membership in an ACTIVE tenant, or the home tenant) is System Admin AND
+  // who holds tenants:manage-members there — i.e. someone who can still
+  // perform membership administration. There is no platform recovery
+  // exception: a platform caller is bound by the same invariant.
 
-    const existing = await (this.prisma as any).tenantMembership.findUnique({
-      where: { userId_tenantId: { userId, tenantId } },
-      select: { id: true, status: true },
-    }).catch(() => null);
+  // REV-082: the lock, the administrator definition and the invariant are
+  // the canonical ones in tenant-admin-invariant.ts (shared with the
+  // /users/:id account changes). A membership change affects only its tenant.
+  private static readonly MEMBERS_REQUIREMENT = TENANT_ADMIN_REQUIREMENT;
 
-    let row: any;
-    let action = 'TENANT_MEMBERSHIP_GRANT_IDEMPOTENT';
-    if (existing && existing.status === 'ACTIVE') {
-      row = existing;
-    } else if (existing) {
-      row = await (this.prisma as any).tenantMembership.update({
-        where: { id: existing.id },
-        data: { status: 'ACTIVE', joinedAt: new Date() },
-      });
-      action = 'TENANT_MEMBERSHIP_REACTIVATED';
-    } else {
-      row = await (this.prisma as any).tenantMembership.create({
-        data: { userId, tenantId, status: 'ACTIVE', invitedBy: actorId, joinedAt: new Date() },
-      });
-      action = 'TENANT_MEMBERSHIP_GRANTED';
+  private async inMembershipTx<T>(
+    tenantId: string,
+    caller: MembershipCaller,
+    fn: (tx: any, ctx: { platform: boolean; callerPerms: Set<string> }) => Promise<T>,
+  ): Promise<T> {
+    const platform = hasPlatformAuthority(caller);
+    if (!platform && (caller?.tenantId ?? null) !== tenantId) {
+      throw new ForbiddenException({ code: 'TENANT.NOT_A_MEMBER' });
     }
-
-    await this.emitAudit({
-      actorId, action, tenantId,
-      next: { userId, email: u.email, membershipId: row.id, status: 'ACTIVE' },
-    });
-    return row;
+    return (this.prisma as any).$transaction(async (tx: any) => {
+      await lockTenantMembers(tx, [tenantId]);
+      await revalidateActorInTx(tx, caller, {
+        requirement: TenantsService.MEMBERS_REQUIREMENT,
+        platformLevel: 'SUPER',
+        ...(platform ? {} : { recordTenantId: tenantId }),
+      });
+      const t = await tx.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
+      if (!t) throw new NotFoundException({ code: 'TENANT.NOT_FOUND' });
+      const callerPerms = await resolveEffectivePermissions(tx, {
+        roleId: caller.roleId ?? null, roleSource: caller.roleSource, agencyId: caller.agencyId ?? null,
+      });
+      return fn(tx, { platform, callerPerms });
+    }, { timeout: 20000 });
   }
 
-  async revokeMembership(tenantId: string, userId: string, actorId: string) {
-    const existing = await (this.prisma as any).tenantMembership.findUnique({
-      where: { userId_tenantId: { userId, tenantId } },
-      select: { id: true, status: true },
-    }).catch(() => null);
-    if (!existing) throw new NotFoundException({ code: 'TENANT.MEMBERSHIP_NOT_FOUND' });
+  private async assertNotLastAdmin(tx: any, tenantId: string, wasAdmin: boolean): Promise<void> {
+    if (!wasAdmin) return;
+    await assertTenantsKeepAdministrator(tx, [tenantId]);
+  }
 
-    // Refuse to remove the last platform-admin tether to a tenant — if
-    // the membership being revoked is the actor's own and they hold
-    // SUPER, they'd lock themselves out. Cheap guard:
-    if (userId === actorId) {
-      throw new ForbiddenException({ code: 'TENANT.SELF_REVOKE_FORBIDDEN' });
+  /** No escalation: a caller never hands out a permission it does not hold itself. */
+  private async assertNoEscalation(tx: any, roleId: string | null, callerPerms: Set<string>): Promise<void> {
+    if (!roleId) return;
+    const grants = await resolveEffectivePermissions(tx, { roleId, roleSource: 'membership', agencyId: null });
+    const missing = [...grants].filter((p) => !callerPerms.has(p));
+    if (missing.length) {
+      throw new ForbiddenException({
+        code: 'TENANT.ROLE_ASSIGNMENT_FORBIDDEN',
+        message: 'This role grants permissions you do not hold',
+        missingPermissions: missing.length,
+      });
     }
+  }
 
-    // Phase 3.17 — protect SUPER PlatformAdmins. Only another SUPER can
-    // revoke a SUPER user's tenant membership; a tenant System Admin
-    // (or even an OPERATOR/SUPPORT PlatformAdmin) cannot.
-    // @tenant-reviewed: phase317-multi-tenant-login
+  private async assertHierarchy(tx: any, targetUserId: string, actorId: string, code: string): Promise<void> {
+    // Phase 3.17 hierarchy, kept: only a SUPER PlatformAdmin changes the
+    // tenant access of a SUPER PlatformAdmin.
     const [targetPa, actorPa] = await Promise.all([
-      (this.prisma as any).platformAdmin.findUnique({
-        where: { userId }, select: { level: true },
-      }).catch(() => null),
-      (this.prisma as any).platformAdmin.findUnique({
-        where: { userId: actorId }, select: { level: true },
-      }).catch(() => null),
+      tx.platformAdmin.findUnique({ where: { userId: targetUserId }, select: { level: true } }),
+      tx.platformAdmin.findUnique({ where: { userId: actorId }, select: { level: true } }),
     ]);
-    if (targetPa?.level === 'SUPER' && actorPa?.level !== 'SUPER') {
-      throw new ForbiddenException({ code: 'TENANT.SUPER_REVOKE_REQUIRES_SUPER' });
-    }
+    if (targetPa?.level === 'SUPER' && actorPa?.level !== 'SUPER') throw new ForbiddenException({ code });
+  }
 
-    const updated = await (this.prisma as any).tenantMembership.update({
-      where: { id: existing.id },
-      data: { status: 'REMOVED' },
+  private async membershipState(tx: any, userId: string, tenantId: string) {
+    const m = await tx.tenantMembership.findUnique({
+      where: { userId_tenantId: { userId, tenantId } }, select: { id: true, status: true },
     });
-    await this.emitAudit({
-      actorId, action: 'TENANT_MEMBERSHIP_REVOKED', tenantId,
-      previous: { status: existing.status }, next: { userId, status: 'REMOVED' },
+    const roleRows: Array<{ roleId: string }> = m
+      ? await tx.membershipRole.findMany({ where: { membershipId: m.id }, select: { roleId: true } })
+      : [];
+    const effective = await tenantRoleOf(tx, userId, tenantId);
+    return {
+      membership: m,
+      state: {
+        status: m?.status ?? null,
+        tenantRoleIds: roleRows.map((r) => r.roleId),
+        effectiveRole: effective ? { id: effective.roleId, name: effective.roleName, source: effective.source } : null,
+      },
+    };
+  }
+
+  private async auditInTx(tx: any, a: {
+    actorId: string; action: string; tenantId: string; targetUserId: string; platform: boolean;
+    previous: Record<string, unknown> | null; next: Record<string, unknown> | null; reason?: string;
+  }): Promise<void> {
+    await tx.platformAuditLog.create({
+      data: {
+        actorId: a.actorId,
+        action: a.action,
+        reason: a.reason ?? 'tenant-mgmt-ui',
+        tenantId: a.tenantId,
+        target: {
+          tenantId: a.tenantId,
+          targetUserId: a.targetUserId,
+          authority: a.platform ? 'PLATFORM' : 'TENANT_ADMIN',
+          previous: a.previous,
+          next: a.next,
+        } as any,
+      },
     });
-    return updated;
+  }
+
+  /**
+   * Phase 1.2 (BD-05) — assign (or clear, roleId = null) the role a member
+   * holds IN THIS TENANT. Stored in the existing MembershipRole table (no
+   * schema change). One role per membership; a tenant role replaces any
+   * previous one. Granting platform authority is NOT possible here
+   * (PlatformAdmin rows are managed separately by a platform SUPER).
+   * Phase 7A-RBAC (D-01): see the transaction contract above.
+   */
+  async setMembershipRole(tenantId: string, userId: string, roleId: string | null, caller: MembershipCaller) {
+    const actorId = String(caller?.id ?? '');
+    if (userId === actorId) throw new ForbiddenException({ code: 'TENANT.SELF_MODIFICATION_FORBIDDEN' });
+    return this.inMembershipTx(tenantId, caller, async (tx, { platform, callerPerms }) => {
+      const before = await this.membershipState(tx, userId, tenantId);
+      if (!before.membership) throw new NotFoundException({ code: 'TENANT.MEMBERSHIP_NOT_FOUND' });
+      await this.assertHierarchy(tx, userId, actorId, 'TENANT.SUPER_ROLE_CHANGE_REQUIRES_SUPER');
+      let role: { id: string; name: string } | null = null;
+      if (roleId) {
+        role = await tx.role.findFirst({ where: { id: roleId, deletedAt: null }, select: { id: true, name: true } });
+        if (!role) throw new NotFoundException({ code: 'ROLE.NOT_FOUND', message: 'Role not found' });
+        await this.assertNoEscalation(tx, role.id, callerPerms);
+      }
+      const wasAdmin = await isActiveTenantAdmin(tx, userId, tenantId);
+      await tx.membershipRole.deleteMany({ where: { membershipId: before.membership.id } });
+      if (role) await tx.membershipRole.create({ data: { membershipId: before.membership.id, roleId: role.id } });
+      const after = await this.membershipState(tx, userId, tenantId);
+      // Clearing a tenant role can expose the home role: no escalation either.
+      if (!role && after.state.effectiveRole?.id && after.state.effectiveRole.id !== before.state.effectiveRole?.id) {
+        await this.assertNoEscalation(tx, after.state.effectiveRole.id, callerPerms);
+      }
+      await this.assertNotLastAdmin(tx, tenantId, wasAdmin);
+      await this.auditInTx(tx, {
+        actorId, action: 'TENANT_MEMBERSHIP_ROLE_SET', tenantId, targetUserId: userId, platform,
+        previous: { userId, membershipId: before.membership.id, ...before.state },
+        next: { userId, membershipId: before.membership.id, roleId: role?.id ?? null, roleName: role?.name ?? null, ...after.state },
+      });
+      return { membershipId: before.membership.id, tenantRole: role };
+    });
+  }
+
+  async grantMembership(tenantId: string, userId: string, caller: MembershipCaller) {
+    const actorId = String(caller?.id ?? '');
+    if (userId === actorId) throw new ForbiddenException({ code: 'TENANT.SELF_MODIFICATION_FORBIDDEN' });
+    return this.inMembershipTx(tenantId, caller, async (tx, { platform, callerPerms }) => {
+      const u = await tx.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true, email: true } });
+      if (!u) throw new NotFoundException({ code: 'USER.NOT_FOUND' });
+      const before = await this.membershipState(tx, userId, tenantId);
+      let row: any;
+      let action = 'TENANT_MEMBERSHIP_GRANT_IDEMPOTENT';
+      if (before.membership && before.membership.status === 'ACTIVE') {
+        row = before.membership;
+      } else if (before.membership) {
+        await this.assertHierarchy(tx, userId, actorId, 'TENANT.SUPER_REVOKE_REQUIRES_SUPER');
+        row = await tx.tenantMembership.update({
+          where: { id: before.membership.id },
+          data: { status: 'ACTIVE', joinedAt: new Date() },
+        });
+        action = 'TENANT_MEMBERSHIP_REACTIVATED';
+      } else {
+        row = await tx.tenantMembership.create({
+          data: { userId, tenantId, status: 'ACTIVE', invitedBy: actorId, joinedAt: new Date() },
+        });
+        action = 'TENANT_MEMBERSHIP_GRANTED';
+      }
+      const after = await this.membershipState(tx, userId, tenantId);
+      // A reactivated membership restores its tenant role (or the home role):
+      // the caller must hold every permission that role grants.
+      if (after.state.effectiveRole?.id && after.state.effectiveRole.id !== before.state.effectiveRole?.id) {
+        await this.assertNoEscalation(tx, after.state.effectiveRole.id, callerPerms);
+      }
+      await this.auditInTx(tx, {
+        actorId, action, tenantId, targetUserId: userId, platform,
+        previous: before.membership ? { userId, membershipId: before.membership.id, ...before.state } : null,
+        next: { userId, email: u.email, membershipId: row.id, ...after.state },
+      });
+      return row;
+    });
+  }
+
+  async revokeMembership(tenantId: string, userId: string, caller: MembershipCaller) {
+    const actorId = String(caller?.id ?? '');
+    // Nobody removes their own membership (a SUPER would lock itself out; a
+    // tenant admin would bypass the last-administrator guard).
+    if (userId === actorId) throw new ForbiddenException({ code: 'TENANT.SELF_REVOKE_FORBIDDEN' });
+    return this.inMembershipTx(tenantId, caller, async (tx, { platform }) => {
+      const before = await this.membershipState(tx, userId, tenantId);
+      if (!before.membership) throw new NotFoundException({ code: 'TENANT.MEMBERSHIP_NOT_FOUND' });
+      // Phase 3.17 — protect SUPER PlatformAdmins. Only another SUPER can
+      // revoke a SUPER user's tenant membership.
+      await this.assertHierarchy(tx, userId, actorId, 'TENANT.SUPER_REVOKE_REQUIRES_SUPER');
+      const wasAdmin = await isActiveTenantAdmin(tx, userId, tenantId);
+      const updated = await tx.tenantMembership.update({ where: { id: before.membership.id }, data: { status: 'REMOVED' } });
+      await this.assertNotLastAdmin(tx, tenantId, wasAdmin);
+      const after = await this.membershipState(tx, userId, tenantId);
+      await this.auditInTx(tx, {
+        actorId, action: 'TENANT_MEMBERSHIP_REVOKED', tenantId, targetUserId: userId, platform,
+        previous: { userId, membershipId: before.membership.id, ...before.state },
+        next: { userId, membershipId: before.membership.id, ...after.state },
+      });
+      return updated;
+    });
   }
 }

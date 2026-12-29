@@ -41,15 +41,24 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
-import { settingsApi } from '../../services/api';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { getCurrentUser, settingsApi } from '../../services/api';
 import { toast } from 'sonner';
 import { formatDate } from '../../../i18n/formatters';
+import {
+  initialRequirementSelection, toggleId, unresolvedOf,
+  type DocTypeOption, type RequirementRefView, type UnresolvedEntry,
+} from '../../utils/requirementSelection';
+import { UnresolvedRequirementsNotice } from '../../components/settings/UnresolvedRequirementsNotice';
 
 interface JobType {
   id: string;
   name: string;
   description: string | null;
   requiredDocuments: string[];
+  // Phase 6: stable references (by document type id); null = legacy name list.
+  requiredDocumentTypeIds?: string[];
+  requiredDocumentRefs?: RequirementRefView[] | null;
   isActive: boolean;
   createdAt: string;
   _count?: { applicants: number; applications: number };
@@ -58,29 +67,25 @@ interface JobType {
 interface FormData {
   name: string;
   description: string;
-  requiredDocuments: string[];
+  // Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): requirements are chosen from the
+  // configured document types and saved BY ID (the former fixed name list
+  // could name types that do not exist).
+  requiredDocumentTypeIds: string[];
   isActive: boolean;
 }
 
-const DOCUMENT_OPTIONS = [
-  'Passport',
-  'Driving License',
-  'Work Permit',
-  'Medical Certificate',
-  'Educational Certificate',
-  'Driver Qualification Card',
-  'Forklift License',
-  'Safety Training Certificate',
-  'Technical Certification',
-  'Employment Contract',
-  'Police Clearance',
-  'Visa Documents',
-];
+interface DocTypeChoice extends DocTypeOption { isActive?: boolean }
 
 export function JobTypes() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const perms = usePermissions();
+  // Phase 5 (BD-48): global configuration is managed by an authorized
+  // PlatformAdmin only; others see it read-only (the backend enforces it).
+  const platformManaged = hasPlatformLevel(getCurrentUser(), 'OPERATOR');
+  const canCreate = (m: string) => platformManaged && perms.canCreate(m as any);
+  const canEdit = (m: string) => platformManaged && perms.canEdit(m as any);
+  const canDelete = (m: string) => platformManaged && perms.canDelete(m as any);
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [jobTypes, setJobTypes] = useState<JobType[]>([]);
@@ -93,9 +98,12 @@ export function JobTypes() {
   const [formData, setFormData] = useState<FormData>({
     name: '',
     description: '',
-    requiredDocuments: [],
+    requiredDocumentTypeIds: [],
     isActive: true,
   });
+  const [docTypes, setDocTypes] = useState<DocTypeChoice[]>([]);
+  const [extraDocTypes, setExtraDocTypes] = useState<DocTypeChoice[]>([]);
+  const [unresolved, setUnresolved] = useState<UnresolvedEntry[]>([]);
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<JobType | null>(null);
@@ -104,6 +112,10 @@ export function JobTypes() {
 
   useEffect(() => {
     loadJobTypes();
+    settingsApi.getDocumentTypes()
+      .then((types: any[]) => setDocTypes((types ?? []).filter((d: any) => d?.id && d?.name)
+        .map((d: any) => ({ id: d.id, name: d.name, isActive: d.isActive !== false }))))
+      .catch(() => setDocTypes([]));
   }, []);
 
   async function loadJobTypes() {
@@ -126,29 +138,35 @@ export function JobTypes() {
 
   function openCreateDialog() {
     setEditingJobType(null);
-    setFormData({ name: '', description: '', requiredDocuments: [], isActive: true });
+    setFormData({ name: '', description: '', requiredDocumentTypeIds: [], isActive: true });
+    setExtraDocTypes([]);
+    setUnresolved([]);
     setIsDialogOpen(true);
   }
 
   function openEditDialog(jobType: JobType) {
     setEditingJobType(jobType);
+    const sel = initialRequirementSelection(jobType, docTypes);
     setFormData({
       name: jobType.name,
       description: jobType.description ?? '',
-      requiredDocuments: jobType.requiredDocuments ?? [],
+      requiredDocumentTypeIds: sel.ids,
       isActive: jobType.isActive,
     });
+    setExtraDocTypes(sel.extraOptions);
+    setUnresolved(sel.unresolved);
     setIsDialogOpen(true);
   }
 
-  function toggleDocument(doc: string) {
-    setFormData((prev) => ({
-      ...prev,
-      requiredDocuments: prev.requiredDocuments.includes(doc)
-        ? prev.requiredDocuments.filter((d) => d !== doc)
-        : [...prev.requiredDocuments, doc],
-    }));
+  function toggleDocument(id: string) {
+    setFormData((prev) => ({ ...prev, requiredDocumentTypeIds: toggleId(prev.requiredDocumentTypeIds, id) }));
   }
+
+  // Active types, plus any selected type that is no longer listed as active.
+  const docTypeChoices: DocTypeChoice[] = [
+    ...docTypes.filter((d) => d.isActive !== false || formData.requiredDocumentTypeIds.includes(d.id)),
+    ...extraDocTypes.filter((x) => !docTypes.some((d) => d.id === x.id)),
+  ];
 
   async function handleSave() {
     if (!formData.name.trim()) return;
@@ -158,7 +176,7 @@ export function JobTypes() {
       const payload = {
         name: formData.name.trim(),
         description: formData.description.trim() || undefined,
-        requiredDocuments: formData.requiredDocuments,
+        requiredDocumentTypeIds: formData.requiredDocumentTypeIds,
         isActive: formData.isActive,
       };
 
@@ -333,10 +351,15 @@ export function JobTypes() {
                           <div className="flex flex-wrap gap-2">
                             {jobType.requiredDocuments.map((doc) => (
                               <Badge key={doc} variant="outline" className="bg-[#F8FAFC]">
-                                {doc}
+                                <bdi>{doc}</bdi>
                               </Badge>
                             ))}
                           </div>
+                        </div>
+                      )}
+                      {unresolvedOf(jobType).length > 0 && (
+                        <div className="mb-3">
+                          <UnresolvedRequirementsNotice entries={unresolvedOf(jobType)} compact />
                         </div>
                       )}
 
@@ -448,19 +471,24 @@ export function JobTypes() {
               <p className="text-sm text-muted-foreground mb-2">
                 Documents that employees must provide for this job category
               </p>
+              <UnresolvedRequirementsNotice entries={unresolved} />
+              {docTypeChoices.length === 0 && (
+                <p className="text-sm text-muted-foreground italic">{t('requirementRefs.noDocumentTypes')}</p>
+              )}
               <div className="grid grid-cols-2 gap-2">
-                {DOCUMENT_OPTIONS.map((doc) => (
+                {docTypeChoices.map((doc) => (
                   <label
-                    key={doc}
+                    key={doc.id}
                     className="flex items-center gap-2 p-2 border rounded cursor-pointer hover:bg-gray-50"
                   >
                     <input
                       type="checkbox"
                       className="rounded"
-                      checked={formData.requiredDocuments.includes(doc)}
-                      onChange={() => toggleDocument(doc)}
+                      value={doc.id}
+                      checked={formData.requiredDocumentTypeIds.includes(doc.id)}
+                      onChange={() => toggleDocument(doc.id)}
                     />
-                    <span className="text-sm">{doc}</span>
+                    <span className="text-sm"><bdi>{doc.name}</bdi>{doc.isActive === false && <span className="text-xs text-muted-foreground"> ({t('requirementRefs.inactive')})</span>}</span>
                   </label>
                 ))}
               </div>

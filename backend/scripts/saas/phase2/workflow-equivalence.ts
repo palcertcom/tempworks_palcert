@@ -1,6 +1,10 @@
 /**
  * Phase 2.26 — workflow pilot read-equivalence harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   setup (fixture), legacy baseline = platform principal (BD-01/BD-05), new no-principal fail-closed case (BD-05).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1. getStages: legacy + pilot return identical row count (global catalog)
  *   2. getOverview: pilot per-stage counts <= legacy counts
  *   3. getAnalytics.totalEmployees: pilot <= legacy
@@ -16,7 +20,6 @@
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
 import path from 'path';
-import { Client } from 'pg';
 import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconciliation/lib/env';
 import { classifyRuntimeEnv, isStagingClassification } from '../../../src/saas/tenancy/env-safety';
 import { PrismaService } from '../../../src/prisma/prisma.service';
@@ -26,6 +29,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { WorkflowService } from '../../../src/workflow/workflow.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, platformPrincipal, setupLegacyWorkflowFixture, HarnessPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -66,7 +70,7 @@ interface Snap {
   shapeOk: boolean;
 }
 
-async function snap(flags: Record<string, string | undefined>, ctx: { id: string } | null): Promise<Snap> {
+async function snap(flags: Record<string, string | undefined>, ctx: { id: string } | null, principal?: HarnessPrincipal): Promise<Snap> {
   return withFlags(flags, async () => {
     const ff = new FeatureFlagsService();
     const prisma = new PrismaService();
@@ -110,6 +114,8 @@ async function snap(flags: Record<string, string | undefined>, ctx: { id: string
           return run();
         });
       }
+      // Phase 1.3 REV-043: optional request principal (WorkflowPrincipalInterceptor frame).
+      if (principal) return await asWorkflowPrincipal(principal, run);
       return await run();
     } finally { await prisma.$disconnect(); }
   });
@@ -122,19 +128,30 @@ async function main(): Promise<void> {
     console.error(`[workflow-equivalence] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id;
-  await c.end();
-  if (!tA) { console.error('need tenant A with employees'); process.exit(3); }
+  // Phase 1.3 REV-043 (fixture error): apply the fixture extensions whose ids
+  // this harness hard-codes, and use their tenant A (was: first tenant by name).
+  const { tA } = await setupLegacyWorkflowFixture(url);
 
   const out: CaseResult[] = [];
-  const legacy = await snap({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, null);
+  // Phase 1.3 REV-043 (BD-05, BD-01): the "legacy" baseline used to be the
+  // unscoped union seen with the pilot OFF and NO principal. The policy now
+  // fails closed without a principal (asserted by the extra case below), so
+  // the all-tenants union every "pilot <= legacy" comparison needs is what a
+  // PLATFORM principal sees (authority from a platform_admins row, BD-01;
+  // "All Tenants" server-derived, BD-05). Every original comparison is kept.
+  const platform = await platformPrincipal(url);
+  const noPrincipal = await snap({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, null);
+  const legacy = await snap({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, null, platform);
   const pilot  = await snap({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'workflow' }, { id: tA });
 
   out.push({ name: 'legacy: pilot OFF reports pilotActive=false', ok: !legacy.pilotActive, detail: legacy.reason });
+  // Phase 1.3 REV-043 (BD-05): new case — pilot OFF and no principal fails
+  // closed on every tenant-owned read; the global stage catalog is unchanged.
+  out.push({ name: 'pilot OFF, no principal: tenant-owned reads fail closed (catalog unchanged)',
+    ok: noPrincipal.stagesCount === pilot.stagesCount && noPrincipal.overviewFirstStageInProgress === 0 && noPrincipal.totalEmployees === 0
+      && noPrincipal.timelineEmpId === null && noPrincipal.errOnMissing === 'NotFoundException' && noPrincipal.detailEmployeesCount === 0
+      && noPrincipal.detailApplicantsCount === 0 && noPrincipal.workPermitsTotal === 0 && noPrincipal.visasTotal === 0 && noPrincipal.shapeOk,
+    detail: `stages=${noPrincipal.stagesCount} inProgress=${noPrincipal.overviewFirstStageInProgress} employees=${noPrincipal.totalEmployees} timeline=${noPrincipal.timelineEmpId} permits=${noPrincipal.workPermitsTotal} visas=${noPrincipal.visasTotal}` });
   out.push({ name: 'pilot: pilot ON + workflow allow-list ⇒ pilotActive=true', ok: pilot.pilotActive && pilot.reason.startsWith('pilot ON'), detail: pilot.reason });
   out.push({ name: 'getStages: catalog identical in both modes', ok: legacy.stagesCount === pilot.stagesCount && pilot.stagesCount > 0, detail: `legacy=${legacy.stagesCount} pilot=${pilot.stagesCount}` });
   out.push({ name: 'getOverview: pilot first-stage inProgress count <= legacy', ok: pilot.overviewFirstStageInProgress <= legacy.overviewFirstStageInProgress && pilot.overviewFirstStageInProgress > 0, detail: `legacy=${legacy.overviewFirstStageInProgress} pilot=${pilot.overviewFirstStageInProgress}` });
@@ -149,7 +166,7 @@ async function main(): Promise<void> {
   await fs.mkdir(OUT_DIR, { recursive: true });
   const summary = {
     generatedAt: new Date().toISOString(), environment: env, tenantA: tA,
-    legacy, pilot,
+    legacy, pilot, noPrincipal,
     counts: { total: out.length, passed: out.filter((r) => r.ok).length, failed: out.filter((r) => !r.ok).length },
     results: out,
   };

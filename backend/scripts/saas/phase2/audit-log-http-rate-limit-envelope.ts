@@ -34,6 +34,7 @@ import { TenantAuditController } from '../../../src/logs/tenant-audit.controller
 import { AuditLogRateLimiter } from '../../../src/logs/audit-log-rate-limiter.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -129,8 +130,10 @@ async function main(): Promise<void> {
   const { tA, tB, userA, userB, rowAId } = await seed(url);
 
   const out: CaseResult[] = [];
-  const adminA = { id: userA, role: 'System Admin', agencyId: undefined };
-  const adminB = { id: userB, role: 'System Admin', agencyId: undefined };
+  // Phase 2 Package E (legacy harness): was `{ id, role: 'System Admin' }` without a session tenant (the run aborted: 403 "requires a selected tenant"); now the tenant administrators of A / B as JwtStrategy produces them (session tenant = home tenant) (SEC-30, BD-05)
+  const adminA = await tenantRequestPrincipal(url, tA, { roleName: 'System Admin' });
+  const adminB = await tenantRequestPrincipal(url, tB, { roleName: 'System Admin' });
+  void userA; void userB;
 
   // 1 — limiter disabled ⇒ no Retry-After
   await withFlags(PILOT, async () => {

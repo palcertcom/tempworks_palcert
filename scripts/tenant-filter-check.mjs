@@ -26,10 +26,19 @@ const ok = (m) => console.log(`✓ ${m}`);
 {
   const f = 'backend/src/saas/prisma/super-user-tenant-filter.ts';
   const src = read(f);
-  if (!/agencyIsSystem !== true/.test(src) || !/buildSuperUserTenantWhere/.test(src)) {
+  // The gate is either inline (`agencyIsSystem !== true`) or delegated to the
+  // central hasPlatformAuthority() of auth/tenant-authority.ts (BD-01: the
+  // role name is never consulted), whose body must itself be the strict
+  // `agencyIsSystem === true` test.
+  const authority = read('backend/src/auth/tenant-authority.ts');
+  const inline = /agencyIsSystem !== true/.test(src);
+  const delegated = /import\s*\{[^}]*\bhasPlatformAuthority\b[^}]*\}\s*from\s*'\.\.\/\.\.\/auth\/tenant-authority'/.test(src)
+    && /return\s+hasPlatformAuthority\(caller\)/.test(src)
+    && /export function hasPlatformAuthority\([^)]*\)[^{]*\{\s*return\s+caller\?\.agencyIsSystem\s*===\s*true;\s*\}/.test(authority);
+  if (!(inline || delegated) || !/buildSuperUserTenantWhere/.test(src)) {
     fail(`${f}: helper missing or not gated on agencyIsSystem`);
   } else {
-    ok('super-user-tenant-filter: gates tenant override on agencyIsSystem');
+    ok(`super-user-tenant-filter: gates tenant override on agencyIsSystem (${inline ? 'inline' : 'via hasPlatformAuthority'})`);
   }
 }
 
@@ -52,8 +61,17 @@ for (const f of [
   if (!/tenantId\?:/.test(dto)) fail('filter-applicants.dto.ts: missing tenantId field (whitelist would strip it)');
   else ok('filter-applicants.dto.ts: accepts tenantId');
 
+  // findAll's query type is either written inline in the controller or, since
+  // Phase 3 (TW-013), the shared EmployeeListQuery exported by the service.
+  // Either way the type findAll actually uses must declare tenantId.
   const ctrl = read('backend/src/employees/employees.controller.ts');
-  if (!/tenantId\?:\s*string/.test(ctrl)) fail('employees.controller.ts: findAll query type missing tenantId');
+  const findAllType = (ctrl.match(/findAll\(\s*@Query\(\)\s*query:\s*([^,]+),/) || [])[1] || '';
+  let typeSrc = findAllType;
+  if (/^\s*EmployeeListQuery\s*$/.test(findAllType)) {
+    const svc = read('backend/src/employees/employees.service.ts');
+    typeSrc = (svc.match(/export type EmployeeListQuery = [^{]*\{[^}]*\};/) || [])[0] || '';
+  }
+  if (!/tenantId\?:\s*string/.test(typeSrc)) fail('employees.controller.ts: findAll query type missing tenantId');
   else ok('employees.controller.ts: findAll accepts tenantId');
 }
 
@@ -75,7 +93,9 @@ for (const f of [
   'src/app/pages/employees/EmployeesList.tsx',
 ]) {
   const src = read(f);
-  if (!/useSuperUserTenantFilter\(\)/.test(src) || !/TenantFilterSelect/.test(src) || !/applyToParams/.test(src)) {
+  // Phase 1.3 (REV-038 / BD-05): the list pages call the hook with an options
+  // object ({ aggregate: true }); the wiring requirement itself is unchanged.
+  if (!/useSuperUserTenantFilter\((\{[^)]*\})?\)/.test(src) || !/TenantFilterSelect/.test(src) || !/applyToParams/.test(src)) {
     fail(`${f}: not wired to the tenant filter hook/component`);
   } else {
     ok(`${f.split('/').pop()}: wired to SUPER USER tenant filter`);

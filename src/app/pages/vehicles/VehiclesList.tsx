@@ -37,7 +37,7 @@ const VEHICLE_STATUSES = [
   { value: 'SCRAPPED',        color: 'bg-red-100 text-red-800' },
 ];
 
-type TFn = (key: string, opts?: any) => string;
+type TFn = (key: string, opts?: Record<string, unknown>) => string;
 
 function statusBadge(status: string, tEnums: TFn) {
   const s = VEHICLE_STATUSES.find((x) => x.value === status);
@@ -133,8 +133,11 @@ export function VehiclesList() {
   // Bound helpers — `tList` resolves under `vehicles.list.*`, used by
   // pure render helpers (statusBadge, ExpiryBadge) so they don't need
   // to thread the raw t() through long signatures.
-  const tList: TFn = (key, opts) => t(`vehicles.list.${key}`, opts);
-  const { canCreate } = usePermissions();
+  const tList: TFn = (key, opts) => t(`vehicles.list.${key}`, opts ?? {});
+  const { canCreate, can } = usePermissions();
+  // Phase 7A-RBAC (R-06): fleet export needs vehicles:export (server: one
+  // action-specific requirement); vehicles:read alone no longer exports.
+  const canExportFleet = can('vehicles', 'export');
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
@@ -377,10 +380,12 @@ export function VehiclesList() {
             )}
           </div>
 
+          {canExportFleet && (
           <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting} className={selectedIds.size > 0 ? 'border-blue-500 text-blue-600' : ''}>
             <Download className="w-4 h-4 me-2" />
             {exporting ? tList('exporting') : selectedIds.size > 0 ? tList('exportSelected', { count: selectedIds.size }) : tList('exportExcel')}
           </Button>
+          )}
           {canWrite && (
             <Button size="sm" onClick={() => navigate('/dashboard/vehicles/new')}>
               <Plus className="w-4 h-4 me-2" />{tList('addButton')}
@@ -469,7 +474,9 @@ export function VehiclesList() {
                     <input
                       type="checkbox"
                       checked={displayVehicles.length > 0 && selectedIds.size === displayVehicles.length}
-                      indeterminate={selectedIds.size > 0 && selectedIds.size < displayVehicles.length}
+                      // `indeterminate` is a DOM property, not an attribute: React
+                      // drops it as a prop, so it is set through the ref.
+                      ref={(el) => { if (el) el.indeterminate = selectedIds.size > 0 && selectedIds.size < displayVehicles.length; }}
                       onChange={toggleSelectAll}
                       className="w-4 h-4 cursor-pointer"
                       aria-label={tList('selectAllAria')}

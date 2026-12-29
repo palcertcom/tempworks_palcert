@@ -36,6 +36,7 @@ import {
   newRequestId,
 } from '../../../src/saas/context/als';
 import { getPilotScope, isModuleAllowed } from '../../../src/saas/prisma/tenant-pilot-scope';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -79,11 +80,11 @@ async function snapshot(flagsOverride: Record<string, string | undefined>,
     const pilot = new PilotPrismaAccessor(prisma, tp, flags);
     const svc = new ComplianceService(prisma, pilot, new TenantAuditLogService(prisma, flags), flags);
     const run = async (): Promise<Snapshot> => {
-      const dash = await svc.getDashboard();
-      const alerts = await svc.getAlerts({ page: 1, limit: 50 } as any);
-      const alertsOpen = await svc.getAlerts({ page: 1, limit: 50 } as any, 'OPEN');
-      const expiring = await svc.getExpiringDocuments(365);
-      const emp = await svc.getEmployeeCompliance(empA);
+      const dash = await svc.getDashboard(harnessDocumentCaller());
+      const alerts = await svc.getAlerts({ page: 1, limit: 50 } as any, undefined, undefined, harnessDocumentCaller());
+      const alertsOpen = await svc.getAlerts({ page: 1, limit: 50 } as any, 'OPEN', undefined, harnessDocumentCaller());
+      const expiring = await svc.getExpiringDocuments(365, harnessDocumentCaller());
+      const emp = await svc.getEmployeeCompliance(empA, harnessDocumentCaller());
       return {
         dashSummary: dash.summary,
         dashAlertIds: dash.recentAlerts.map((a: any) => a.id).sort(),

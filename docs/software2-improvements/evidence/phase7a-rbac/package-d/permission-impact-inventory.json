@@ -1,0 +1,3420 @@
+{
+  "tool": "permission-impact-inventory",
+  "from": "prisma/permissions/permission-catalog.pre-rbac.json",
+  "to": "prisma/permissions/permission-catalog.json",
+  "fromMatrix": "PRE_RBAC_DEFAULTS",
+  "toMatrix": "D02_FINAL_2026_12_06",
+  "routeSummary": {
+    "total": 449
+  },
+  "newPermissions": [
+    "applicants:request-delete",
+    "attendance:lock",
+    "tenants:manage-members",
+    "company-profiles:read",
+    "company-profiles:create",
+    "company-profiles:update",
+    "company-profiles:delete"
+  ],
+  "changes": [
+    {
+      "role": "System Admin",
+      "permission": "company-profiles:create",
+      "operation": "GRANT",
+      "approval": "R-04",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/company-profiles",
+          "handler": "CompanyProfilesController.create",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/CompanyProfiles.tsx",
+          "line": 39,
+          "kind": "action-check",
+          "text": "const canCreateProfile = isCompanyAdmin && can('company-profiles', 'create');"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "System Admin",
+      "permission": "company-profiles:delete",
+      "operation": "GRANT",
+      "approval": "R-04",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/CompanyProfiles.tsx",
+          "line": 41,
+          "kind": "action-check",
+          "text": "const canDeleteProfile = isCompanyAdmin && can('company-profiles', 'delete');"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "System Admin",
+      "permission": "company-profiles:read",
+      "operation": "GRANT",
+      "approval": "R-04",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/company-profiles",
+          "handler": "CompanyProfilesController.list",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.get",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/Settings.tsx",
+          "line": 256,
+          "kind": "action-check",
+          "text": "{can('company-profiles', 'read') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "System Admin",
+      "permission": "company-profiles:update",
+      "operation": "GRANT",
+      "approval": "R-04",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.update",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/CompanyProfiles.tsx",
+          "line": 40,
+          "kind": "action-check",
+          "text": "const canUpdateProfile = isCompanyAdmin && can('company-profiles', 'update');"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "System Admin",
+      "permission": "tenants:manage-members",
+      "operation": "GRANT",
+      "approval": "D-01",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/tenants/:id/memberships",
+          "handler": "TenantMembersController.list",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "class",
+            "permissions": "class",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "POST",
+          "path": "/tenants/:id/memberships",
+          "handler": "TenantMembersController.grant",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "class",
+            "permissions": "class",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/tenants/:id/memberships/:userId",
+          "handler": "TenantMembersController.revoke",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "class",
+            "permissions": "class",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "/tenants/:id/memberships/:userId/role",
+          "handler": "TenantMembersController.setRole",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "class",
+            "permissions": "class",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/tenants/tenants.service.ts",
+          "line": 462,
+          "category": "service-reference",
+          "text": "private static readonly MEMBERS_REQUIREMENT = { roles: ['System Admin'], permissions: ['tenants:manage-members'] } as const;"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/pages/tenants/TenantDetails.tsx",
+          "line": 31,
+          "kind": "action-check",
+          "text": "me?.role === 'System Admin' && (me?.permissions ?? []).includes('tenants:manage-members');"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "applicants:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR applicant-deletion decisions); R-10",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/applicants/:id",
+          "handler": "ApplicantsController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/applicants/delete-requests",
+          "handler": "ApplicantsController.getDeleteRequests",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/applicants/delete-requests/:requestId",
+          "handler": "ApplicantsController.reviewDeleteRequest",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2181,
+          "category": "service-reference",
+          "text": "* `applicants:request-delete`; it never implies `applicants:delete` and"
+        },
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2243,
+          "category": "service-reference",
+          "text": "* System Admin / HR Manager with `applicants:delete`). Approval executes the"
+        },
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2275,
+          "category": "service-capability-check",
+          "text": "requirement: { roles: ['System Admin', 'HR Manager'], permissions: ['applicants:delete'] },"
+        },
+        {
+          "file": "src/recycle-bin/restore.service.ts",
+          "line": 25,
+          "category": "service-reference",
+          "text": "APPLICANT: 'applicants:delete', EMPLOYEE: 'employees:delete', USER: 'users:delete',"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/pages/applicants/ApplicantProfile.tsx",
+          "line": 665,
+          "kind": "action-check",
+          "text": "{canDelete('applicants') && ("
+        },
+        {
+          "file": "src/app/pages/applicants/ApplicantsList.tsx",
+          "line": 802,
+          "kind": "action-check",
+          "text": "{canDelete('applicants') && ("
+        },
+        {
+          "file": "src/app/pages/applicants/CandidateProfile.tsx",
+          "line": 653,
+          "kind": "action-check",
+          "text": "{canDelete('applicants') && ("
+        },
+        {
+          "file": "src/app/pages/applicants/CandidatesList.tsx",
+          "line": 866,
+          "kind": "action-check",
+          "text": "{canDelete('applicants') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "attendance:create",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/attendance",
+          "handler": "AttendanceController.upsert",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/attendance/bulk",
+          "handler": "AttendanceController.bulkUpsert",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/attendance/bulk-apply",
+          "handler": "AttendanceController.bulkApply",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/documents/document-access.policy.ts",
+          "line": 109,
+          "category": "protected-file-policy",
+          "text": "const ATTENDANCE_WRITE_PERMISSIONS: readonly string[] = ['attendance:create', 'attendance:update'];"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/pages/attendance/AttendanceSheet.tsx",
+          "line": 779,
+          "kind": "action-check",
+          "text": "const canCreateAtt = canCreate('attendance');"
+        }
+      ],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "attendance:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/attendance/:id",
+          "handler": "AttendanceController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/attendance/employees/:employeeId/month/:year/:month",
+          "handler": "AttendanceController.resetEmployeeMonth",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/attendance/AttendanceSheet.tsx",
+          "line": 781,
+          "kind": "action-check",
+          "text": "const canDelAtt    = canDelete('attendance');"
+        },
+        {
+          "file": "src/app/services/api.ts",
+          "line": 2396,
+          "kind": "action-check",
+          "text": "* locked or the caller lacks `attendance:delete`."
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "attendance:update",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/attendance/:id",
+          "handler": "AttendanceController.update",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/attendance/:id/attachments/:documentId",
+          "handler": "AttendanceController.removeAttachment",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "PROTECTED_FILE",
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/attendance/:id/clear",
+          "handler": "AttendanceController.clear",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/documents/document-access.policy.ts",
+          "line": 109,
+          "category": "protected-file-policy",
+          "text": "const ATTENDANCE_WRITE_PERMISSIONS: readonly string[] = ['attendance:create', 'attendance:update'];"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/pages/attendance/AttendanceSheet.tsx",
+          "line": 780,
+          "kind": "action-check",
+          "text": "const canEditAtt   = canEdit('attendance');"
+        }
+      ],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "company-profiles:read",
+      "operation": "GRANT",
+      "approval": "R-04 (read)",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/company-profiles",
+          "handler": "CompanyProfilesController.list",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.get",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/Settings.tsx",
+          "line": 256,
+          "kind": "action-check",
+          "text": "{can('company-profiles', 'read') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "compliance:update",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR compliance-alert operations)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/compliance/alerts/:id",
+          "handler": "ComplianceController.updateAlert",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/compliance/ComplianceAlerts.tsx",
+          "line": 52,
+          "kind": "action-check",
+          "text": "{canEdit('compliance') && !notification.read && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "finance:read",
+      "operation": "GRANT",
+      "approval": "R-03 (read only; no create/update/delete/export/status/bulk)",
+      "holdersBefore": [
+        "System Admin",
+        "Finance",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/applicants/:id/financial",
+          "handler": "ApplicantsController.getFinancialProfile",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/employees/:id/financial-profile",
+          "handler": "EmployeesController.getFinancialProfile",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/constants",
+          "handler": "FinanceController.getConstants",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance",
+          "handler": "FinanceController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/totals/:entityType/:entityId",
+          "handler": "FinanceController.getTotals",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/person/:applicantId",
+          "handler": "FinanceController.getPersonRecords",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/bulk/:batchId",
+          "handler": "FinanceController.bulkGet",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/:id",
+          "handler": "FinanceController.findOne",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/:id/history",
+          "handler": "FinanceController.getHistory",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/finance/:id/attachments/:attachmentId/file",
+          "handler": "FinanceController.attachmentFile",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "PROTECTED_FILE",
+            "FINANCIAL"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 158,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 162,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 166,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 170,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 174,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 178,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/reports/reports.service.ts",
+          "line": 77,
+          "category": "report-data-source",
+          "text": "finance:                  'finance:read',"
+        },
+        {
+          "file": "src/saas/reports/runtime/report-sources.ts",
+          "line": 727,
+          "category": "report-data-source",
+          "text": "// gate on `finance:read`, not the general workshops report."
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 90,
+          "kind": "navigation",
+          "text": "{ icon: DollarSign,      labelKey: 'finance',             path: '/dashboard/finance',          permission: 'finance:read', roles: ['System Admin', 'HR Manager',"
+        },
+        {
+          "file": "src/app/pages/applicants/ApplicantProfile.tsx",
+          "line": 76,
+          "kind": "action-check",
+          "text": "// Permission-based — `finance:read` is the seeded key for Finance,"
+        },
+        {
+          "file": "src/app/pages/applicants/ApplicantProfile.tsx",
+          "line": 78,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/applicants/CandidateProfile.tsx",
+          "line": 77,
+          "kind": "action-check",
+          "text": "// Permission-based — `finance:read` is the seeded key for Finance,"
+        },
+        {
+          "file": "src/app/pages/applicants/CandidateProfile.tsx",
+          "line": 79,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/employees/EmployeeProfile.tsx",
+          "line": 48,
+          "kind": "action-check",
+          "text": "// Permission-based: matches the `finance:read` permission seeded on"
+        },
+        {
+          "file": "src/app/pages/employees/EmployeeProfile.tsx",
+          "line": 51,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/finance/FinanceDashboard.tsx",
+          "line": 127,
+          "kind": "action-check",
+          "text": "// Admin needs the permission too). `finance:read` must match the permission"
+        },
+        {
+          "file": "src/app/pages/finance/FinanceDashboard.tsx",
+          "line": 135,
+          "kind": "action-check",
+          "text": "const allowed = canView('finance');"
+        }
+      ],
+      "implications": {
+        "confidential": true,
+        "financial": true,
+        "export": false,
+        "notificationAudience": true,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "job-ads:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR job-ad management)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/job-ads/:id",
+          "handler": "JobAdsController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/recycle-bin/restore.service.ts",
+          "line": 27,
+          "category": "service-reference",
+          "text": "JOB_AD: 'job-ads:delete', REPORT: 'reports:delete', NOTIFICATION: 'notifications:delete',"
+        }
+      ],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "reports:create",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR report creation and management)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/reports",
+          "handler": "ReportsController.create",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "/reports/:id",
+          "handler": "ReportsController.update",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "reports:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR report creation and management)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/reports/:id",
+          "handler": "ReportsController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/recycle-bin/restore.service.ts",
+          "line": 27,
+          "category": "service-reference",
+          "text": "JOB_AD: 'job-ads:delete', REPORT: 'reports:delete', NOTIFICATION: 'notifications:delete',"
+        }
+      ],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "roles:read",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR assigns roles to the users it creates; read only)",
+      "holdersBefore": [
+        "System Admin",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/roles",
+          "handler": "RolesController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/roles/permissions-matrix",
+          "handler": "RolesController.getPermissionsMatrix",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/roles/:id",
+          "handler": "RolesController.findOne",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /roles/permissions"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 94,
+          "kind": "navigation",
+          "text": "{ icon: Shield,          labelKey: 'rolesPermissions',    path: '/dashboard/roles',            permission: 'roles:read' },"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "vehicles:create",
+      "operation": "GRANT",
+      "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/vehicles/maintenance/types",
+          "handler": "VehiclesController.createMaintenanceType",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles/maintenance/records",
+          "handler": "VehiclesController.createMaintenance",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles/maintenance/records/:id/attachments",
+          "handler": "VehiclesController.uploadMaintenanceAttachment",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "PROTECTED_FILE",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles/workshops",
+          "handler": "VehiclesController.createWorkshop",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles",
+          "handler": "VehiclesController.create",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles/:vehicleId/drivers",
+          "handler": "VehiclesController.assignDriver",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/vehicles/:vehicleId/documents",
+          "handler": "VehiclesController.addDocument",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "PROTECTED_FILE",
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/vehicles/MaintenanceRecordsList.tsx",
+          "line": 55,
+          "kind": "action-check",
+          "text": "const canWrite = canCreate('vehicles');"
+        },
+        {
+          "file": "src/app/pages/vehicles/MaintenanceTypesList.tsx",
+          "line": 67,
+          "kind": "action-check",
+          "text": "const canWrite = canCreate('vehicles');"
+        },
+        {
+          "file": "src/app/pages/vehicles/VehicleDetail.tsx",
+          "line": 70,
+          "kind": "action-check",
+          "text": "const canWrite = canCreate('vehicles');"
+        },
+        {
+          "file": "src/app/pages/vehicles/VehiclesList.tsx",
+          "line": 141,
+          "kind": "action-check",
+          "text": "const canWrite = canCreate('vehicles');"
+        },
+        {
+          "file": "src/app/pages/vehicles/WorkshopsList.tsx",
+          "line": 93,
+          "kind": "action-check",
+          "text": "const canWrite = canCreate('vehicles');"
+        }
+      ],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "vehicles:update",
+      "operation": "GRANT",
+      "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/vehicles/maintenance/types/:id",
+          "handler": "VehiclesController.updateMaintenanceType",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/vehicles/maintenance/records/:id",
+          "handler": "VehiclesController.updateMaintenance",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/vehicles/workshops/:id",
+          "handler": "VehiclesController.updateWorkshop",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/vehicles/:id",
+          "handler": "VehiclesController.update",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/vehicles/:vehicleId/documents/:docId",
+          "handler": "VehiclesController.updateDocument",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "PROTECTED_FILE",
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "workflow:create",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR recruitment and workflow management)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/workflows/unassigned-candidates",
+          "handler": "WorkflowController.listUnassignedCandidates",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "POST",
+          "path": "/workflows",
+          "handler": "WorkflowController.createWorkflow",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/:id/copy",
+          "handler": "WorkflowController.copyWorkflow",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/:id/access-users/:userId",
+          "handler": "WorkflowController.addAccessUser",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/:id/stages",
+          "handler": "WorkflowController.addStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign",
+          "handler": "WorkflowController.assignCandidate",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign-bulk",
+          "handler": "WorkflowController.assignCandidatesBulk",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign-employee",
+          "handler": "WorkflowController.assignEmployee",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/employee/:employeeId/stages/:stageId/approve",
+          "handler": "WorkflowController.approveEmployeeStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assignments/:assignmentId/advance",
+          "handler": "WorkflowController.advanceToStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/progress/:progressId/notes",
+          "handler": "WorkflowController.addNote",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/progress/:progressId/approve",
+          "handler": "WorkflowController.submitApproval",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflow/work-permits",
+          "handler": "WorkflowController.createWorkPermit",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflow/visas",
+          "handler": "WorkflowController.createVisa",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "HR Manager",
+      "permission": "workflow:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (HR recruitment and workflow management)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/workflows/:id/access-users/:userId",
+          "handler": "WorkflowController.removeAccessUser",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/stages/:stageId",
+          "handler": "WorkflowController.deleteStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/candidate/:candidateId/assignments/:assignmentId",
+          "handler": "WorkflowController.removeCandidateAssignment",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/employee/:employeeId/assignments/:workflowId",
+          "handler": "WorkflowController.removeEmployeeWorkflow",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/notes/:noteId",
+          "handler": "WorkflowController.deleteNote",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "DELETE /workflows/:id"
+      ],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Compliance Officer",
+      "permission": "agencies:read",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (Compliance agency reads)",
+      "holdersBefore": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Agency Manager",
+        "Agency User",
+        "Finance",
+        "Read Only"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/agencies",
+          "handler": "AgenciesController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/agencies/:id",
+          "handler": "AgenciesController.findOne",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/agencies/:id/users",
+          "handler": "AgenciesController.getUsers",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/agencies/:id/employees",
+          "handler": "AgenciesController.getEmployees",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/agencies/:id/stats",
+          "handler": "AgenciesController.getStats",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/reports/reports.service.ts",
+          "line": 68,
+          "category": "report-data-source",
+          "text": "agencies:                 'agencies:read',"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 88,
+          "kind": "navigation",
+          "text": "{ icon: Building2,       labelKey: 'agencies',            path: '/dashboard/agencies',         permission: 'agencies:read' },"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Compliance Officer",
+      "permission": "company-profiles:read",
+      "operation": "GRANT",
+      "approval": "R-04 (read)",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/company-profiles",
+          "handler": "CompanyProfilesController.list",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.get",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/Settings.tsx",
+          "line": 256,
+          "kind": "action-check",
+          "text": "{can('company-profiles', 'read') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Compliance Officer",
+      "permission": "compliance:update",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (compliance-alert operations)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/compliance/alerts/:id",
+          "handler": "ComplianceController.updateAlert",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/compliance/ComplianceAlerts.tsx",
+          "line": 52,
+          "kind": "action-check",
+          "text": "{canEdit('compliance') && !notification.read && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Compliance Officer",
+      "permission": "workflow:create",
+      "operation": "GRANT",
+      "approval": "R-08 (work-permit and visa cases; the role is listed on no other workflow:create route)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/workflow/work-permits",
+          "handler": "WorkflowController.createWorkPermit",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflow/visas",
+          "handler": "WorkflowController.createVisa",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /workflows/unassigned-candidates",
+        "POST /workflows",
+        "POST /workflows/:id/copy",
+        "POST /workflows/:id/access-users/:userId",
+        "POST /workflows/:id/stages",
+        "POST /workflows/assign",
+        "POST /workflows/assign-bulk",
+        "POST /workflows/assign-employee",
+        "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+        "POST /workflows/assignments/:assignmentId/advance",
+        "POST /workflows/progress/:progressId/notes",
+        "POST /workflows/progress/:progressId/approve"
+      ],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Recruiter",
+      "permission": "workflow:create",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/workflows/unassigned-candidates",
+          "handler": "WorkflowController.listUnassignedCandidates",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign",
+          "handler": "WorkflowController.assignCandidate",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign-bulk",
+          "handler": "WorkflowController.assignCandidatesBulk",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assign-employee",
+          "handler": "WorkflowController.assignEmployee",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/employee/:employeeId/stages/:stageId/approve",
+          "handler": "WorkflowController.approveEmployeeStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/assignments/:assignmentId/advance",
+          "handler": "WorkflowController.advanceToStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/progress/:progressId/notes",
+          "handler": "WorkflowController.addNote",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/progress/:progressId/approve",
+          "handler": "WorkflowController.submitApproval",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "POST /workflows",
+        "POST /workflows/:id/copy",
+        "POST /workflows/:id/access-users/:userId",
+        "POST /workflows/:id/stages",
+        "POST /workflow/work-permits",
+        "POST /workflow/visas"
+      ],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Recruiter",
+      "permission": "workflow:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/workflows/candidate/:candidateId/assignments/:assignmentId",
+          "handler": "WorkflowController.removeCandidateAssignment",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/employee/:employeeId/assignments/:workflowId",
+          "handler": "WorkflowController.removeEmployeeWorkflow",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/workflows/notes/:noteId",
+          "handler": "WorkflowController.deleteNote",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "DELETE /workflows/:id",
+        "DELETE /workflows/:id/access-users/:userId",
+        "DELETE /workflows/stages/:stageId"
+      ],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Recruiter",
+      "permission": "workflow:update",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+      "holdersBefore": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "PATCH",
+          "path": "/workflows/employee/:employeeId/current-stage",
+          "handler": "WorkflowController.setEmployeeCurrentStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/workflows/progress/:progressId",
+          "handler": "WorkflowController.updateProgress",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/workflows/progress/:progressId/complete",
+          "handler": "WorkflowController.completeStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/workflows/progress/:progressId/flag",
+          "handler": "WorkflowController.toggleFlag",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/workflow/employees/:id/current-stage",
+          "handler": "WorkflowController.setEmployeeCurrentStage",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "PATCH /workflows/:id",
+        "PATCH /workflows/:id/archive",
+        "PATCH /workflows/:id/stages/reorder",
+        "PATCH /workflows/stages/:stageId",
+        "PATCH /workflow/employees/:id/workflow-stage/:stageId",
+        "PATCH /workflow/work-permits/:id",
+        "PATCH /workflow/visas/:id"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 206,
+          "kind": "action-check",
+          "text": "{canEdit('workflow') && ("
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 212,
+          "kind": "action-check",
+          "text": "{canEdit('workflow') && ("
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 301,
+          "kind": "action-check",
+          "text": "draggable={canEdit('workflow')}"
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 302,
+          "kind": "action-check",
+          "text": "onDragStart={() => canEdit('workflow') && handleDragStart(stage.id)}"
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 303,
+          "kind": "action-check",
+          "text": "onDragOver={(e) => canEdit('workflow') && handleDragOver(e, stage.id)}"
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 306,
+          "kind": "action-check",
+          "text": "canEdit('workflow') ? 'cursor-move' : 'cursor-default'"
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 309,
+          "kind": "action-check",
+          "text": "<GripVertical className={`w-5 h-5 flex-shrink-0 ${canEdit('workflow') ? 'text-muted-foreground' : 'text-muted-foreground/30'}`} />"
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 345,
+          "kind": "action-check",
+          "text": "{canEdit('workflow') && ("
+        },
+        {
+          "file": "src/app/pages/workflow/WorkflowManagement.tsx",
+          "line": 355,
+          "kind": "action-check",
+          "text": "{canEdit('workflow') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Agency Manager",
+      "permission": "applicants:request-delete",
+      "operation": "GRANT",
+      "approval": "R-10",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "Agency Manager",
+        "Agency User"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/applicants/:id/delete-request",
+          "handler": "ApplicantsController.requestDelete",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2181,
+          "category": "service-reference",
+          "text": "* `applicants:request-delete`; it never implies `applicants:delete` and"
+        },
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2203,
+          "category": "service-capability-check",
+          "text": "requirement: { roles: ['Agency Manager', 'Agency User'], permissions: ['applicants:request-delete'] },"
+        }
+      ],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Agency User",
+      "permission": "applicants:request-delete",
+      "operation": "GRANT",
+      "approval": "R-10",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "Agency Manager",
+        "Agency User"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/applicants/:id/delete-request",
+          "handler": "ApplicantsController.requestDelete",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2181,
+          "category": "service-reference",
+          "text": "* `applicants:request-delete`; it never implies `applicants:delete` and"
+        },
+        {
+          "file": "src/applicants/applicants.service.ts",
+          "line": 2203,
+          "category": "service-capability-check",
+          "text": "requirement: { roles: ['Agency Manager', 'Agency User'], permissions: ['applicants:request-delete'] },"
+        }
+      ],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Finance",
+      "permission": "company-profiles:read",
+      "operation": "GRANT",
+      "approval": "R-04 (read)",
+      "holdersBefore": [],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/company-profiles",
+          "handler": "CompanyProfilesController.list",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        },
+        {
+          "method": "GET",
+          "path": "/company-profiles/:id",
+          "handler": "CompanyProfilesController.get",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/pages/settings/Settings.tsx",
+          "line": 256,
+          "kind": "action-check",
+          "text": "{can('company-profiles', 'read') && ("
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Finance",
+      "permission": "reports:create",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (Finance financial report operations)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/reports",
+          "handler": "ReportsController.create",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "/reports/:id",
+          "handler": "ReportsController.update",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Finance",
+      "permission": "reports:delete",
+      "operation": "GRANT",
+      "approval": "D-02 class 1 (Finance financial report operations)",
+      "holdersBefore": [
+        "System Admin"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "DELETE",
+          "path": "/reports/:id",
+          "handler": "ReportsController.remove",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "REPORT",
+            "MUTATION"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/recycle-bin/restore.service.ts",
+          "line": 27,
+          "category": "service-reference",
+          "text": "JOB_AD: 'job-ads:delete', REPORT: 'reports:delete', NOTIFICATION: 'notifications:delete',"
+        }
+      ],
+      "frontend": [],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "service references whose role in authorization is not classified automatically (listed under backend)",
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "finance:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "Finance",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/employees/:id/financial-profile",
+          "handler": "EmployeesController.getFinancialProfile",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "FINANCIAL"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /applicants/:id/financial",
+        "GET /finance/constants",
+        "GET /finance",
+        "GET /finance/totals/:entityType/:entityId",
+        "GET /finance/person/:applicantId",
+        "GET /finance/bulk/:batchId",
+        "GET /finance/:id",
+        "GET /finance/:id/history",
+        "GET /finance/:id/attachments/:attachmentId/file"
+      ],
+      "backend": [
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 158,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 162,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 166,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 170,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 174,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 178,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'finance:read', defaultInApp: true, defaultEmail: true },"
+        },
+        {
+          "file": "src/reports/reports.service.ts",
+          "line": 77,
+          "category": "report-data-source",
+          "text": "finance:                  'finance:read',"
+        },
+        {
+          "file": "src/saas/reports/runtime/report-sources.ts",
+          "line": 727,
+          "category": "report-data-source",
+          "text": "// gate on `finance:read`, not the general workshops report."
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 90,
+          "kind": "navigation",
+          "text": "{ icon: DollarSign,      labelKey: 'finance',             path: '/dashboard/finance',          permission: 'finance:read', roles: ['System Admin', 'HR Manager',"
+        },
+        {
+          "file": "src/app/pages/applicants/ApplicantProfile.tsx",
+          "line": 76,
+          "kind": "action-check",
+          "text": "// Permission-based — `finance:read` is the seeded key for Finance,"
+        },
+        {
+          "file": "src/app/pages/applicants/ApplicantProfile.tsx",
+          "line": 78,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/applicants/CandidateProfile.tsx",
+          "line": 77,
+          "kind": "action-check",
+          "text": "// Permission-based — `finance:read` is the seeded key for Finance,"
+        },
+        {
+          "file": "src/app/pages/applicants/CandidateProfile.tsx",
+          "line": 79,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/employees/EmployeeProfile.tsx",
+          "line": 48,
+          "kind": "action-check",
+          "text": "// Permission-based: matches the `finance:read` permission seeded on"
+        },
+        {
+          "file": "src/app/pages/employees/EmployeeProfile.tsx",
+          "line": 51,
+          "kind": "action-check",
+          "text": "const isFinanceOrAdmin = canView('finance');"
+        },
+        {
+          "file": "src/app/pages/finance/FinanceDashboard.tsx",
+          "line": 127,
+          "kind": "action-check",
+          "text": "// Admin needs the permission too). `finance:read` must match the permission"
+        },
+        {
+          "file": "src/app/pages/finance/FinanceDashboard.tsx",
+          "line": 135,
+          "kind": "action-check",
+          "text": "const allowed = canView('finance');"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": true,
+        "export": false,
+        "notificationAudience": true,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "logs:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Recruiter",
+        "Finance"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/logs",
+          "handler": "LogsController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/logs/stats",
+          "handler": "LogsController.getStats",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": [
+            "CONFIDENTIAL"
+          ]
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [],
+      "backend": [
+        {
+          "file": "src/notifications/notification-events.ts",
+          "line": 298,
+          "category": "notification-audience",
+          "text": "requiredPermission: 'logs:read', defaultInApp: true, defaultEmail: true },"
+        }
+      ],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 95,
+          "kind": "navigation",
+          "text": "{ icon: Activity,        labelKey: 'systemLogs',          path: '/dashboard/logs',             permission: 'logs:read' },"
+        }
+      ],
+      "implications": {
+        "confidential": true,
+        "financial": false,
+        "export": false,
+        "notificationAudience": true,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "recycle-bin:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Compliance Officer"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /recycle-bin",
+        "GET /recycle-bin/counts",
+        "GET /recycle-bin/:entityType/:id/related",
+        "GET /recycle-bin/:entityType/:id/preview-hard-delete",
+        "GET /recycle-bin/cleanup/preview"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 96,
+          "kind": "navigation",
+          "text": "{ icon: Trash2,          labelKey: 'deletedRecords',      path: '/dashboard/recycle-bin',      permission: 'recycle-bin:read', roles: ['System Admin', 'HR Manag"
+        },
+        {
+          "file": "src/app/pages/recycle-bin/DeletedRecords.tsx",
+          "line": 120,
+          "kind": "action-check",
+          "text": "if (!canView('recycle-bin')) {"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "roles:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/roles",
+          "handler": "RolesController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /roles/permissions",
+        "GET /roles/permissions-matrix",
+        "GET /roles/:id"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 94,
+          "kind": "navigation",
+          "text": "{ icon: Shield,          labelKey: 'rolesPermissions',    path: '/dashboard/roles',            permission: 'roles:read' },"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "settings:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /contracts/settings/document-types"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 97,
+          "kind": "navigation",
+          "text": "{ icon: Settings,        labelKey: 'settings',            path: '/dashboard/settings',         permission: 'settings:read' },"
+        },
+        {
+          "file": "src/app/components/layout/Topbar.tsx",
+          "line": 487,
+          "kind": "action-check",
+          "text": "{canView('settings') && ("
+        },
+        {
+          "file": "src/app/pages/settings/Settings.tsx",
+          "line": 52,
+          "kind": "action-check",
+          "text": "const canReadSettings = canView('settings') || isCachedAdmin;"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    },
+    {
+      "role": "Read Only",
+      "permission": "users:read",
+      "operation": "REVOKE",
+      "approval": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+      "holdersBefore": [
+        "System Admin",
+        "HR Manager",
+        "Agency Manager",
+        "Read Only"
+      ],
+      "holdersAfter": [
+        "System Admin",
+        "HR Manager",
+        "Agency Manager"
+      ],
+      "tenantScope": "GLOBAL ROLE: every user holding this role in any tenant (home role or membership role) is affected in that tenant; agency overrides still apply to home roles",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/users",
+          "handler": "UsersController.findAll",
+          "composition": "role+permission",
+          "inherited": {
+            "roles": "handler",
+            "permissions": "handler",
+            "platformOnly": null
+          },
+          "markers": []
+        }
+      ],
+      "routesDeclaringPermissionButRoleNotListed": [
+        "GET /users/bulk-export",
+        "GET /users/:id",
+        "GET /users/:id/activation-link",
+        "GET /users/:id/permissions"
+      ],
+      "backend": [],
+      "frontend": [
+        {
+          "file": "src/app/components/layout/Sidebar.tsx",
+          "line": 93,
+          "kind": "navigation",
+          "text": "{ icon: UserCog,         labelKey: 'users',               path: '/dashboard/users',            permission: 'users:read' },"
+        },
+        {
+          "file": "src/app/pages/users/UsersList.tsx",
+          "line": 129,
+          "kind": "action-check",
+          "text": "canView('users') && (!isExternalTenantCaller || canTenantView(user));"
+        }
+      ],
+      "implications": {
+        "confidential": false,
+        "financial": false,
+        "export": false,
+        "notificationAudience": false,
+        "background": false,
+        "platformLevelStillRequired": []
+      },
+      "uncertainty": [
+        "1 frontend checks use a module variable (dynamic); reviewed manually (doc 85 §B1)",
+        "production grants are unknown (Phase 7B item 11): the effect on an existing installation is computed against its read-only reconciliation report, not against this catalog diff"
+      ]
+    }
+  ],
+  "frontendDynamicChecks": [
+    {
+      "file": "src/app/pages/Dashboard.tsx",
+      "line": 124,
+      "text": "if (canView(perm)) return path;"
+    }
+  ],
+  "summary": {
+    "grants": 32,
+    "revokes": 6,
+    "newlyReachableRouteGrants": 104,
+    "withoutApproval": []
+  }
+}

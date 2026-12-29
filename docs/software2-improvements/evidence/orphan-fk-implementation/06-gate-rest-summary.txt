@@ -1,0 +1,28 @@
+== backend-build
+exit 0
+03-backend-build exit=0 seconds=20
+release gate: all requested steps passed (backend-build)
+== frontend-build
+exit 0
+05-frontend-build exit=0 seconds=15
+release gate: all requested steps passed (frontend-build)
+== migrations
+exit 0
+11-migrations exit=0 seconds=94
+release gate: all requested steps passed (migrations)
+== backup-restore
+exit 0
+13-backup-restore exit=0 seconds=80
+release gate: all requested steps passed (backup-restore)
+== legacy-harnesses
+exit 0
+10-legacy-harnesses exit=0 seconds=167
+release gate: all requested steps passed (legacy-harnesses)
+== private-storage
+exit 0
+14-private-storage exit=0 seconds=0
+release gate: all requested steps passed (private-storage)
+== dependency-audit
+exit 0
+15-dependency-audit exit=0 seconds=2
+release gate: all requested steps passed (dependency-audit)

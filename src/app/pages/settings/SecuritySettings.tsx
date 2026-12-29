@@ -9,7 +9,9 @@ import { Label } from '../../components/ui/label';
 import { Input } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { settingsApi } from '../../services/api';
+import { getCurrentUser, settingsApi } from '../../services/api';
+import { useAuthContext } from '../../contexts/AuthContext';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
 import { apiError } from '../../../i18n/apiError';
 
 const LOCKOUT_SETTING_KEY  = 'MAX_LOGIN_ATTEMPTS';
@@ -29,6 +31,9 @@ function findSettingValue(grouped: Record<string, any[]> | null, key: string): s
 export function SecuritySettings() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
+  const { user: me } = useAuthContext();
+  // Phase 1.2 (BD-01): these policies apply to every tenant — PlatformAdmin OPERATOR only.
+  const canChange = hasPlatformLevel(me ?? getCurrentUser(), 'OPERATOR');
   const [loading, setLoading]               = useState(true);
   const [saving, setSaving]                 = useState(false);
   const [maxAttempts, setMaxAttempts]       = useState<string>(String(DEFAULT_MAX_ATTEMPTS));
@@ -121,7 +126,7 @@ export function SecuritySettings() {
                 max={20}
                 value={maxAttempts}
                 onChange={(e) => setMaxAttempts(e.target.value)}
-                disabled={loading || saving}
+                disabled={loading || saving || !canChange}
                 className="w-28"
               />
               <span className="text-sm text-muted-foreground">{t('settings.security.failedAttemptsSuffix')}</span>
@@ -130,7 +135,7 @@ export function SecuritySettings() {
               {t('settings.security.lockoutHelper')}
             </p>
           </div>
-          <Button onClick={handleSaveLockout} disabled={loading || saving || !dirty}>
+          <Button onClick={handleSaveLockout} disabled={loading || saving || !dirty || !canChange}>
             {saving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}
             {t('settings.security.saveThreshold')}
           </Button>
@@ -155,7 +160,7 @@ export function SecuritySettings() {
                 max={1440}
                 value={idleMinutes}
                 onChange={(e) => setIdleMinutes(e.target.value)}
-                disabled={loading || savingIdle}
+                disabled={loading || savingIdle || !canChange}
                 className="w-28"
               />
               <span className="text-sm text-muted-foreground">{t('settings.security.idleMinutesSuffix')}</span>
@@ -164,7 +169,7 @@ export function SecuritySettings() {
               {t('settings.security.idleHelper')}
             </p>
           </div>
-          <Button onClick={handleSaveIdle} disabled={loading || savingIdle || !idleDirty}>
+          <Button onClick={handleSaveIdle} disabled={loading || savingIdle || !idleDirty || !canChange}>
             {savingIdle ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}
             {t('settings.security.saveTimeout')}
           </Button>

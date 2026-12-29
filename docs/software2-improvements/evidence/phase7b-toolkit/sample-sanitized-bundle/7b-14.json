@@ -1,0 +1,41 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 14,
+  "id": "7b-14",
+  "title": "Historical tenant-stamp conflicts",
+  "method": "Q-14 + Q-13 attribution",
+  "manualInputRequired": [],
+  "facts": {
+    "categories": {
+      "DOC_OWNER_MISSING": 0,
+      "DOC_ENTITY_TYPE_UNKNOWN": 0,
+      "DOC_TENANT_MISMATCH": 0,
+      "DOC_TENANT_NULL": 0,
+      "DOC_OWNER_TENANT_NULL": 0,
+      "DOC_BOTH_TENANT_NULL": 0,
+      "DOC_ATTENDANCE_SPLIT": 0,
+      "CONTRACT_FOREIGN_DOC": 0,
+      "CONTRACT_DOC_DELETED": 0,
+      "CONTRACT_DOC_MISSING": 0,
+      "ALERT_TENANT_MISMATCH": 0,
+      "CAND_ASG_TENANT_NULL": 0,
+      "CAND_ASG_CANDIDATE_MISMATCH": 0,
+      "CAND_ASG_WORKFLOW_MISMATCH": 0,
+      "EMP_ASG_TENANT_NULL": 0,
+      "EMP_ASG_EMPLOYEE_MISMATCH": 0,
+      "EMP_ASG_WORKFLOW_MISMATCH": 0,
+      "VISA_TENANT_NULL": 0,
+      "WORK_PERMIT_TENANT_NULL": 0,
+      "PROFILE_NOTE_OWNER_TENANT_MISMATCH": 0
+    },
+    "payrollLockAttribution": {}
+  },
+  "reasons": [
+    "no tenant-stamp conflict"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

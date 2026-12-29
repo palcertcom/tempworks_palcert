@@ -1,0 +1,162 @@
+{
+  "columns": {
+    "notification_email_outbox.notBefore": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.deferredReason": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.documentId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.eventClass": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.claimedAt": {
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    },
+    "notification_email_outbox.claimToken": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {
+    "notification_dedup_ledger": {
+      "columns": [
+        {
+          "column_name": "channel",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "documentId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "eventType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "expiryLifecycle",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "intervalDays",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "recipientUserId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "notification_dedup_ledger_documentId_idx": "CREATE INDEX \"notification_dedup_ledger_documentId_idx\" ON notification_dedup_ledger USING btree (\"documentId\")",
+        "notification_dedup_ledger_key": "CREATE UNIQUE INDEX notification_dedup_ledger_key ON notification_dedup_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"documentId\", \"expiryLifecycle\", \"eventType\", \"intervalDays\", channel)",
+        "notification_dedup_ledger_pkey": "CREATE UNIQUE INDEX notification_dedup_ledger_pkey ON notification_dedup_ledger USING btree (id)"
+      },
+      "constraints": {
+        "notification_dedup_ledger_channel_chk": "c:CHECK ((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])))",
+        "notification_dedup_ledger_pkey": "p:PRIMARY KEY (id)"
+      }
+    }
+  },
+  "indexes": {
+    "notification_email_outbox_status_notBefore_idx": "notification_email_outbox:CREATE INDEX \"notification_email_outbox_status_notBefore_idx\" ON notification_email_outbox USING btree (status, \"notBefore\")",
+    "notification_dedup_ledger_key": "notification_dedup_ledger:CREATE UNIQUE INDEX notification_dedup_ledger_key ON notification_dedup_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"documentId\", \"expiryLifecycle\", \"eventType\", \"intervalDays\", channel)",
+    "notification_dedup_ledger_documentId_idx": "notification_dedup_ledger:CREATE INDEX \"notification_dedup_ledger_documentId_idx\" ON notification_dedup_ledger USING btree (\"documentId\")"
+  },
+  "constraints": {
+    "notification_email_outbox.notification_email_outbox_deferral_chk": [
+      "notification_email_outbox:c:CHECK ((((\"deferredReason\" IS NULL) OR ((\"deferredReason\" = 'WEEKEND'::text) AND (\"notBefore\" IS NOT NULL))) AND ((\"eventClass\" IS NULL) OR (\"eventClass\" = ANY (ARRAY['SECURITY'::text, 'TRANSACTIONAL'::text, 'SCHEDULED'::text, 'EXPIRY'::text, 'INFORMATIONAL'::text]))) AND ((\"claimedAt\" IS NULL) = (\"claimToken\" IS NULL))))"
+    ],
+    "notification_dedup_ledger.notification_dedup_ledger_channel_chk": [
+      "notification_dedup_ledger:c:CHECK ((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])))"
+    ]
+  },
+  "enums": {}
+}

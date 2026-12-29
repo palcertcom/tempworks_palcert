@@ -1,0 +1,302 @@
+{
+ "outcome": "IDENTICAL",
+ "tablesCompared": 87,
+ "differences": [
+  {
+   "table": "system_settings",
+   "code": "ROW_COUNT",
+   "before": 3,
+   "after": 15,
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "code": "ROW_HASH",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "category",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "description",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "id",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "isPublic",
+   "code": "COLUMN_VALUES",
+   "beforeType": "boolean",
+   "afterType": "boolean",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "key",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "updatedAt",
+   "code": "COLUMN_VALUES",
+   "beforeType": "timestamp(3) without time zone",
+   "afterType": "timestamp(3) without time zone",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "updatedAt",
+   "code": "EXACT_TIMESTAMPS_CHANGED_WITHOUT_ARCHIVE",
+   "subMillisecondBefore": 0,
+   "archived": 0,
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "updatedById",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  },
+  {
+   "table": "system_settings",
+   "column": "value",
+   "code": "COLUMN_VALUES",
+   "beforeType": "text",
+   "afterType": "text",
+   "allowed": true
+  }
+ ],
+ "precision": [
+  {
+   "table": "agency_permission_overrides",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "agency_permission_overrides",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "applicants",
+   "column": "approvedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "application_drafts",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "application_drafts",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "attendance_locked_periods",
+   "column": "lockedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "candidate_workflow_assignments",
+   "column": "assignedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "candidate_workflow_assignments",
+   "column": "completedAt",
+   "subMillisecondBefore": 2,
+   "archived": 2,
+   "ok": true
+  },
+  {
+   "table": "employee_agency_access",
+   "column": "grantedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history_attachments",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history_attachments",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_workflow_assignments",
+   "column": "assignedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_workflow_assignments",
+   "column": "completedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "finance_transaction_types",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "finance_transaction_types",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "financial_record_deductions",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "financial_record_deductions",
+   "column": "deductionDate",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "system_settings",
+   "column": "updatedAt",
+   "subMillisecondBefore": 0,
+   "archived": 0,
+   "ok": false
+  },
+  {
+   "table": "users",
+   "column": "approvedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "work_history_event_types",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "work_history_event_types",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_access_users",
+   "column": "grantedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_stages",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_stages",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  }
+ ]
+}

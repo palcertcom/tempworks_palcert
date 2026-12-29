@@ -152,9 +152,14 @@ async function getText(client, Bucket, Key) {
   return Buffer.from(await r.Body.transformToByteArray()).toString('utf8');
 }
 
+// Phase 7A (RR-01): every backup object (manifest, blob, part, probe) is written
+// with an explicit PRIVATE ACL, whatever the bucket default. Backups hold
+// confidential documents and the full database.
+const BACKUP_ACL = 'private';
+
 async function putSmall(client, Bucket, Key, body, ContentType = 'application/octet-stream') {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
-  await client.send(new PutObjectCommand({ Bucket, Key, Body: buf, ContentType }));
+  await client.send(new PutObjectCommand({ Bucket, Key, Body: buf, ContentType, ACL: BACKUP_ACL }));
   return { bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex') };
 }
 
@@ -187,7 +192,7 @@ class StreamUpload {
     const rest = all.subarray(size);
     this.chunks = rest.length ? [Buffer.from(rest)] : []; this.len = rest.length;
     if (!this.uploadId) {
-      const r = await this.client.send(new CreateMultipartUploadCommand({ Bucket: this.Bucket, Key: this.Key, ContentType: this.ContentType }));
+      const r = await this.client.send(new CreateMultipartUploadCommand({ Bucket: this.Bucket, Key: this.Key, ContentType: this.ContentType, ACL: BACKUP_ACL }));
       this.uploadId = r.UploadId;
     }
     while (this.inflight.size >= PART_INFLIGHT) await Promise.race(this.inflight);
@@ -203,7 +208,7 @@ class StreamUpload {
   async end() {
     if (!this.uploadId) {
       const body = Buffer.concat(this.chunks, this.len);
-      await this.client.send(new PutObjectCommand({ Bucket: this.Bucket, Key: this.Key, Body: body, ContentType: this.ContentType }));
+      await this.client.send(new PutObjectCommand({ Bucket: this.Bucket, Key: this.Key, Body: body, ContentType: this.ContentType, ACL: BACKUP_ACL }));
     } else {
       if (this.len > 0) await this.flush(this.len);
       await Promise.all(this.inflight);
@@ -416,7 +421,7 @@ async function captureObject(dest, src, ns, key, listed, prev, blobs, stats) {
     for await (const c of o.stream) { h.update(c); size += c.length; parts.push(c); }
     sha = h.digest('hex');
     if (blobs.get(sha) !== size) {
-      await dest.client.send(new PutObjectCommand({ Bucket: dest.bucket, Key: blobKey(dest, sha), Body: Buffer.concat(parts, size), ContentType: 'application/octet-stream' }));
+      await dest.client.send(new PutObjectCommand({ Bucket: dest.bucket, Key: blobKey(dest, sha), Body: Buffer.concat(parts, size), ContentType: 'application/octet-stream', ACL: BACKUP_ACL }));
       blobs.set(sha, size); stats.uploaded++; stats.uploadedBytes += size;
     }
   } else {
@@ -1175,7 +1180,7 @@ async function cmdProbe() {
   if (dest) {
     const key = `${dest.prefix}.probe-${randomBytes(6).toString('hex')}`;
     try {
-      await dest.client.send(new PutObjectCommand({ Bucket: dest.bucket, Key: key, Body: Buffer.from('probe') }));
+      await dest.client.send(new PutObjectCommand({ Bucket: dest.bucket, Key: key, Body: Buffer.from('probe'), ACL: BACKUP_ACL }));
       await dest.client.send(new HeadObjectCommand({ Bucket: dest.bucket, Key: key }));
       await deleteKeys(dest.client, dest.bucket, [key]);
       rec('backup-destination-access', 'pass', 'write + read + delete permitted');

@@ -1,0 +1,120 @@
+{
+  "kind": "tempworks-original-import-baseline",
+  "version": 1,
+  "sourceRevision": "63527e88f8b4b93c02cddeb78912b69be2028526",
+  "recipe": "prisma db push → prisma/run-all-migrations.ts → 13 historical folder migrations → runStartupMigrations + PrismaService heal (all as of sourceRevision)",
+  "historicalMigrations": [
+    {
+      "name": "profile_notes",
+      "sha256": "ff2c6ef0d70e2a7148008af8b42a341c6f24036ed3c6692428d0d15c0989cd8b",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase0_foundations",
+      "sha256": "6a299aac0378076d157d8b2626305a7075a40d93ed4dacb0d1cbb4e3c52955bb",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase1_tenant_backfill_prepare",
+      "sha256": "13948ddf56c7389dd8017ccda2092b3042d80b3859be13f90ba36f42305a4d84",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase249_attendance_locked_period_tenant",
+      "sha256": "832d534f93f79ef43b490c204a839592d3d824ec682655ce83e13591e0025a93",
+      "howVerified": "statement-by-statement; postconditions verified"
+    },
+    {
+      "name": "saas_phase263_workflow_tenant_scope",
+      "sha256": "5f112e1e5cd2369786b8a4605061e89c1be3067c3c917c2605883f345ecb977c",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase29_jobads_tenantid",
+      "sha256": "da39961e336696bbd707510f5ee5dae71f61c9d49275b2ebabf55b0ddecc59d5",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase2_tenantid_denorm",
+      "sha256": "13a255702eddac34a5af6ba49312bcfcffa7b9034ab8b69ddfe3c88137c83ca7",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase310_platform_audit_log",
+      "sha256": "7f351f6d3fb7d814ac7d1d678efb63e908e6969035e3a31f70cb31a161187e01",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase316_jobtype_soft_delete",
+      "sha256": "b69ed11782215d5dd7ce49d0de889a978bd6f7bbd35b3b2bff847571657c9875",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase319_workshop_tenant_scope",
+      "sha256": "36dc8ffae4774359259eed01e9bec8b158f149e4239f89b8ce12020b540fadb2",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase33_per_tenant_uniques",
+      "sha256": "cb4036813d42395912bef5ef3c51cb97ff00097531c86a05e4d25d56c832eb5b",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase34_drop_employee_global_uniques",
+      "sha256": "c83bad89781ae352a075cdad1b74e008d815ea60563412c0b852daf03ad82970",
+      "howVerified": "sql"
+    },
+    {
+      "name": "saas_phase39_drop_agency_is_system",
+      "sha256": "fe411ac9871fd805aee706222423c90913552ca669fedf6a40948ea25162cd4f",
+      "howVerified": "sql"
+    }
+  ],
+  "schemaSqlSha256": "dc218db78765f13af5674617524ebd0326c3b7b8990990fbd386189bbbd42287",
+  "referenceDataSqlSha256": "9d46aa5e09e28f0e4acc4cfa3d77532ef9ad389ad3d3a55f64737fede8c89f15",
+  "referenceDataTables": [
+    {
+      "table": "permissions",
+      "rows": 6
+    },
+    {
+      "table": "system_settings",
+      "rows": 7
+    },
+    {
+      "table": "user_number_sequences",
+      "rows": 1
+    }
+  ],
+  "catalogSha256": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+  "tables": 87,
+  "enums": 34,
+  "recipeReport": {
+    "handWrittenSql": {
+      "step": "hand-written SQL (run-all-migrations.ts)",
+      "exit": 0,
+      "succeeded": "28/28",
+      "failed": []
+    },
+    "startup": {
+      "exit": 0,
+      "startupErrors": [
+        "[StartupMigrations] ERROR Startup migration error: null value in column \"updatedAt\" of relation \"finance_transaction_types\" violates not-null constraint "
+      ],
+      "heal": "120/120 statements applied (idempotent)",
+      "healWarnings": 0
+    }
+  },
+  "knownDefects": [
+    "FIX-01: the source revision's start-up seed of finance_transaction_types omits \"updatedAt\" (NOT NULL, no default) and fails on an empty table; the remaining start-up steps after it do not run. The baseline records that outcome; the consolidation migration saas_p7a_1_startup_schema_consolidation completes them.",
+    "MIG-02: saas_phase249 conflicts with an index created by `prisma db push`; it is recorded only because every declared postcondition holds (test/security/fixture/postconditions.mjs)."
+  ],
+  "notClaimed": "Equality with any production catalog. That is a Phase 7B read-only verification (doc 74).",
+  "reproducibility": {
+    "catalogHashA": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+    "catalogHashB": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+    "diffs": 0,
+    "schemaDumpEqual": true,
+    "referenceDataEqual": true
+  }
+}

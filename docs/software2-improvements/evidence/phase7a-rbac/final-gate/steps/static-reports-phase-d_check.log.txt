@@ -1,0 +1,56 @@
+✓ types (tenant-safe): FieldDef.hideByDefault declared
+✓ types (tenant-safe): SourceDef.defaultColumns declared
+✓ types (legacy): FieldDef.hideByDefault declared
+✓ types (legacy): SourceDef.defaultColumns declared
+✓ tenant-safe: employees advertises employeeNumber
+✓ tenant-safe: employees advertises carry-forward leadNumber
+✓ tenant-safe: employees advertises carry-forward candidateNumber
+✓ tenant-safe: employees.id is hideByDefault
+✓ tenant-safe: employees.defaultColumns starts with employeeNumber
+✓ tenant-safe: applicants advertises leadNumber
+✓ tenant-safe: applicants advertises candidateNumber
+✓ tenant-safe: applicants advertises tier
+✓ tenant-safe: applicants.id is hideByDefault
+✓ tenant-safe: applicants.defaultColumns includes candidateNumber + leadNumber
+✓ tenant-safe: documents advertises docId
+✓ tenant-safe: documents.id is hideByDefault
+✓ tenant-safe: documents.defaultColumns starts with docId
+✓ tenant-safe: agencies.defaultColumns starts with name
+✓ tenant-safe: agencies.id is hideByDefault
+✓ legacy: employees advertises employeeNumber
+✓ legacy: employees advertises carry-forward leadNumber
+✓ legacy: employees advertises carry-forward candidateNumber
+✓ legacy: employees.id is hideByDefault
+✓ legacy: employees.defaultColumns starts with employeeNumber
+✓ legacy: applicants advertises leadNumber
+✓ legacy: applicants advertises candidateNumber
+✓ legacy: applicants advertises tier
+✓ legacy: applicants.id is hideByDefault
+✓ legacy: applicants.defaultColumns includes candidateNumber + leadNumber
+✓ legacy: documents advertises docId
+✓ legacy: documents.id is hideByDefault
+✓ legacy: documents.defaultColumns starts with docId
+✓ legacy: agencies.id is hideByDefault
+✓ legacy: agencies.defaultColumns starts with name
+✓ legacy: compliance_alerts.id is hideByDefault
+✓ legacy: compliance_alerts.defaultColumns defined
+✓ controller: getDataSources surfaces hideByDefault per field
+✓ controller: getDataSources surfaces defaultColumns per source
+✓ ui: source change seeds builder columns from defaultColumns
+✓ ui: selectAllColumns skips hideByDefault fields
+✓ ui: showAdvancedColumns state declared
+✓ ui: column picker filters by showAdvancedColumns
+✓ ui: "Show advanced fields" toggle uses i18n
+✓ ui: advanced-column badge uses i18n
+✓ ui: Phase A — Preview still calls reportsApi.preview
+✓ ui: Phase A — preview hint copy still present
+✓ ui: Phase C — ShareReportDialog still mounted
+✓ ui: Phase C — visibility badge still rendered
+✓ i18n en: reports.{showAdvancedColumns,advancedColumnTag} present
+✓ i18n ar: reports.{showAdvancedColumns,advancedColumnTag} present
+✓ i18n de: reports.{showAdvancedColumns,advancedColumnTag} present
+✓ i18n ru: reports.{showAdvancedColumns,advancedColumnTag} present
+✓ i18n sk: reports.{showAdvancedColumns,advancedColumnTag} present
+✓ i18n tr: reports.{showAdvancedColumns,advancedColumnTag} present
+
+All reports-phase-d checks passed.

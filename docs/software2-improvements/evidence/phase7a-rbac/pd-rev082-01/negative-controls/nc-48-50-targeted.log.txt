@@ -1,0 +1,8 @@
+CAUGHT     NC-48 (global revocation removes the last administrator (Roles UI)) caughtBy=[P7AR-PD082-ROLES-UI-REFUSED-01:FAIL:ASSERTION] counts={"FAIL":8,"PASS":3,"SETUP_ERROR":1}
+CAUGHT     NC-49 (global revocation removes the last administrator (change set)) caughtBy=[A7-17:FAIL:ASSERTION] counts={"FAIL":1}
+CAUGHT     NC-50 (global and tenant-local administration changes interleave) caughtBy=[P7AR-PD082-CONCURRENT-DEACTIVATION-01:FAIL:ASSERTION, P7AR-PD082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION, P7AR-PD082-CONCURRENT-OVERRIDE-01:FAIL:ASSERTION] counts={"PASS":8,"FAIL":3,"SETUP_ERROR":1}
+UNMUTATED  GREEN {"PASS":12}
+UNMUTATED-SOURCE GREEN {"PASS":21}
+UNMUTATED-SOURCE-COPY GREEN {"PASS":21}
+authoritative dist unchanged (d819e6fdf1aa57a8… → d819e6fdf1aa57a8…); copies disposed: true
+EXIT 0

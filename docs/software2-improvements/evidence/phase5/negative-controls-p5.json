@@ -1,0 +1,441 @@
+{
+  "startedAt": "2026-12-05T08:02:05.262Z",
+  "controls": [
+    {
+      "id": "NC-08",
+      "priority": "durable notification dedup",
+      "gate": "one reminder per document, interval and recipient: the in-app row is created only when the ledger key was claimed (TW-021 / BD-37)",
+      "mutation": "the reminder is created even when the ledger key already existed",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtBy": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtHow": [
+        "P5-DEDUP-CONCURRENT-01:FAIL:ASSERTION",
+        "P5-EXPIRY-INTERVALS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DEDUP-CONCURRENT-01:ASSERTION, P5-EXPIRY-INTERVALS-01:ASSERTION",
+      "counts": {
+        "PASS": 21,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_DUPLICATE] a rescan duplicated a reminder"
+        },
+        {
+          "id": "P5-EXPIRY-NO-BURST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CLOSEST_ONLY] late document: [7,7]"
+        },
+        {
+          "id": "P5-EXPIRY-EXPIRED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXPIRED_NOT_REPEATED] next day: [\"EXPIRED\",\"EXPIRED\"] / [7,\"EXPIRED\"]"
+        },
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXACTLY_ONCE] per-recipient counts: [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 59
+    },
+    {
+      "id": "NC-09",
+      "priority": "weekend deferral",
+      "gate": "scheduled / expiry / informational e-mail due on Saturday or Sunday waits for Monday 08:00 Europe/Bratislava (BD-36)",
+      "mutation": "no event class is weekend-deferrable",
+      "mutatedFiles": [
+        "dist/src/notifications/delivery-policy.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtBy": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtHow": [
+        "P5-POLICY-CLASSES-01:FAIL:ASSERTION",
+        "P5-OUTBOX-CLASSIFY-01:FAIL:ASSERTION",
+        "P5-OUTBOX-WEEKEND-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-POLICY-CLASSES-01:ASSERTION, P5-OUTBOX-CLASSIFY-01:ASSERTION, P5-OUTBOX-WEEKEND-01:ASSERTION",
+      "counts": {
+        "PASS": 22,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DEFERRED] SCHEDULED not deferred"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [INFORMATIONAL_DEFERRED] {\"eventType\":\"DOCUMENT_UPLOADED\",\"eventClass\":\"INFORMATIONAL\",\"notBefore\":null,\"deferredReason\":null,\"documentId\":\"e337efad-c3e5-4a86-a991-4a361b57f941\"}"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REDEFERRED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-09T09:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-09T11:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 62
+    },
+    {
+      "id": "NC-10",
+      "priority": "recipient revalidation at delivery",
+      "gate": "a queued e-mail is re-checked (membership, permission, preference, address, subject tenant, document) right before delivery (TW-021)",
+      "mutation": "the worker treats every queued row as still valid",
+      "mutatedFiles": [
+        "dist/src/notifications/notification-email-worker.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-REVALIDATE-01:ASSERTION",
+      "counts": {
+        "PASS": 23,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WORKER_DROPS_MUTED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        },
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CANCELLED_WITH_REASON] removed: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 60
+    },
+    {
+      "id": "NC-11",
+      "priority": "transport acceptance",
+      "gate": "an outbox row becomes SENT only when the transport accepted the message (TW-021)",
+      "mutation": "a rejected send is recorded as SENT",
+      "mutatedFiles": [
+        "dist/src/notifications/notification-email-worker.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-TRANSPORT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-TRANSPORT-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NOT_SENT] attempt 1: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 63
+    },
+    {
+      "id": "NC-12",
+      "priority": "preferences fail closed",
+      "gate": "an unreadable preference is never permission to deliver (TW-021)",
+      "mutation": "a preference read error means \"deliver\"",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtBy": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtHow": [
+        "P5-PREF-FAIL-CLOSED-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-PREF-FAIL-CLOSED-01:ASSERTION",
+      "counts": {
+        "PASS": 22,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [MALFORMED_FAILS_CLOSED] a malformed preference matrix fell back to delivering"
+        },
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CANCELLED_WITH_REASON] garbage: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00"
+        },
+        {
+          "id": "P5-DIGEST-PREF-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [MALFORMED_EXCLUDED] a recipient with a malformed preference got a digest"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 64
+    },
+    {
+      "id": "NC-13",
+      "priority": "per-document mute",
+      "gate": "a muted document produces no expiry reminder (TW-023 / BD-38)",
+      "mutation": "the expiry scan ignores the mute",
+      "mutatedFiles": [
+        "dist/src/notifications/notifications.service.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-MUTE-01"
+      ],
+      "caughtBy": [
+        "P5-MUTE-01"
+      ],
+      "caughtHow": [
+        "P5-MUTE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-MUTE-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_REMINDER_WHILE_MUTED] a muted document produced a reminder"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 59
+    },
+    {
+      "id": "NC-14",
+      "priority": "global configuration authority",
+      "gate": "only an authorized PlatformAdmin changes a global job category (BD-48)",
+      "mutation": "PATCH /settings/job-types/:id loses its platform gate",
+      "mutatedFiles": [
+        "dist/src/settings/settings.controller.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtBy": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtHow": [
+        "P5-BD48-GLOBAL-CONFIG-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-BD48-GLOBAL-CONFIG-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PLATFORM_ONLY] U_A_SYSADMIN PATCH /settings/job-types/c2f11fae-3b39-4a12-ad80-20f5909be777: HTTP 200 "
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 60
+    },
+    {
+      "id": "NC-15",
+      "priority": "digest completeness beyond 5,000 documents",
+      "gate": "the digest reads every alert document in cursor batches (REV-059)",
+      "mutation": "the digest stops after its first batch",
+      "mutatedFiles": [
+        "dist/src/notifications/document-digest.cron.js"
+      ],
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtBy": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtHow": [
+        "P5-DIGEST-5000-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DIGEST-5000-01:ASSERTION",
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_TRUNCATION_A] tenant A rows 520 of 2700"
+        }
+      ],
+      "loadFailures": 0,
+      "seconds": 60
+    }
+  ],
+  "restored": {
+    "testFiles": [
+      "47-phase5-notifications.test.mjs"
+    ],
+    "counts": {
+      "PASS": 25
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-05T08:11:14.102Z"
+}

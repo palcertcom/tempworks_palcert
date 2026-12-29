@@ -1,0 +1,22 @@
+CAUGHT     NC-45 (sync restores a revoked grant) caughtBy=[A7-4/5/6/7:FAIL:ASSERTION] counts={"FAIL":1}
+CAUGHT     NC-31 (reconciliation deletes a custom grant) caughtBy=[A7-4/5/6/7:FAIL:ASSERTION] counts={"FAIL":1}
+CAUGHT     NC-32 (permission registration grants access) caughtBy=[A7-1/2/3:FAIL:ASSERTION] counts={"FAIL":1}
+CAUGHT     NC-33 (own-account identity) caughtBy=[P7AR-S1-IDENTITY-01:FAIL:ASSERTION] counts={"PASS":6,"FAIL":1}
+CAUGHT     NC-34 (own-account restricted fields) caughtBy=[P7AR-S1-RESTRICTED-FIELDS-01:FAIL:ASSERTION] counts={"PASS":6,"FAIL":1}
+CAUGHT     NC-35 (membership management permission) caughtBy=[P7AR-D01-NO-PERMISSION-01:FAIL:ASSERTION] counts={"PASS":9,"FAIL":4}
+CAUGHT     NC-36 (last administrator under concurrency) caughtBy=[P7AR-D01-CONCURRENT-01:FAIL:ASSERTION] counts={"PASS":12,"FAIL":1}
+CAUGHT     NC-37 (user creation without membership) caughtBy=[P7AR-D03-BULK-01:FAIL:ASSERTION, P7AR-D03-SINGLE-01:FAIL:ASSERTION] counts={"FAIL":7,"PASS":4}
+CAUGHT     NC-38 (PlatformOnly composition) caughtBy=[P7AR-REV081-ROLE-ONLY-01:FAIL:ASSERTION] counts={"PASS":12,"FAIL":1}
+CAUGHT     NC-39 (payroll lock permission) caughtBy=[P7AR-R02-CREATE-NOT-LOCK-01:FAIL:ASSERTION, P7AR-R02-ADMIN-WITHOUT-GRANT-01:FAIL:ASSERTION] counts={"PASS":4,"FAIL":3}
+CAUGHT     NC-40 (Finance document access) caughtBy=[P7AR-R09-FINANCE-DOCUMENTS-01:FAIL:ASSERTION] counts={"PASS":22,"FAIL":1}
+CAUGHT     NC-41 (agency deletion request) caughtBy=[P7AR-R10-SUBMIT-01:FAIL:ASSERTION] counts={"FAIL":2,"PASS":21}
+CAUGHT     NC-42 (Read Only automatic reads) caughtBy=[A7-1/2/3:FAIL:ASSERTION] counts={"FAIL":1}
+CAUGHT     NC-43 (deletion-request queue tenant scope) caughtBy=[P7AR-R10-QUEUE-TENANT-01:FAIL:ASSERTION] counts={"PASS":22,"FAIL":1}
+CAUGHT     NC-44 (applicant by-id tenant gate) caughtBy=[P7AR-APPLICANT-TENANT-01:FAIL:ASSERTION] counts={"PASS":22,"FAIL":1}
+CAUGHT     NC-46 (last administrator via user administration) caughtBy=[P7AR-REV082-DEACTIVATE-LAST-01:FAIL:ASSERTION, P7AR-REV082-DELETE-LAST-01:FAIL:ASSERTION, P7AR-REV082-ROLE-LAST-01:FAIL:ASSERTION, P7AR-REV082-MULTI-TENANT-01:FAIL:ASSERTION] counts={"FAIL":13,"SETUP_ERROR":1}
+CAUGHT     NC-47 (last administrator via user administration under concurrency) caughtBy=[P7AR-REV082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION, P7AR-REV082-CONCURRENT-USERS-01:FAIL:ASSERTION] counts={"PASS":11,"FAIL":2,"SETUP_ERROR":1}
+UNMUTATED  GREEN {"PASS":88}
+UNMUTATED-SOURCE GREEN {"PASS":16}
+UNMUTATED-SOURCE-COPY GREEN {"PASS":16}
+authoritative dist unchanged (ca5b60c6ecfe4370… → ca5b60c6ecfe4370…); copies disposed: true
+exit=0

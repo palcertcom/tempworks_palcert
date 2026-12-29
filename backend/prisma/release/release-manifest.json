@@ -1,0 +1,156 @@
+{
+  "kind": "tempworks-release-migration-manifest",
+  "version": 1,
+  "baseline": {
+    "sourceRevision": "63527e88f8b4b93c02cddeb78912b69be2028526",
+    "schemaFile": "baseline/original-import-baseline.sql",
+    "schemaFileSha256": "a800e19dbcf496a74acc86369b3ca1033c9fe86d4905436215e2ae5a1be574a5",
+    "referenceDataFile": "baseline/original-import-reference-data.sql",
+    "referenceDataFileSha256": "01e2584b5c072d03b6c3e9b06d7da908c91ae2800829d63e77898a06fface991",
+    "catalogSha256": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35"
+  },
+  "historical": [
+    {
+      "order": 1,
+      "name": "profile_notes",
+      "checksum": "ff2c6ef0d70e2a7148008af8b42a341c6f24036ed3c6692428d0d15c0989cd8b"
+    },
+    {
+      "order": 2,
+      "name": "saas_phase0_foundations",
+      "checksum": "6a299aac0378076d157d8b2626305a7075a40d93ed4dacb0d1cbb4e3c52955bb"
+    },
+    {
+      "order": 3,
+      "name": "saas_phase1_tenant_backfill_prepare",
+      "checksum": "13948ddf56c7389dd8017ccda2092b3042d80b3859be13f90ba36f42305a4d84"
+    },
+    {
+      "order": 4,
+      "name": "saas_phase249_attendance_locked_period_tenant",
+      "checksum": "832d534f93f79ef43b490c204a839592d3d824ec682655ce83e13591e0025a93"
+    },
+    {
+      "order": 5,
+      "name": "saas_phase263_workflow_tenant_scope",
+      "checksum": "5f112e1e5cd2369786b8a4605061e89c1be3067c3c917c2605883f345ecb977c"
+    },
+    {
+      "order": 6,
+      "name": "saas_phase29_jobads_tenantid",
+      "checksum": "da39961e336696bbd707510f5ee5dae71f61c9d49275b2ebabf55b0ddecc59d5"
+    },
+    {
+      "order": 7,
+      "name": "saas_phase2_tenantid_denorm",
+      "checksum": "13a255702eddac34a5af6ba49312bcfcffa7b9034ab8b69ddfe3c88137c83ca7"
+    },
+    {
+      "order": 8,
+      "name": "saas_phase310_platform_audit_log",
+      "checksum": "7f351f6d3fb7d814ac7d1d678efb63e908e6969035e3a31f70cb31a161187e01"
+    },
+    {
+      "order": 9,
+      "name": "saas_phase316_jobtype_soft_delete",
+      "checksum": "b69ed11782215d5dd7ce49d0de889a978bd6f7bbd35b3b2bff847571657c9875"
+    },
+    {
+      "order": 10,
+      "name": "saas_phase319_workshop_tenant_scope",
+      "checksum": "36dc8ffae4774359259eed01e9bec8b158f149e4239f89b8ce12020b540fadb2"
+    },
+    {
+      "order": 11,
+      "name": "saas_phase33_per_tenant_uniques",
+      "checksum": "cb4036813d42395912bef5ef3c51cb97ff00097531c86a05e4d25d56c832eb5b"
+    },
+    {
+      "order": 12,
+      "name": "saas_phase34_drop_employee_global_uniques",
+      "checksum": "c83bad89781ae352a075cdad1b74e008d815ea60563412c0b852daf03ad82970"
+    },
+    {
+      "order": 13,
+      "name": "saas_phase39_drop_agency_is_system",
+      "checksum": "fe411ac9871fd805aee706222423c90913552ca669fedf6a40948ea25162cd4f"
+    }
+  ],
+  "release": [
+    {
+      "order": 1,
+      "name": "saas_p7a_1_startup_schema_consolidation",
+      "checksum": "22b0c10779fa5fadd84c9cc77c262c7018cb9838b386c36a9301e17685b141c7"
+    },
+    {
+      "order": 2,
+      "name": "saas_sec35_attendance_lock_isolation",
+      "checksum": "3fde0857e25d481e95f709350c3fcf117248b878e9faaf44ad55176549db997d"
+    },
+    {
+      "order": 3,
+      "name": "saas_tw006_contract_termination_document",
+      "checksum": "64783e9d47b7ff61e1e2c3738a7c516b9949af75157d5340ae80b582bce4505f"
+    },
+    {
+      "order": 4,
+      "name": "saas_bd32_unified_profile_notes",
+      "checksum": "28d6460655768162b44195e673fb35bf6f7a355cd212dba04d84b26d940490a3"
+    },
+    {
+      "order": 5,
+      "name": "saas_tw005_document_procurement",
+      "checksum": "519930e29a30c96f38a95f40e276260db0e7559f3ec9a3f4f784c71bd1782e37"
+    },
+    {
+      "order": 6,
+      "name": "saas_tw023_document_notification_mute",
+      "checksum": "dd094ce3e56ffec79b18e8976f3a37797df329770dca08afa844268485fbd30f"
+    },
+    {
+      "order": 7,
+      "name": "saas_tw022_expiry_reminder_intervals",
+      "checksum": "c656fbab6f847f3e5d51e1506309df21ce27467ffb5a437584b6338adf56d7a4"
+    },
+    {
+      "order": 8,
+      "name": "saas_tw021_notification_delivery_controls",
+      "checksum": "0d921fcfda3c7d3fefeeeba3364850d8cd4c10738ce7ff69909c6eb7ebd90387"
+    },
+    {
+      "order": 9,
+      "name": "saas_twp6_1_notification_reliability",
+      "checksum": "5a7d88bfad2bc9a24a20e49d0f098a336a4b632f8f0ff1bbace7ad1de88cec87"
+    },
+    {
+      "order": 10,
+      "name": "saas_twp6_2_document_requirement_refs",
+      "checksum": "b249088249b56c90021643d3e916b3c72f852751afe5ab226ee2352f452331c7"
+    },
+    {
+      "order": 11,
+      "name": "saas_twp6_3_note_reminders",
+      "checksum": "e831d642df6de453a97d9c3d70612349790e1dd2155e1f06124ac94af6eec0df"
+    },
+    {
+      "order": 12,
+      "name": "saas_twp6_4_appointments",
+      "checksum": "8f5cd963a31f94d108eb7d4d02d11407d42f79bd620c738a2ece844a48a4feee"
+    },
+    {
+      "order": 13,
+      "name": "saas_twp6_5_financial_batches",
+      "checksum": "100c12de08f4060d657b4d7ca11105dda17739f65f353b77a6ed53d6b4590b6e"
+    },
+    {
+      "order": 14,
+      "name": "saas_p7a_rbac_1_role_permission_history",
+      "checksum": "f4d61a28e83f102dfa8830add868caaec4e38578c6487437a441e58625403c26"
+    }
+  ],
+  "expectedSchemaFile": "expected-schema.json",
+  "fkValidationExceptions": {
+    "file": "fk-validation-exceptions.json",
+    "sha256": "4cfefe375227f5c789d6d7d501e4c284d8e025aaa119e27a1468e43550865c3b"
+  }
+}

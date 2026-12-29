@@ -14,6 +14,12 @@
  *  11. allow-list comma-separated "attendance,employees" allows both
  *  12. allow-list "nothing" ⇒ scope inactive even with flag on (legacy behavior)
  *
+ * Phase 2 Package E (legacy harness): case 8 (the only mutation) now runs with
+ * the principal the auth layer produces (SEC-10: every attendance write needs
+ * a caller whose session tenant scopes the employee, BD-03 / BD-05); a call
+ * without a caller is asserted to be refused with nothing written. Tenant A
+ * and its employee are pinned to the Phase 2.47 fixture rows.
+ *
  * Output: backend/reports/saas/phase2/attendance-equivalence.{json,md}
  */
 /* eslint-disable no-console */
@@ -30,11 +36,11 @@ import { AttendanceService } from '../../../src/attendance/attendance.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
 import { getPilotScope, isModuleAllowed } from '../../../src/saas/prisma/tenant-pilot-scope';
+import { setupAttendanceFixture, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
 const OUT_DIR = path.resolve(__dirname, '..', '..', '..', 'reports', 'saas', 'phase2');
-const FIXTURE = path.resolve(__dirname, '__fixture__', 'phase247-attendance-extension.sql');
 
 interface CaseResult { name: string; ok: boolean; detail: string; }
 
@@ -55,13 +61,6 @@ function makeService(prisma: PrismaService, pilot: PilotPrismaAccessor, ff: Feat
   return new AttendanceService(prisma, pilot, new TenantAuditLogService(prisma, ff));
 }
 
-async function applyFixture(url: string): Promise<void> {
-  const sql = await fs.readFile(FIXTURE, 'utf8');
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  try { await c.query(sql); } finally { await c.end(); }
-}
-
 async function main(): Promise<void> {
   const url = getDatabaseUrl();
   const env = classifyRuntimeEnv();
@@ -69,17 +68,13 @@ async function main(): Promise<void> {
     console.error(`[attendance-equivalence] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  await applyFixture(url);
-
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id;
-  const ea = await c.query<{ id: string }>(`SELECT id FROM employees WHERE "tenantId" = $1 LIMIT 1`, [tA]);
-  const empA = ea.rows[0]?.id;
-  await c.end();
+  // Phase 2 Package E (legacy harness): applies the Phase 2.47 fixture and pins tenant A / its employee to the fixture rows instead of an unordered LIMIT 1 (fixture error)
+  const fx = await setupAttendanceFixture(url);
+  const tA = fx.tA;
+  const empA = fx.empA;
   if (!tA || !empA) { console.error('need tenant + employee'); process.exit(3); }
+  // Phase 2 Package E (legacy harness): the principal JwtStrategy produces for a member of empA's agency in tenant A (SEC-10, BD-05)
+  const callerA = await tenantRequestPrincipal(url, tA, { agencyId: fx.agencyA });
 
   const out: CaseResult[] = [];
 
@@ -185,20 +180,30 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
-  // 8 — sentinel (mutation shape preserved): construct service, verify the
-  // upsert path is callable as a no-op shape check by calling it inside
-  // pilot scope and asserting it returns an object with id+employee
-  // (or that it raises NotFound for cross-tenant — covered in isolation).
-  // Here we just check that it doesn't throw type errors on shape.
+  // 8 — sentinel (mutation shape preserved): the upsert path returns an
+  // object with id + employee. Cross-tenant refusal is covered in isolation.
+  // Phase 2 Package E (legacy harness): was a caller-less upsert; a write now needs a caller whose session tenant scopes the employee — no caller is refused with nothing written, tenant A's principal gets the unchanged shape, stamped with the owner tenant (SEC-10, BD-03, BD-05)
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const r: any = await svc.upsertRecord({ employeeId: empA, date: '2025-02-15', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } as any, undefined);
-      out.push({ name: '8. mutation shape preserved (upsert returns id + employee)',
-        ok: !!r?.id && !!r?.employee, detail: `id=${r?.id?.slice(0,8)}` });
+      let refusal = 'no-error';
+      try {
+        await svc.upsertRecord({ employeeId: empA, date: '2025-02-16', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } as any, undefined);
+      } catch (e: any) { refusal = e?.response?.code ?? e?.constructor?.name ?? 'error'; }
+      const c2 = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
+      await c2.connect();
+      const none = await c2.query<{ n: string }>(
+        `SELECT COUNT(*)::text AS n FROM attendance_records WHERE "employeeId" = $1 AND date = DATE '2025-02-16'`, [empA]);
+      const r: any = await svc.upsertRecord({ employeeId: empA, date: '2025-02-15', status: 'PRESENT', checkIn: '08:00', checkOut: '16:00' } as any, callerA.id ?? undefined, callerA);
+      const row = await c2.query<{ tenantId: string | null }>(`SELECT "tenantId" FROM attendance_records WHERE id = $1`, [r?.id]);
+      await c2.end();
+      out.push({ name: '8. mutation shape preserved (upsert returns id + employee); no caller refused, nothing written',
+        ok: refusal === 'ATTENDANCE.CALLER_REQUIRED' && none.rows[0]?.n === '0'
+          && !!r?.id && r?.employee?.id === empA && row.rows[0]?.tenantId === tA,
+        detail: `noCaller=${refusal} written=${none.rows[0]?.n}; tenantA id=${r?.id?.slice(0,8)} tenantId=${row.rows[0]?.tenantId?.slice(0,8)}` });
     } finally { await prisma.$disconnect(); }
   });
 

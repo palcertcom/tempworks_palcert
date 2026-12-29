@@ -1,0 +1,17 @@
+✓ backend/src/applicants/dto/create-applicant.dto.ts: exposes tenantId — stripped server-side in applicants.service.ts create()
+✓ backend/src/applicants/dto/bulk-action.dto.ts: no tenantId field
+✓ backend/src/employees/dto/create-employee.dto.ts: no tenantId field
+✓ Applicants.create: writes tenantId via scope().tenantData()
+✓ Applicants.convertToEmployee: writes tenantId via scope().tenantData()
+✓ Employees.create: writes tenantId via scope().tenantData()
+✓ Applicants.create (internal-actor agencyId validation)
+✓ Applicants.convertLeadToCandidate (target agency validation)
+✓ Applicants.reassignAgency
+✓ Applicants.bulkAction (ASSIGN_AGENCY pre-validation)
+✓ Employees.create (internal-actor agencyId validation)
+✓ convertLeadToCandidate: target agency validated before update
+✓ ApplicantsController.create passes actor
+✓ EmployeesController.create passes actor
+✓ EmployeesService.create accepts actor
+
+All tenant/agency ownership checks passed.

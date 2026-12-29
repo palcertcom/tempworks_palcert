@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import { Switch } from '../../components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { toast } from 'sonner';
 import { settingsApi } from '../../services/api';
+import { ReminderDaysField, parseReminderDays, formatReminderDays } from './ReminderDays';
 import { apiError } from '../../../i18n/apiError';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -44,6 +46,7 @@ export function DocumentTypeEdit() {
     required: false,
     expiryTracking: false,
     expiryWarningDays: '30',
+    reminderDays: '',
     allowMultiple: false,
     verificationRequired: true,
     maxFileSize: '10',
@@ -64,6 +67,7 @@ export function DocumentTypeEdit() {
           required: dt.required ?? false,
           expiryTracking: dt.trackExpiry ?? false,
           expiryWarningDays: dt.renewalPeriodDays ? String(dt.renewalPeriodDays) : '30',
+          reminderDays: formatReminderDays(dt.expiryReminderDays),
           allowMultiple: false,
           verificationRequired: true,
           maxFileSize: '10',
@@ -80,6 +84,8 @@ export function DocumentTypeEdit() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const reminder = parseReminderDays(formData.reminderDays);
+    if (!reminder.ok) { toast.error(t(`settings.reminderDays.error.${reminder.error}`)); return; }
     setSaving(true);
     try {
       await settingsApi.updateDocumentType(id!, {
@@ -91,6 +97,8 @@ export function DocumentTypeEdit() {
         renewalPeriodDays: formData.expiryTracking && formData.expiryWarningDays
           ? parseInt(formData.expiryWarningDays, 10)
           : undefined,
+        // Phase 5 (BD-37): [] = inherit the global default.
+        expiryReminderDays: reminder.ok ? reminder.days : [],
       });
       toast.success(tc('toast.savedSuccessfully'));
       navigate(`/dashboard/settings/document-types/${id}`);
@@ -129,6 +137,7 @@ export function DocumentTypeEdit() {
           <p className="text-muted-foreground mt-1">{t('settings.documentTypes.edit.subtitle')}</p>
         </div>
       </div>
+      <ScreenTools scope="type" id={id} />
 
       <form onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -239,6 +248,9 @@ export function DocumentTypeEdit() {
                     </p>
                   </div>
                 )}
+
+                {/* Phase 5 (TW-022 / BD-37): per-type reminder intervals */}
+                <ReminderDaysField value={formData.reminderDays} onChange={(v) => setFormData({ ...formData, reminderDays: v })} />
 
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">

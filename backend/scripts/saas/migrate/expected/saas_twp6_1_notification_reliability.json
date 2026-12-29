@@ -1,0 +1,456 @@
+{
+  "columns": {},
+  "tables": {
+    "notification_digest_runs": {
+      "columns": [
+        {
+          "column_name": "attemptCount",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": "0",
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "claimToken",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "claimedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "completedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "counters",
+          "data_type": "jsonb",
+          "udt_name": "jsonb",
+          "is_nullable": "NO",
+          "column_default": "'{}'::jsonb",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "eligibleAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "flushCursor",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "lastError",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "leaseUntil",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "phase",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'SCAN'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "scanCursor",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "scheduledFor",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "slotKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "startedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "status",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'PENDING'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "notification_digest_runs_one_running": "CREATE UNIQUE INDEX notification_digest_runs_one_running ON notification_digest_runs USING btree (status) WHERE (status = 'RUNNING'::text)",
+        "notification_digest_runs_pkey": "CREATE UNIQUE INDEX notification_digest_runs_pkey ON notification_digest_runs USING btree (id)",
+        "notification_digest_runs_slotKey_key": "CREATE UNIQUE INDEX \"notification_digest_runs_slotKey_key\" ON notification_digest_runs USING btree (\"slotKey\")",
+        "notification_digest_runs_status_eligibleAt_idx": "CREATE INDEX \"notification_digest_runs_status_eligibleAt_idx\" ON notification_digest_runs USING btree (status, \"eligibleAt\")"
+      },
+      "constraints": {
+        "notification_digest_runs_pkey": "p:PRIMARY KEY (id)",
+        "notification_digest_runs_state_chk": "c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text, 'COMPLETED'::text, 'FAILED'::text])) AND (phase = ANY (ARRAY['SCAN'::text, 'FLUSH'::text, 'DONE'::text])) AND (\"slotKey\" ~ '^SCHEDULED:[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"eligibleAt\" >= \"scheduledFor\") AND (\"attemptCount\" >= 0) AND ((status = 'RUNNING'::text) = (\"claimToken\" IS NOT NULL)) AND ((\"claimToken\" IS NULL) = (\"claimedAt\" IS NULL)) AND ((\"claimToken\" IS NULL) = (\"leaseUntil\" IS NULL)) AND ((status = 'COMPLETED'::text) = ((phase = 'DONE'::text) AND (\"completedAt\" IS NOT NULL)))))"
+      }
+    },
+    "notification_digest_items": {
+      "columns": [
+        {
+          "column_name": "cancelReason",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "documentId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "eventType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "expiryLifecycle",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "intervalDays",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "ledgerId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "outboxId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "recipientUserId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "runId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "settledAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "status",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'PENDING'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "notification_digest_items_ledgerId_key": "CREATE UNIQUE INDEX \"notification_digest_items_ledgerId_key\" ON notification_digest_items USING btree (\"ledgerId\")",
+        "notification_digest_items_outboxId_idx": "CREATE INDEX \"notification_digest_items_outboxId_idx\" ON notification_digest_items USING btree (\"outboxId\")",
+        "notification_digest_items_pkey": "CREATE UNIQUE INDEX notification_digest_items_pkey ON notification_digest_items USING btree (id)",
+        "notification_digest_items_runId_idx": "CREATE INDEX \"notification_digest_items_runId_idx\" ON notification_digest_items USING btree (\"runId\")",
+        "notification_digest_items_status_recipientUserId_idx": "CREATE INDEX \"notification_digest_items_status_recipientUserId_idx\" ON notification_digest_items USING btree (status, \"recipientUserId\")"
+      },
+      "constraints": {
+        "notification_digest_items_ledgerId_fkey": "f:FOREIGN KEY (\"ledgerId\") REFERENCES notification_dedup_ledger(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "notification_digest_items_pkey": "p:PRIMARY KEY (id)",
+        "notification_digest_items_runId_fkey": "f:FOREIGN KEY (\"runId\") REFERENCES notification_digest_runs(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "notification_digest_items_state_chk": "c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'QUEUED'::text, 'SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) AND (\"eventType\" = ANY (ARRAY['DOCUMENT_EXPIRING_SOON'::text, 'DOCUMENT_EXPIRED'::text, 'DOCUMENT_REJECTED'::text])) AND (\"intervalDays\" >= 0) AND ((status <> ALL (ARRAY['QUEUED'::text, 'SENT'::text])) OR (\"outboxId\" IS NOT NULL)) AND ((status = ANY (ARRAY['SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) = (\"settledAt\" IS NOT NULL)) AND ((status <> 'CANCELLED'::text) OR (\"cancelReason\" IS NOT NULL))))"
+      }
+    },
+    "notification_subject_ledger": {
+      "columns": [
+        {
+          "column_name": "channel",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "eventType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "interval",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "lifecycle",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "outboxId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "recipientUserId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "subjectId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "subjectType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "notification_subject_ledger_key": "CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"subjectType\", \"subjectId\", lifecycle, \"eventType\", \"interval\", channel)",
+        "notification_subject_ledger_pkey": "CREATE UNIQUE INDEX notification_subject_ledger_pkey ON notification_subject_ledger USING btree (id)",
+        "notification_subject_ledger_subjectType_subjectId_idx": "CREATE INDEX \"notification_subject_ledger_subjectType_subjectId_idx\" ON notification_subject_ledger USING btree (\"subjectType\", \"subjectId\")"
+      },
+      "constraints": {
+        "notification_subject_ledger_chk": "c:CHECK (((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])) AND (\"subjectType\" = ANY (ARRAY['CONTRACT'::text, 'WORKFLOW_PROGRESS'::text, 'NOTE_REMINDER'::text, 'APPOINTMENT_REMINDER'::text])) AND (\"interval\" >= 0) AND (length(\"subjectId\") > 0) AND (length(lifecycle) > 0) AND ((\"outboxId\" IS NULL) OR (channel = 'EMAIL'::text))))",
+        "notification_subject_ledger_pkey": "p:PRIMARY KEY (id)"
+      }
+    }
+  },
+  "indexes": {
+    "notification_digest_runs_slotKey_key": "notification_digest_runs:CREATE UNIQUE INDEX \"notification_digest_runs_slotKey_key\" ON notification_digest_runs USING btree (\"slotKey\")",
+    "notification_digest_runs_status_eligibleAt_idx": "notification_digest_runs:CREATE INDEX \"notification_digest_runs_status_eligibleAt_idx\" ON notification_digest_runs USING btree (status, \"eligibleAt\")",
+    "notification_digest_runs_one_running": "notification_digest_runs:CREATE UNIQUE INDEX notification_digest_runs_one_running ON notification_digest_runs USING btree (status) WHERE (status = 'RUNNING'::text)",
+    "notification_digest_items_ledgerId_key": "notification_digest_items:CREATE UNIQUE INDEX \"notification_digest_items_ledgerId_key\" ON notification_digest_items USING btree (\"ledgerId\")",
+    "notification_digest_items_status_recipientUserId_idx": "notification_digest_items:CREATE INDEX \"notification_digest_items_status_recipientUserId_idx\" ON notification_digest_items USING btree (status, \"recipientUserId\")",
+    "notification_digest_items_outboxId_idx": "notification_digest_items:CREATE INDEX \"notification_digest_items_outboxId_idx\" ON notification_digest_items USING btree (\"outboxId\")",
+    "notification_digest_items_runId_idx": "notification_digest_items:CREATE INDEX \"notification_digest_items_runId_idx\" ON notification_digest_items USING btree (\"runId\")",
+    "notification_subject_ledger_key": "notification_subject_ledger:CREATE UNIQUE INDEX notification_subject_ledger_key ON notification_subject_ledger USING btree (\"tenantKey\", \"recipientUserId\", \"subjectType\", \"subjectId\", lifecycle, \"eventType\", \"interval\", channel)",
+    "notification_subject_ledger_subjectType_subjectId_idx": "notification_subject_ledger:CREATE INDEX \"notification_subject_ledger_subjectType_subjectId_idx\" ON notification_subject_ledger USING btree (\"subjectType\", \"subjectId\")"
+  },
+  "constraints": {
+    "notification_digest_runs.notification_digest_runs_state_chk": [
+      "notification_digest_runs:c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text, 'COMPLETED'::text, 'FAILED'::text])) AND (phase = ANY (ARRAY['SCAN'::text, 'FLUSH'::text, 'DONE'::text])) AND (\"slotKey\" ~ '^SCHEDULED:[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"eligibleAt\" >= \"scheduledFor\") AND (\"attemptCount\" >= 0) AND ((status = 'RUNNING'::text) = (\"claimToken\" IS NOT NULL)) AND ((\"claimToken\" IS NULL) = (\"claimedAt\" IS NULL)) AND ((\"claimToken\" IS NULL) = (\"leaseUntil\" IS NULL)) AND ((status = 'COMPLETED'::text) = ((phase = 'DONE'::text) AND (\"completedAt\" IS NOT NULL)))))"
+    ],
+    "notification_digest_items.notification_digest_items_state_chk": [
+      "notification_digest_items:c:CHECK (((status = ANY (ARRAY['PENDING'::text, 'QUEUED'::text, 'SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) AND (\"eventType\" = ANY (ARRAY['DOCUMENT_EXPIRING_SOON'::text, 'DOCUMENT_EXPIRED'::text, 'DOCUMENT_REJECTED'::text])) AND (\"intervalDays\" >= 0) AND ((status <> ALL (ARRAY['QUEUED'::text, 'SENT'::text])) OR (\"outboxId\" IS NOT NULL)) AND ((status = ANY (ARRAY['SENT'::text, 'CANCELLED'::text, 'FAILED'::text])) = (\"settledAt\" IS NOT NULL)) AND ((status <> 'CANCELLED'::text) OR (\"cancelReason\" IS NOT NULL))))"
+    ],
+    "notification_digest_items.notification_digest_items_ledgerId_fkey": [
+      "notification_digest_items:f:FOREIGN KEY (\"ledgerId\") REFERENCES notification_dedup_ledger(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "notification_digest_items.notification_digest_items_runId_fkey": [
+      "notification_digest_items:f:FOREIGN KEY (\"runId\") REFERENCES notification_digest_runs(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "notification_subject_ledger.notification_subject_ledger_chk": [
+      "notification_subject_ledger:c:CHECK (((channel = ANY (ARRAY['IN_APP'::text, 'EMAIL'::text])) AND (\"subjectType\" = ANY (ARRAY['CONTRACT'::text, 'WORKFLOW_PROGRESS'::text, 'NOTE_REMINDER'::text, 'APPOINTMENT_REMINDER'::text])) AND (\"interval\" >= 0) AND (length(\"subjectId\") > 0) AND (length(lifecycle) > 0) AND ((\"outboxId\" IS NULL) OR (channel = 'EMAIL'::text))))"
+    ]
+  },
+  "enums": {}
+}

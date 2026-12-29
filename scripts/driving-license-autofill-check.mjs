@@ -11,7 +11,12 @@
  *   1. Helper `syncLicenseNumberFromDrivingLicenseDocument` exists.
  *   2. Driving-License detection is by DocumentType.name (case-insensitive),
  *      not display text.
- *   3. Owner is only EMPLOYEE (Applicant skipped — no flat column).
+ *   3. Owner is EMPLOYEE (Employee.licenseNumber) or APPLICANT
+ *      (applicationData.licenseNumber — the applicant branch is in the
+ *      original source snapshot); every other entity type is refused with
+ *      'entity-type-not-supported'. (Phase 7A E1: the earlier assertion
+ *      "gated to EMPLOYEE only" predated the applicant branch and was
+ *      replaced by these explicit per-branch assertions.)
  *   4. Empty documentNumber short-circuits.
  *   5. Employee lookup is tenant-gated when the document carries a tenant.
  *   6. Update is conditional on `licenseNumber` being empty/null —
@@ -45,8 +50,20 @@ must(
   'driving-license detection compares DocumentType.name case-insensitively',
 );
 must(
-  /doc\.entityType\s*!==\s*['"]EMPLOYEE['"]/,
-  'auto-fill is gated to EMPLOYEE entity type',
+  /if\s*\(\s*doc\.entityType\s*===\s*['"]EMPLOYEE['"]\s*\)/,
+  'auto-fill has an explicit EMPLOYEE branch',
+);
+must(
+  /if\s*\(\s*doc\.entityType\s*===\s*['"]APPLICANT['"]\s*\)\s*\{[\s\S]{0,400}applicant\.findFirst\(\{\s*where:\s*\{\s*id:\s*doc\.entityId,\s*\.\.\.tenantPredicate\s*\}/,
+  'APPLICANT branch looks the applicant up under the same tenant predicate',
+);
+must(
+  /ad\.licenseNumber\s*\?\?\s*['"]{2}\)\.toString\(\)\.trim\(\)[\s\S]{0,40}if\s*\(\s*existing\s*\)\s*return/,
+  'APPLICANT branch never overwrites a non-empty applicationData.licenseNumber',
+);
+must(
+  /return\s*\{\s*updated:\s*false,\s*reason:\s*['"]entity-type-not-supported['"]\s*\}\s*;\s*\n\s*\}/,
+  'any other entity type is refused (entity-type-not-supported) without a write',
 );
 must(
   /documentNumber[\s\S]{0,40}\.trim\(\)[\s\S]{0,80}!number/,

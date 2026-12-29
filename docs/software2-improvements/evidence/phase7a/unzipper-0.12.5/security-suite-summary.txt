@@ -1,0 +1,15 @@
+──────── Phase 1.0-R security baseline ────────
+RBAC fixture profile A: 268 built-in grants, sha256 15d38b6fd6e479151fa7dcfe374181951548816d1b2d12d049c3397e3a4bf988, equals approved defaults: false
+manifest: 840 declared / 840 executed / missing 0 / unexpected 0 / duplicates 0
+PASS         837
+XFAIL        0
+FAIL         0
+XPASS        0
+SETUP_ERROR  0
+INFRA_ERROR  0
+OBSERVED     3
+BLOCKED      0
+distinct findings reproduced (XFAIL): 0 — 
+egress: 8 blocked, 5 listen rebinds; tcp-connect 198.51.100.7:443; udp-send 198.51.100.7; dns-resolve4 example.org; tcp-connect 192.0.2.1:443; dns-promises-lookup example.com
+node --test exit code: 0
+runner exit code: 0

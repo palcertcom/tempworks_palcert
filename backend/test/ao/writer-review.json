@@ -1,0 +1,1562 @@
+[
+  {
+    "id": "agencies/agencies.service:231",
+    "member": "create",
+    "table": "agencies",
+    "op": "create",
+    "digest": "8378f308db98629ab0bb948fc6174a9146cd841409b3fb8c51804fedfa464420",
+    "policy": "directory"
+  },
+  {
+    "id": "agencies/agencies.service:310",
+    "member": "update",
+    "table": "agencies",
+    "op": "update",
+    "digest": "d3c88a3b151dabe88718387e86b6cb2ba69d0bb9cb6a9c78ec9e3f002ee327ab",
+    "policy": "directory"
+  },
+  {
+    "id": "agencies/agencies.service:323",
+    "member": "update",
+    "table": "agencies",
+    "op": "update",
+    "digest": "d3c88a3b151dabe88718387e86b6cb2ba69d0bb9cb6a9c78ec9e3f002ee327ab",
+    "policy": "directory"
+  },
+  {
+    "id": "agencies/agencies.service:352",
+    "member": "uploadLogo",
+    "table": "agencies",
+    "op": "update",
+    "digest": "82fd72ab837bd7289aaed44405b89642ae64d75a8aa22476a6b4bd90db3e17bf",
+    "policy": "attachment"
+  },
+  {
+    "id": "agencies/agencies.service:420",
+    "member": "bulkAssignUnassignedToTenant",
+    "table": "agencies",
+    "op": "updateMany",
+    "digest": "15a14cdc5f8d4db866e4399a95cd7404142b7196d291198fafbab66ce429f45c",
+    "policy": "reassignment"
+  },
+  {
+    "id": "agencies/agencies.service:454",
+    "member": "remove",
+    "table": "agencies",
+    "op": "update",
+    "digest": "0dae81af2ec4e96f7d445034b3bf4297014d985d97ec1f6dfa2ed2c4c87edecf",
+    "policy": "directory"
+  },
+  {
+    "id": "agencies/agencies.service:675",
+    "member": "setManager",
+    "table": "agencies",
+    "op": "update",
+    "digest": "6e2656eac4e6ded0fc89f5660d5d9555f2a1f9d67d59f97210aacd14eb08755e",
+    "policy": "agency-manager"
+  },
+  {
+    "id": "applicants/applicants.service:670",
+    "member": "create",
+    "table": "applicants",
+    "op": "create",
+    "digest": "ff55f7c2fa738154d9bf03d24628ec4aa327dc1680e6b5ff0d404811a7ef84ec",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:769",
+    "member": "update",
+    "table": "applicants",
+    "op": "update",
+    "digest": "867283503f3835fb183f6279200ac026e0d2ef5ce7b001372b6096c5450d40db",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:843",
+    "member": "uploadPhoto",
+    "table": "applicants",
+    "op": "update",
+    "digest": "8c76f4a610093e6a529b2f3a52aca372c5f0f0c679ae1d90901617351567cc3a",
+    "policy": "attachment"
+  },
+  {
+    "id": "applicants/applicants.service:870",
+    "member": "updateStatus",
+    "table": "applicants",
+    "op": "update",
+    "digest": "7c1d4809229f19402e4b9a1a5c4073674fbf942a3d424a0a70b0e00d351750f6",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:884",
+    "member": "remove",
+    "table": "applicants",
+    "op": "update",
+    "digest": "c7227b8bcf2a5d63b84199703bcf95a1c9653e712a3372571e2468fed88e31a3",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:953",
+    "member": "publicSubmit",
+    "table": "applicants",
+    "op": "create",
+    "digest": "0370d33d98c17275f0577cc7a54d623159a59d304a4d1ae8624ee488b02b6f76",
+    "policy": "public-identity"
+  },
+  {
+    "id": "applicants/applicants.service:1060",
+    "member": "assignOwner",
+    "table": "applicants",
+    "op": "update",
+    "digest": "35cc3c6d196296c6e24faba812c0154b4c5242d315926b69473b35d7ba9dddd6",
+    "policy": "applicant-owner"
+  },
+  {
+    "id": "applicants/applicants.service:1101",
+    "member": "setCurrentStage",
+    "table": "applicants",
+    "op": "update",
+    "digest": "5099130a49b97acdb96c9d99256c2a577b08083eb0d81bbe46f7e1ca78019231",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:1115",
+    "member": "approveApplicant",
+    "table": "applicants",
+    "op": "update",
+    "digest": "98ec635047ff82752235dc914a05ccc6fe8f55cc057e7dc853e324d9bc60d024",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:1150",
+    "member": "rejectApplicant",
+    "table": "applicants",
+    "op": "update",
+    "digest": "82fd4cc49842b29323fd7628270b69e6211107192448da3d4056e85c949d82d4",
+    "policy": "directory"
+  },
+  {
+    "id": "applicants/applicants.service:1227",
+    "member": "convertLeadToCandidate",
+    "table": "applicants",
+    "op": "update",
+    "digest": "154e87168f6fe8c0531d031572daf95445af896240a03a8a28bc7b706156ad4e",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:1330",
+    "member": "reassignAgency",
+    "table": "applicants",
+    "op": "update",
+    "digest": "d3f9f0be349132667547f5f6f9c4fdf4e2f814ecb971d179cd334d5d42029926",
+    "policy": "reassignment"
+  },
+  {
+    "id": "applicants/applicants.service:1430",
+    "member": "bulkAction",
+    "table": "applicants",
+    "op": "update",
+    "digest": "6cd5558ae137aeec53955fcaa2021a7ccb35485dc2e9e4df4733dd28988c6814",
+    "policy": "reassignment"
+  },
+  {
+    "id": "applicants/applicants.service:1453",
+    "member": "bulkAction",
+    "table": "applicants",
+    "op": "update",
+    "digest": "6cd5558ae137aeec53955fcaa2021a7ccb35485dc2e9e4df4733dd28988c6814",
+    "policy": "reassignment"
+  },
+  {
+    "id": "applicants/applicants.service:1463",
+    "member": "bulkAction",
+    "table": "applicants",
+    "op": "update",
+    "digest": "6cd5558ae137aeec53955fcaa2021a7ccb35485dc2e9e4df4733dd28988c6814",
+    "policy": "reassignment"
+  },
+  {
+    "id": "applicants/applicants.service:1527",
+    "member": "bulkAction",
+    "table": "applicants",
+    "op": "update",
+    "digest": "6cd5558ae137aeec53955fcaa2021a7ccb35485dc2e9e4df4733dd28988c6814",
+    "policy": "reassignment"
+  },
+  {
+    "id": "applicants/applicants.service:1871",
+    "member": "convertToEmployee",
+    "table": "employees",
+    "op": "create",
+    "digest": "1da4ecb6385f6dfbb0252774afb0e693d1928ba4b46f7dc16b773fb31bb19d78",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:1943",
+    "member": "convertToEmployee",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "1da4ecb6385f6dfbb0252774afb0e693d1928ba4b46f7dc16b773fb31bb19d78",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:1952",
+    "member": "convertToEmployee",
+    "table": "financial_records",
+    "op": "updateMany",
+    "digest": "1da4ecb6385f6dfbb0252774afb0e693d1928ba4b46f7dc16b773fb31bb19d78",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:1969",
+    "member": "convertToEmployee",
+    "table": "applicants",
+    "op": "update",
+    "digest": "1da4ecb6385f6dfbb0252774afb0e693d1928ba4b46f7dc16b773fb31bb19d78",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:2171",
+    "member": "revalidateConversionInTx",
+    "table": "applicants",
+    "op": "update",
+    "digest": "96e98e6146e927c2d8682aa7b8a06f6aaa5220b701d1c95e323eb0755e67d0c3",
+    "policy": "conversion"
+  },
+  {
+    "id": "applicants/applicants.service:2300",
+    "member": "reviewDeleteRequest",
+    "table": "applicants",
+    "op": "updateMany",
+    "digest": "f681fb39533cc0554ffb0435d9d5a8da7691265df34a149a4d35b3ee96b1cdc9",
+    "policy": "directory"
+  },
+  {
+    "id": "application-drafts/application-drafts.service:207",
+    "member": "submitMine",
+    "table": "applicants",
+    "op": "update",
+    "digest": "da3db29213400bcf48b90d54f778135a63b5fafd686a4a5ef4a0c0e3f1af0c84",
+    "policy": "public-identity"
+  },
+  {
+    "id": "application-drafts/application-drafts.service:264",
+    "member": "submitMine",
+    "table": "documents",
+    "op": "create",
+    "digest": "da3db29213400bcf48b90d54f778135a63b5fafd686a4a5ef4a0c0e3f1af0c84",
+    "policy": "public-identity"
+  },
+  {
+    "id": "appointments/appointments.service:180",
+    "member": "record",
+    "table": "appointment_events",
+    "op": "create",
+    "digest": "a81626deed1b87d8c2057d2c9814bae4fcbb3efd0ec63ff520bada6b44be8113",
+    "policy": "visit"
+  },
+  {
+    "id": "appointments/appointments.service:426",
+    "member": "create",
+    "table": "appointments",
+    "op": "create",
+    "digest": "3487ebcc1df532217c9fb48684b4831d2b4e9a1c6c1a5457a22c0f874c84c784",
+    "policy": "visit"
+  },
+  {
+    "id": "appointments/appointments.service:524",
+    "member": "update",
+    "table": "appointments",
+    "op": "updateMany",
+    "digest": "1dd185d1691c8cf6129ecc9c53e323331ce864ef584980ce955bb0d1b8acf4c3",
+    "policy": "visit-state"
+  },
+  {
+    "id": "appointments/appointments.service:564",
+    "member": "complete",
+    "table": "appointments",
+    "op": "updateMany",
+    "digest": "845f9783cfb3b33fe9898f287b0476e5ec16b84170ff989e5b1fe3c59c7db3d2",
+    "policy": "visit-state"
+  },
+  {
+    "id": "appointments/appointments.service:579",
+    "member": "cancel",
+    "table": "appointments",
+    "op": "updateMany",
+    "digest": "d390de15c6f78abc2c326262cd74b7f16af69d9dabe1ca1be6cba316b1d7547d",
+    "policy": "visit-state"
+  },
+  {
+    "id": "attendance/attendance.service:763",
+    "member": "upsertRecord",
+    "table": "attendance_records",
+    "op": "upsert",
+    "digest": "47aae339820a30639fbeb735a292e4283d3c0672bbce84026e92dc7e5c160c8d",
+    "policy": "attendance"
+  },
+  {
+    "id": "attendance/attendance.service:929",
+    "member": "updateRecord",
+    "table": "attendance_records",
+    "op": "updateMany",
+    "digest": "3a61ad8b8f6c42304d86142cddd359366041c5061120a7dfcf47bea5aa5f88eb",
+    "policy": "attendance"
+  },
+  {
+    "id": "attendance/attendance.service:991",
+    "member": "deleteAttachment",
+    "table": "documents",
+    "op": "update",
+    "digest": "876d33d6561c0342fbd11368ecc02b96f0cbaf3e0943a433aa88d384cdba67ff",
+    "policy": "attendance-attachment"
+  },
+  {
+    "id": "auth/auth.service:140",
+    "member": "authenticate",
+    "table": "users",
+    "op": "update",
+    "digest": "7231a7314a02887a45be2a045543b4431b436fd50f42381cc33fed22c823d144",
+    "policy": "login"
+  },
+  {
+    "id": "auth/auth.service:172",
+    "member": "authenticate",
+    "table": "users",
+    "op": "update",
+    "digest": "7231a7314a02887a45be2a045543b4431b436fd50f42381cc33fed22c823d144",
+    "policy": "login"
+  },
+  {
+    "id": "auth/auth.service:188",
+    "member": "authenticate",
+    "table": "users",
+    "op": "update",
+    "digest": "7231a7314a02887a45be2a045543b4431b436fd50f42381cc33fed22c823d144",
+    "policy": "login"
+  },
+  {
+    "id": "auth/auth.service:326",
+    "member": "loginV2",
+    "table": "tenant_memberships",
+    "op": "create",
+    "digest": "f24b2fb66ad6c302bb1dd5e1f4f0d20a44cc80170accc8645b06c8d04fa9bb54",
+    "policy": "session"
+  },
+  {
+    "id": "auth/auth.service:654",
+    "member": "commitSession",
+    "table": "users",
+    "op": "updateMany",
+    "digest": "70053c4e63d2ff5af463db97af8f412072ad14edf75ced31d9a5231475a3d13e",
+    "policy": "login"
+  },
+  {
+    "id": "auth/auth.service:702",
+    "member": "setTwoFactorEnabled",
+    "table": "users",
+    "op": "update",
+    "digest": "c0f0b7909331b5be71d59622ad44bba2000ac860fa3f9140e6e93e869b997f9e",
+    "policy": "session"
+  },
+  {
+    "id": "auth/auth.service:731",
+    "member": "logout",
+    "table": "users",
+    "op": "updateMany",
+    "digest": "823088565cdaf5e6db79e552cb6c4ed59de5e972f095a0167dd7082779c0eca2",
+    "policy": "logout"
+  },
+  {
+    "id": "auth/auth.service:882",
+    "member": "changePassword",
+    "table": "users",
+    "op": "updateMany",
+    "digest": "6300284303864d6c6b03afda53f35807ce0c95b1807cb56ffdf22c007fe9153c",
+    "policy": "session"
+  },
+  {
+    "id": "auth/auth.service:1047",
+    "member": "activateAccount",
+    "table": "users",
+    "op": "updateMany",
+    "digest": "2c14345f3a7b21c703c4f456b13ca0fc95af40313f42f66d765f90c78e6a211a",
+    "policy": "session"
+  },
+  {
+    "id": "auth/auth.service:1242",
+    "member": "resetPassword",
+    "table": "users",
+    "op": "updateMany",
+    "digest": "ce2eca346d8c19714243a8b7c5c5878dfd75c8d1b3c2939a2430cd8d9895b360",
+    "policy": "session"
+  },
+  {
+    "id": "contracts/contracts.service:230",
+    "member": "create",
+    "table": "employment_contracts",
+    "op": "create",
+    "digest": "b082cda9b71b6876537e92beffe7c06bc3c56c8a1b699d0fbdb7f138a0d3a284",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:453",
+    "member": "endContract",
+    "table": "employment_contracts",
+    "op": "update",
+    "digest": "c904d0d41d70579150bc3f65cd3c4ca55e92d3055c062cea36124eddfb08a496",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:539",
+    "member": "update",
+    "table": "employment_contracts",
+    "op": "update",
+    "digest": "d6f03c8077678d043bb62643d9db0de0ee0287e3a81c7a54395d68179d73e08c",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:559",
+    "member": "remove",
+    "table": "employment_contracts",
+    "op": "updateMany",
+    "digest": "d7fe56ce1c91b851334825b8032817c3965fdd375755864b81b04afbe29db7ac",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:591",
+    "member": "closeCurrentContract",
+    "table": "employment_contracts",
+    "op": "update",
+    "digest": "b02753e7f4aa3e33b94486915f59c989b4a02586ce902dbf44ef7137a03bd6d0",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:639",
+    "member": "syncFromDocument",
+    "table": "employment_contracts",
+    "op": "update",
+    "digest": "f72ccdb5f02c717f07be99e6762e345f793e4c08f355e2fa1add2249f0a26708",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:647",
+    "member": "syncFromDocument",
+    "table": "employment_contracts",
+    "op": "create",
+    "digest": "f72ccdb5f02c717f07be99e6762e345f793e4c08f355e2fa1add2249f0a26708",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:695",
+    "member": "refreshEmployeeContractDates",
+    "table": "employees",
+    "op": "update",
+    "digest": "73904369f7ffe571a7991abb59b100400cc4afdfc681e3c8d821d99eeb2240c0",
+    "policy": "contract"
+  },
+  {
+    "id": "contracts/contracts.service:759",
+    "member": "evaluateEmployeeStatusFromContracts",
+    "table": "employees",
+    "op": "update",
+    "digest": "11009a75ea78239a226933dd6176971044b1b36ee65c2f3c4916f016de37e7d6",
+    "policy": "contract"
+  },
+  {
+    "id": "document-procurement/document-procurement.service:105",
+    "member": "set",
+    "table": "document_procurements",
+    "op": "update",
+    "digest": "95a40d7431333c1f019a2a4bc4d31fa513ca45f94bc5738e971faad2f7f5e4e7",
+    "policy": "procurement"
+  },
+  {
+    "id": "document-procurement/document-procurement.service:106",
+    "member": "set",
+    "table": "document_procurements",
+    "op": "create",
+    "digest": "95a40d7431333c1f019a2a4bc4d31fa513ca45f94bc5738e971faad2f7f5e4e7",
+    "policy": "procurement"
+  },
+  {
+    "id": "documents/document-requirement-refs:206",
+    "member": "replaceSourceRefs",
+    "table": "document_requirement_refs",
+    "op": "createMany",
+    "digest": "64305ec77dc23e2b00efbd2985bbfd396ceadf35a3e3532beaf616bceb7359b1",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:786",
+    "member": "publicCreate",
+    "table": "applicants",
+    "op": "updateMany",
+    "digest": "14ae38b05e9e3f98af6df683041b544ff8721de277da443c6ebe9dc0be8444ad",
+    "policy": "public-identity"
+  },
+  {
+    "id": "documents/documents.service:919",
+    "member": "publicCreate",
+    "table": "documents",
+    "op": "create",
+    "digest": "14ae38b05e9e3f98af6df683041b544ff8721de277da443c6ebe9dc0be8444ad",
+    "policy": "public-identity"
+  },
+  {
+    "id": "documents/documents.service:1009",
+    "member": "insertUploadedDocumentInTx",
+    "table": "documents",
+    "op": "create",
+    "digest": "18123c45fc7b6ac33c9b4ce3e06122557776f5f01ba67b37ff2065f8384a1bb9",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1218",
+    "member": "update",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "8aa8b0ea06a894ce956822e6f75464a1c5003e2ce622dd7a7e7551125422c8e9",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1312",
+    "member": "syncLicenseNumberFromDrivingLicenseDocument",
+    "table": "employees",
+    "op": "update",
+    "digest": "ae92a951549369b07bdcafb983f371e5d072de2cb0e3f1b145c03b247cfa54c1",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1348",
+    "member": "syncLicenseNumberFromDrivingLicenseDocument",
+    "table": "applicants",
+    "op": "update",
+    "digest": "ae92a951549369b07bdcafb983f371e5d072de2cb0e3f1b145c03b247cfa54c1",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1391",
+    "member": "verify",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "994966b9c46cb43f7bae2ce91bf50b1247265fe7617a136976a7e5a4deade499",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1533",
+    "member": "revertVerification",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "f34c69c8646b82e39a13a3233b2625f1cc1868abc03988e5051a6664aaa2aae3",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1751",
+    "member": "renew",
+    "table": "documents",
+    "op": "create",
+    "digest": "068f83bea23961ceb0d07c93ef273b959bc44614367b1ed6dfef5be2203e24d0",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1776",
+    "member": "renew",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "068f83bea23961ceb0d07c93ef273b959bc44614367b1ed6dfef5be2203e24d0",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1786",
+    "member": "renew",
+    "table": "documents",
+    "op": "update",
+    "digest": "068f83bea23961ceb0d07c93ef273b959bc44614367b1ed6dfef5be2203e24d0",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1914",
+    "member": "archive",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "de6b85232fc43cb82423a1a8881f5f4dcb133662370d39911cfe399fcecfb0cd",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:1958",
+    "member": "muteNotifications",
+    "table": "documents",
+    "op": "update",
+    "digest": "443aa271d3b3384be9bcc7d6d9c1b61f3898ad46b490e2b928f86c5fc0c3e2c1",
+    "policy": "mute"
+  },
+  {
+    "id": "documents/documents.service:1994",
+    "member": "unmuteNotifications",
+    "table": "documents",
+    "op": "update",
+    "digest": "777e2f3578f52da5b90ed1212920d4fa66f34b149e93410eb7ccae28f0c88799",
+    "policy": "unmute"
+  },
+  {
+    "id": "documents/documents.service:2033",
+    "member": "unarchive",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "4a7129518c4d9ae2e85842eb7c42db7f2f3b92420aaebc22ac8445937706ea05",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:2051",
+    "member": "remove",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "0d621abaeebe5366a203053f1e960c6f3b6aa01decf6cfc77fa8607e192313c5",
+    "policy": "document"
+  },
+  {
+    "id": "documents/documents.service:2336",
+    "member": "checkAndAutoCompleteStage",
+    "table": "applicants",
+    "op": "update",
+    "digest": "b6799c399624b1c78884f1039ae42b6700df6e1a122cdcbc239430931250f861",
+    "policy": "document"
+  },
+  {
+    "id": "employees/employees.service:506",
+    "member": "create",
+    "table": "employees",
+    "op": "create",
+    "digest": "1f1f27bd8a2d50c015e7c6e7cc8065d1a3a8c94e3b69b852b7de5f0f169bbe89",
+    "policy": "directory"
+  },
+  {
+    "id": "employees/employees.service:603",
+    "member": "update",
+    "table": "employees",
+    "op": "update",
+    "digest": "f39a043c82c0f0ac666fa5492ef9cb7305be5ed8e3ddf3f4727bcc0ef6909577",
+    "policy": "directory"
+  },
+  {
+    "id": "employees/employees.service:659",
+    "member": "setProfileLock",
+    "table": "employees",
+    "op": "update",
+    "digest": "59fa4fcdf780d913dd65087bbd8865d4ac1649ad5da056508ed747da1f328e8d",
+    "policy": "profile-lock"
+  },
+  {
+    "id": "employees/employees.service:763",
+    "member": "uploadPhoto",
+    "table": "employees",
+    "op": "update",
+    "digest": "568931afb3e6b76b2af0a2b43488f7306600eb98bea6870f936f68a8e3fc9013",
+    "policy": "attachment"
+  },
+  {
+    "id": "employees/employees.service:795",
+    "member": "remove",
+    "table": "employees",
+    "op": "update",
+    "digest": "940c082aa150163e3623297aaf34abec2bf1aa245e72657f520d7f70cb70bbab",
+    "policy": "directory"
+  },
+  {
+    "id": "employees/employees.service:802",
+    "member": "updateStatus",
+    "table": "employees",
+    "op": "update",
+    "digest": "5d897c1192902c449bd5b0cd57e98d728c6f282b51b071766d85dd25e6438bcb",
+    "policy": "directory"
+  },
+  {
+    "id": "finance/bulk-financial.service:363",
+    "member": "confirm",
+    "table": "financial_batches",
+    "op": "create",
+    "digest": "ad7b1d159299d6afa54eb3a9b50a4a56ad4c9be235a2be70efd0da86b9b29dfd",
+    "policy": "batch"
+  },
+  {
+    "id": "finance/bulk-financial.service:388",
+    "member": "confirm",
+    "table": "financial_records",
+    "op": "createMany",
+    "digest": "ad7b1d159299d6afa54eb3a9b50a4a56ad4c9be235a2be70efd0da86b9b29dfd",
+    "policy": "batch"
+  },
+  {
+    "id": "finance/finance.service:389",
+    "member": "create",
+    "table": "financial_records",
+    "op": "create",
+    "digest": "59605a7b4c1d7ab8e769de4bf74f41d724005ddf44c9468479f44110ebd79143",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:469",
+    "member": "update",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "e410cf115d4858721a89143fea49141b26a0cd24e6fa943aa14c9b102e660bca",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:518",
+    "member": "remove",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "04cb9b1df3d2deaf8533f69c418a3a32a7009a868f47cc72e50190f0a468d3cc",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:571",
+    "member": "updateStatus",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "a3fdf5c752774af7215e3820075307130256b9aad0e79b373b45c9ecf6dd159a",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:656",
+    "member": "addDeduction",
+    "table": "financial_record_deductions",
+    "op": "create",
+    "digest": "30388d9f89509982d08a184243aec0a677ff5e919ab7dae488994902578c4524",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:666",
+    "member": "addDeduction",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "30388d9f89509982d08a184243aec0a677ff5e919ab7dae488994902578c4524",
+    "policy": "ledger"
+  },
+  {
+    "id": "finance/finance.service:773",
+    "member": "removeDeduction",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "a4fe21f3da52f68b5308a1df1574825bdad56e468912e310855cb75d6bb52470",
+    "policy": "ledger"
+  },
+  {
+    "id": "pipeline/pipeline.service:566",
+    "member": "createWorkflow",
+    "table": "workflows",
+    "op": "updateMany",
+    "digest": "f238ebe2eea56a79d37b3a8d7c89c6105728b02c7f828e58be85140a20acf327",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:580",
+    "member": "createWorkflow",
+    "table": "workflows",
+    "op": "create",
+    "digest": "f238ebe2eea56a79d37b3a8d7c89c6105728b02c7f828e58be85140a20acf327",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:652",
+    "member": "copyWorkflow",
+    "table": "workflows",
+    "op": "create",
+    "digest": "d9419ff0cb856d459ece4e26062536104812963bb1d415aaf64d4f5c46db6b5c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:666",
+    "member": "copyWorkflow",
+    "table": "workflow_stages",
+    "op": "create",
+    "digest": "d9419ff0cb856d459ece4e26062536104812963bb1d415aaf64d4f5c46db6b5c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:684",
+    "member": "copyWorkflow",
+    "table": "workflow_stage_required_docs",
+    "op": "createMany",
+    "digest": "d9419ff0cb856d459ece4e26062536104812963bb1d415aaf64d4f5c46db6b5c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:695",
+    "member": "copyWorkflow",
+    "table": "workflow_stage_users",
+    "op": "createMany",
+    "digest": "d9419ff0cb856d459ece4e26062536104812963bb1d415aaf64d4f5c46db6b5c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:710",
+    "member": "copyWorkflow",
+    "table": "workflow_access_users",
+    "op": "createMany",
+    "digest": "d9419ff0cb856d459ece4e26062536104812963bb1d415aaf64d4f5c46db6b5c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:742",
+    "member": "updateWorkflow",
+    "table": "workflows",
+    "op": "updateMany",
+    "digest": "2f812c6e4a61d3d4dd3044b1480dbee8b9f966ed2130272042aeb404887d1660",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:747",
+    "member": "updateWorkflow",
+    "table": "workflows",
+    "op": "update",
+    "digest": "2f812c6e4a61d3d4dd3044b1480dbee8b9f966ed2130272042aeb404887d1660",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:769",
+    "member": "archiveWorkflow",
+    "table": "workflows",
+    "op": "update",
+    "digest": "4b04da1a3382090a7f4b36846916fef575ee00c24b8fbd740a03891020d3e6a3",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:778",
+    "member": "deleteWorkflow",
+    "table": "workflows",
+    "op": "update",
+    "digest": "ef2292edc16d70cdaeec2efbe30796d7adb39967904f15cddddcabc73b2e0978",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:809",
+    "member": "addAccessUser",
+    "table": "workflow_access_users",
+    "op": "create",
+    "digest": "97a305601fc8cca8d2a4e553ed8f117cc6a0fe00bd94b668f80e90e239f4f5bb",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:920",
+    "member": "addStage",
+    "table": "workflow_stages",
+    "op": "create",
+    "digest": "ff535feeea0cf88c74c0e27d50494cce7b41cda4b0eddbdc441afe3134bd62eb",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:998",
+    "member": "updateStage",
+    "table": "workflow_stage_users",
+    "op": "createMany",
+    "digest": "9f2267d16d452264f432ae9af8a09bcbddfac5de611225b5f7ef55aaf3a6e2cf",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1025",
+    "member": "updateStage",
+    "table": "workflow_stage_required_docs",
+    "op": "createMany",
+    "digest": "9f2267d16d452264f432ae9af8a09bcbddfac5de611225b5f7ef55aaf3a6e2cf",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1032",
+    "member": "updateStage",
+    "table": "workflow_stages",
+    "op": "update",
+    "digest": "9f2267d16d452264f432ae9af8a09bcbddfac5de611225b5f7ef55aaf3a6e2cf",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1046",
+    "member": "deleteStage",
+    "table": "workflow_stages",
+    "op": "delete",
+    "digest": "f26ddd7dc441aae3638ff0441f8d2b899e8efab5693d9d1b2d228a65226580c8",
+    "policy": "stage-delete"
+  },
+  {
+    "id": "pipeline/pipeline.service:1069",
+    "member": "reorderStages",
+    "table": "workflow_stages",
+    "op": "update",
+    "digest": "42ecb37b47bc262b2a6b839bdada4eec1f3962ce26716ae01929c715a3cd633c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1073",
+    "member": "reorderStages",
+    "table": "workflow_stages",
+    "op": "update",
+    "digest": "42ecb37b47bc262b2a6b839bdada4eec1f3962ce26716ae01929c715a3cd633c",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1144",
+    "member": "assignCandidate",
+    "table": "candidate_workflow_assignments",
+    "op": "update",
+    "digest": "dc1089159aa84cd5755ed2f0d4fd659edf3ed249d00c084cb313d40ec74f1aba",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1150",
+    "member": "assignCandidate",
+    "table": "candidate_workflow_assignments",
+    "op": "create",
+    "digest": "dc1089159aa84cd5755ed2f0d4fd659edf3ed249d00c084cb313d40ec74f1aba",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1484",
+    "member": "removeCandidateAssignment",
+    "table": "candidate_workflow_assignments",
+    "op": "delete",
+    "digest": "0b69b1db5a812fc0c37e6dfdf6a921a89ddf43835679240441f0fe09e1aa78cb",
+    "policy": "retain-history"
+  },
+  {
+    "id": "pipeline/pipeline.service:1600",
+    "member": "approveEmployeeStage",
+    "table": "employee_stage_approvals",
+    "op": "upsert",
+    "digest": "4f4112ce123d7ab30c5b7cf02a9481bde2b758c5852eb590298c93a3e6ade4bc",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1901",
+    "member": "advanceToStage",
+    "table": "candidate_stage_progress",
+    "op": "update",
+    "digest": "f78ab06f64b670e80d6bfb168d39183acb9a9cfb51c2dbac1da3033832a0558d",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:1908",
+    "member": "advanceToStage",
+    "table": "candidate_stage_progress",
+    "op": "create",
+    "digest": "f78ab06f64b670e80d6bfb168d39183acb9a9cfb51c2dbac1da3033832a0558d",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2049",
+    "member": "updateProgress",
+    "table": "candidate_stage_progress",
+    "op": "update",
+    "digest": "0c26e14509abfea4a8c492a93fd37c4ed5fed0079d5992bb505e3a651326c5f7",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2057",
+    "member": "updateProgress",
+    "table": "candidate_workflow_assignments",
+    "op": "update",
+    "digest": "0c26e14509abfea4a8c492a93fd37c4ed5fed0079d5992bb505e3a651326c5f7",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2146",
+    "member": "addNote",
+    "table": "profile_notes",
+    "op": "create",
+    "digest": "cfcb3e6ca51fb8e9c51a2c8b263d74198acc3a7bbf7cd4486685fa62d5122c32",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2204",
+    "member": "deleteNote",
+    "table": "profile_notes",
+    "op": "updateMany",
+    "digest": "87e41758ff41e94d5b29d1c81f72e2377a6c7bfcc327f4d7667708b5f06b2dac",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2232",
+    "member": "deleteNote",
+    "table": "candidate_stage_notes",
+    "op": "update",
+    "digest": "87e41758ff41e94d5b29d1c81f72e2377a6c7bfcc327f4d7667708b5f06b2dac",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2234",
+    "member": "deleteNote",
+    "table": "profile_notes",
+    "op": "updateMany",
+    "digest": "87e41758ff41e94d5b29d1c81f72e2377a6c7bfcc327f4d7667708b5f06b2dac",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2247",
+    "member": "toggleProgressFlag",
+    "table": "candidate_stage_progress",
+    "op": "update",
+    "digest": "f7c71f7a3c4b9dfdbb3dcfa31d15ea484ac81e55909e4ded4967f2c33fe6895e",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2359",
+    "member": "submitApproval",
+    "table": "candidate_stage_approvals",
+    "op": "update",
+    "digest": "5763c12793db2d1cfa79fd02d41608a05f22b810ecb217bb1b008cbd54f13c89",
+    "policy": "workflow"
+  },
+  {
+    "id": "pipeline/pipeline.service:2365",
+    "member": "submitApproval",
+    "table": "candidate_stage_approvals",
+    "op": "create",
+    "digest": "5763c12793db2d1cfa79fd02d41608a05f22b810ecb217bb1b008cbd54f13c89",
+    "policy": "workflow"
+  },
+  {
+    "id": "profile-notes/note-reminders.service:147",
+    "member": "record",
+    "table": "profile_note_reminder_events",
+    "op": "create",
+    "digest": "67f1f0883b18fd311bce5610993ecf46a5a364413273fa12344b833634aabb66",
+    "policy": "reminder"
+  },
+  {
+    "id": "profile-notes/note-reminders.service:254",
+    "member": "create",
+    "table": "profile_note_reminders",
+    "op": "create",
+    "digest": "9595a076519d8d3ccbfe4597d4b8721bd3835196e5c8b4e6196d8c00732f2b12",
+    "policy": "reminder"
+  },
+  {
+    "id": "profile-notes/note-reminders.service:303",
+    "member": "update",
+    "table": "profile_note_reminders",
+    "op": "updateMany",
+    "digest": "ca1af83149f73fe205043b268d4822f257190eed3559ad2d0988842dc5bd1f4a",
+    "policy": "reminder"
+  },
+  {
+    "id": "profile-notes/note-reminders.service:329",
+    "member": "complete",
+    "table": "profile_note_reminders",
+    "op": "updateMany",
+    "digest": "6d532443325f140cc795626511edd8295f21050d6770cc855c1a9afc6d1c399c",
+    "policy": "reminder"
+  },
+  {
+    "id": "profile-notes/note-reminders.service:344",
+    "member": "cancel",
+    "table": "profile_note_reminders",
+    "op": "updateMany",
+    "digest": "cda4f25a97401003faf5dd8769bbeeabdc41e9611682676b84424463b4cfab52",
+    "policy": "reminder"
+  },
+  {
+    "id": "profile-notes/profile-notes.service:313",
+    "member": "create",
+    "table": "profile_notes",
+    "op": "create",
+    "digest": "c9d5bd2dc2f4142b0f7ab21b392226520204647be5b53fb262ae46cb529ee800",
+    "policy": "note"
+  },
+  {
+    "id": "profile-notes/profile-notes.service:335",
+    "member": "update",
+    "table": "profile_notes",
+    "op": "updateMany",
+    "digest": "3ba75f74ad1a7b306b2cac9d431be44ab25efa285e53e78ec560354b9ce10a79",
+    "policy": "note"
+  },
+  {
+    "id": "profile-notes/profile-notes.service:354",
+    "member": "remove",
+    "table": "profile_notes",
+    "op": "updateMany",
+    "digest": "062de079cb619393cc588fa5023bc2177a59cb3880f8bb6a0926b0017d648b35",
+    "policy": "note"
+  },
+  {
+    "id": "profile-notes/profile-notes.service:380",
+    "member": "addAttachment",
+    "table": "profile_note_attachments",
+    "op": "create",
+    "digest": "ae346602c73ac8b0b98c2170def0a8dfaa553629aa1cb15af0b822bd3118d4d7",
+    "policy": "attachment"
+  },
+  {
+    "id": "profile-notes/profile-notes.service:435",
+    "member": "removeAttachment",
+    "table": "profile_note_attachments",
+    "op": "updateMany",
+    "digest": "c62fb2607c230c3157acb11d702dccd141fdae9d61a409039b39a7717bba32e4",
+    "policy": "attachment"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:157",
+    "member": "execute",
+    "table": "documents",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:169",
+    "member": "execute",
+    "table": "employees",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:178",
+    "member": "execute",
+    "table": "applicants",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:181",
+    "member": "execute",
+    "table": "job_ads",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:190",
+    "member": "execute",
+    "table": "users",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:204",
+    "member": "execute",
+    "table": "role_permission_changes",
+    "op": "createMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/database-cleanup.service:210",
+    "member": "execute",
+    "table": "roles",
+    "op": "deleteMany",
+    "digest": "2073fd96ed5775a599fe874c1bb2c67b5e5cc6b25ed9cc14752ddcd0b07d87b0",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:136",
+    "member": "hardDeleteApplicant",
+    "table": "documents",
+    "op": "deleteMany",
+    "digest": "f5cf9652de7f661064444315785b121665dd0a9a511d1a7b01284f4318674d72",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:152",
+    "member": "hardDeleteApplicant",
+    "table": "applicants",
+    "op": "delete",
+    "digest": "f5cf9652de7f661064444315785b121665dd0a9a511d1a7b01284f4318674d72",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:179",
+    "member": "hardDeleteEmployee",
+    "table": "documents",
+    "op": "deleteMany",
+    "digest": "bf54088d3b5291a71fac4701d293b0e833997cec75f7d1a9eb02a2117e8fcc0f",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:199",
+    "member": "hardDeleteEmployee",
+    "table": "employees",
+    "op": "delete",
+    "digest": "bf54088d3b5291a71fac4701d293b0e833997cec75f7d1a9eb02a2117e8fcc0f",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:232",
+    "member": "hardDeleteUser",
+    "table": "users",
+    "op": "delete",
+    "digest": "e26cdbb41548cc270fcd391b41568000dc64eb17db04af2a15ff906301d2e364",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:256",
+    "member": "hardDeleteAgency",
+    "table": "employees",
+    "op": "updateMany",
+    "digest": "86871f058c1a4ae3e65782520d30ede93872a261e2b0e55debab5dfb6c7f3fb4",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:258",
+    "member": "hardDeleteAgency",
+    "table": "applicants",
+    "op": "updateMany",
+    "digest": "86871f058c1a4ae3e65782520d30ede93872a261e2b0e55debab5dfb6c7f3fb4",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:275",
+    "member": "hardDeleteDocument",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "7d08b18f635d135dec1b055dd79eb49f4806a7c8b7746d414282dd51bbd82058",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:277",
+    "member": "hardDeleteDocument",
+    "table": "documents",
+    "op": "deleteMany",
+    "digest": "7d08b18f635d135dec1b055dd79eb49f4806a7c8b7746d414282dd51bbd82058",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:301",
+    "member": "hardDeleteDocumentType",
+    "table": "documents",
+    "op": "deleteMany",
+    "digest": "9122d2fda3a9cc2b8d5b5c55c51fbf4173e4693870a9cb4f99f40a1dbe0a42c5",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:304",
+    "member": "hardDeleteDocumentType",
+    "table": "document_types",
+    "op": "delete",
+    "digest": "9122d2fda3a9cc2b8d5b5c55c51fbf4173e4693870a9cb4f99f40a1dbe0a42c5",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:318",
+    "member": "hardDeleteJobAd",
+    "table": "applicants",
+    "op": "updateMany",
+    "digest": "a7f1db15326770ea05eb476d46577ea454f76d99dc7b6530bffee478afacb76c",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:320",
+    "member": "hardDeleteJobAd",
+    "table": "job_ads",
+    "op": "delete",
+    "digest": "a7f1db15326770ea05eb476d46577ea454f76d99dc7b6530bffee478afacb76c",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:342",
+    "member": "hardDeleteJobType",
+    "table": "applicants",
+    "op": "updateMany",
+    "digest": "1696d58b328e8d4a343a3cbd473a5d4bde4edbf2fd399f82b5b15414fde15f67",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:343",
+    "member": "hardDeleteJobType",
+    "table": "employees",
+    "op": "updateMany",
+    "digest": "1696d58b328e8d4a343a3cbd473a5d4bde4edbf2fd399f82b5b15414fde15f67",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:346",
+    "member": "hardDeleteJobType",
+    "table": "job_types",
+    "op": "delete",
+    "digest": "1696d58b328e8d4a343a3cbd473a5d4bde4edbf2fd399f82b5b15414fde15f67",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:393",
+    "member": "hardDeleteRole",
+    "table": "role_permission_changes",
+    "op": "createMany",
+    "digest": "b56be3c1cc18c8c455afb181185b6d915b340f328b527d9bf5d9579277978260",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:399",
+    "member": "hardDeleteRole",
+    "table": "roles",
+    "op": "delete",
+    "digest": "b56be3c1cc18c8c455afb181185b6d915b340f328b527d9bf5d9579277978260",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/hard-delete.service:441",
+    "member": "hardDeleteVehicle",
+    "table": "vehicles",
+    "op": "delete",
+    "digest": "eec9cab98d220140101e175ff905be36ac5898c394eb8bfe56247cc16d0e806b",
+    "policy": "retain-history"
+  },
+  {
+    "id": "recycle-bin/restore.service:183",
+    "member": "restoreApplicant",
+    "table": "applicants",
+    "op": "update",
+    "digest": "664aff78912a5175ddd221d6d0d00a797821ad916f5b03e49ca5fabcf7b18cea",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:187",
+    "member": "restoreApplicant",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "664aff78912a5175ddd221d6d0d00a797821ad916f5b03e49ca5fabcf7b18cea",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:193",
+    "member": "restoreApplicant",
+    "table": "financial_records",
+    "op": "updateMany",
+    "digest": "664aff78912a5175ddd221d6d0d00a797821ad916f5b03e49ca5fabcf7b18cea",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:238",
+    "member": "restoreEmployee",
+    "table": "employees",
+    "op": "update",
+    "digest": "8fe3e826ce5aed3a294cd9868ac133bca73eaf732e39d832f5171ebd5fa1bd8c",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:242",
+    "member": "restoreEmployee",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "8fe3e826ce5aed3a294cd9868ac133bca73eaf732e39d832f5171ebd5fa1bd8c",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:248",
+    "member": "restoreEmployee",
+    "table": "financial_records",
+    "op": "updateMany",
+    "digest": "8fe3e826ce5aed3a294cd9868ac133bca73eaf732e39d832f5171ebd5fa1bd8c",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:286",
+    "member": "restoreUser",
+    "table": "users",
+    "op": "update",
+    "digest": "ebf1847b1ace29202f76e4eadea2e8121490ab4ae771c4060fcd3e66f232eef1",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:296",
+    "member": "restoreAgency",
+    "table": "agencies",
+    "op": "update",
+    "digest": "175acb76940c9b4a1703fc06919411d364fc3e7c821c77cd153d12b0a57c490c",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:306",
+    "member": "restoreDocument",
+    "table": "documents",
+    "op": "updateMany",
+    "digest": "ac6de6fc4198d9cb50f7600764d720873a98b1925f4f48b1eacc620b02733760",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:400",
+    "member": "restoreFinancialRecord",
+    "table": "financial_records",
+    "op": "update",
+    "digest": "0ad64cfc2c4ec3f8f061412d5caf68faf2ac8ebc5651292a3c2504c26a95d05b",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "recycle-bin/restore.service:446",
+    "member": "restoreReport",
+    "table": "reports",
+    "op": "update",
+    "digest": "9cb62518483ca4bfd54c3af53ef4798ff3cc13c334e8a0acfe876205a007c7bf",
+    "policy": "restore-ownership"
+  },
+  {
+    "id": "reports/reports.service:1108",
+    "member": "create",
+    "table": "reports",
+    "op": "create",
+    "digest": "7e3f1fcc83d8f56068e108ba308f38047fd2fe05c2c25ce938ad32c1a2128583",
+    "policy": "report"
+  },
+  {
+    "id": "reports/reports.service:1193",
+    "member": "update",
+    "table": "reports",
+    "op": "update",
+    "digest": "5998ebb2926ec11b94111eae18b626869d0b76ffe0320b30aeab79116427e2f0",
+    "policy": "report"
+  },
+  {
+    "id": "reports/reports.service:1217",
+    "member": "remove",
+    "table": "reports",
+    "op": "update",
+    "digest": "640bdaa75eadd122add695f27a4d7c67f785b8d55b2dc53facb011cc1f6a5669",
+    "policy": "report"
+  },
+  {
+    "id": "reports/reports.service:1258",
+    "member": "setVisibility",
+    "table": "reports",
+    "op": "update",
+    "digest": "bcce77bff1d36aaecbbde7cf325ed40ce997136b5c9bf31ea2d7cef6978decda",
+    "policy": "report"
+  },
+  {
+    "id": "reports/reports.service:1297",
+    "member": "shareWithUser",
+    "table": "reports",
+    "op": "update",
+    "digest": "6c389fd92e05d1cf1e8835e6d35d0009b9bc7857389f4f40f52ff767974e5483",
+    "policy": "report"
+  },
+  {
+    "id": "roles/roles.service:128",
+    "member": "create",
+    "table": "role_permission_changes",
+    "op": "createMany",
+    "digest": "6d8b994d340e35dd0064a552c9734edd3d85be00c46738500faeea050a93abc0",
+    "policy": "authority"
+  },
+  {
+    "id": "roles/roles.service:198",
+    "member": "update",
+    "table": "role_permission_changes",
+    "op": "createMany",
+    "digest": "b264ba7006578973196cfb3447dd80c8b1ac1232a0f4d086bbd80cd04e2b6604",
+    "policy": "authority"
+  },
+  {
+    "id": "tenants/tenants.service:583",
+    "member": "setMembershipRole",
+    "table": "membership_roles",
+    "op": "create",
+    "digest": "e4e03b4778a6a1d5550c3763d5c3edd7d713181cd23f96ab2d1af2729379e6f5",
+    "policy": "authority"
+  },
+  {
+    "id": "tenants/tenants.service:612",
+    "member": "grantMembership",
+    "table": "tenant_memberships",
+    "op": "update",
+    "digest": "adff4b613812a21e70de63e41c2a420ac83aad3b1ab122cad557b14043c7d735",
+    "policy": "authority"
+  },
+  {
+    "id": "tenants/tenants.service:618",
+    "member": "grantMembership",
+    "table": "tenant_memberships",
+    "op": "create",
+    "digest": "adff4b613812a21e70de63e41c2a420ac83aad3b1ab122cad557b14043c7d735",
+    "policy": "authority"
+  },
+  {
+    "id": "tenants/tenants.service:650",
+    "member": "revokeMembership",
+    "table": "tenant_memberships",
+    "op": "update",
+    "digest": "d869c29674d129a32e02aa7341876c2fec655c4b38ba59ada0dc076ccc3a9c20",
+    "policy": "authority"
+  },
+  {
+    "id": "users/users.service:376",
+    "member": "createUserInTx",
+    "table": "users",
+    "op": "create",
+    "digest": "06da8b9783d32649c5874282cbd8f1ef6921ca49b5eacd743fb46dd74469b866",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:380",
+    "member": "createUserInTx",
+    "table": "tenant_memberships",
+    "op": "create",
+    "digest": "06da8b9783d32649c5874282cbd8f1ef6921ca49b5eacd743fb46dd74469b866",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:722",
+    "member": "update",
+    "table": "users",
+    "op": "update",
+    "digest": "ec72de55537c1543436fc077ea0a9a006db6d8033d0438eed781c72ffe287b46",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:769",
+    "member": "updateProfile",
+    "table": "users",
+    "op": "update",
+    "digest": "9c0b1d2c95e22454ce5cd329789a965501de42f955ed2597201ed1e9c93e6d96",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:797",
+    "member": "updatePreferences",
+    "table": "users",
+    "op": "update",
+    "digest": "2d965e8c2106fea59500b16a039447cfd798730931cb4e0391e39485da35894d",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:837",
+    "member": "uploadPhoto",
+    "table": "users",
+    "op": "update",
+    "digest": "666af5cd3b9748d144c61799683e713a83ac3ee2f5cce47c3cef1730f863b578",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:950",
+    "member": "unlockUser",
+    "table": "users",
+    "op": "update",
+    "digest": "e207180a6bd1187c11ac23bc6e52bbe524a48e93abb596d2dc431cc41ebd491a",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:1080",
+    "member": "remove",
+    "table": "users",
+    "op": "update",
+    "digest": "22aed1d78ef12e7b6ed0f7fbe3acfd9a47a4e3b22e09f2db7b351278800f2796",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:1271",
+    "member": "approveAgencyUser",
+    "table": "users",
+    "op": "update",
+    "digest": "e091de19332fb977d03c6eb1468a9223aa29ee0365bec88c0aab294076eb4d5f",
+    "policy": "identity"
+  },
+  {
+    "id": "users/users.service:1347",
+    "member": "setManagerOverride",
+    "table": "users",
+    "op": "update",
+    "digest": "0149de677d434ee3ac581af5153b664c08444eac03ee534af62a6d9382a52c76",
+    "policy": "identity"
+  }
+]

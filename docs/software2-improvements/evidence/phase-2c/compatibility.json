@@ -1,0 +1,607 @@
+{
+  "baseline": "fb5ec76",
+  "flag": false,
+  "liveSafeHttp": "NOT RUN",
+  "directTest": "P2C-01-SOURCES",
+  "sources": [
+    {
+      "key": "employees",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "applicants",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "agencies",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "documents",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "compliance_alerts",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "work_permits",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "visas",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "document_types",
+      "routeOff": "default",
+      "status": "DISABLED",
+      "composer": [],
+      "directCatalogDecision": true
+    },
+    {
+      "key": "employees_documents",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "employees_work_permits",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "employees_compliance",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "applicants_documents",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "applicants_compliance",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "employees_visas",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "applicants_visas",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "employees_agencies",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "documents_with_type",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "employees_documents_type",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "vehicles",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "workshops",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "attendance",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "finance",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "workflows",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "job_ads",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    },
+    {
+      "key": "maintenance_records",
+      "routeOff": "default",
+      "status": "READY",
+      "composer": [
+        "plain",
+        "group",
+        "count"
+      ],
+      "directCatalogDecision": false
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "R1",
+      "source": "applicants_documents",
+      "owner": "CREATOR",
+      "reference": "P2A-C02",
+      "contract": "private, no stamp, creator and denied non-creator",
+      "scopeCheck": {
+        "def HR@R": {
+          "parents": 108,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "safe HR@R": {
+          "parents": 108,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "def O_HR@O": {
+          "parents": 21,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "safe O_HR@O": {
+          "parents": 21,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        }
+      },
+      "export": null
+    },
+    {
+      "pattern": "R2",
+      "source": "documents_with_type",
+      "owner": "SYSADMIN",
+      "reference": "P2A-C03",
+      "contract": "private, EMPLOYEE filter, catalog join",
+      "scopeCheck": {
+        "def SYSADMIN@R": 375,
+        "safe SYSADMIN@R": 375,
+        "def O_HR@O": 11,
+        "safe O_HR@O": 11
+      },
+      "export": null
+    },
+    {
+      "pattern": "R3",
+      "source": "employees",
+      "owner": "CREATOR",
+      "reference": "P2A-D03",
+      "contract": "private, lastName ASC, stable tie order",
+      "scopeCheck": null,
+      "export": null
+    },
+    {
+      "pattern": "R4",
+      "source": "employees_documents",
+      "owner": "SYSADMIN",
+      "reference": "P2A-C01",
+      "contract": "private, left join, child visibility checked separately in C05",
+      "scopeCheck": {
+        "def SYSADMIN@R": {
+          "parents": 44,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "safe SYSADMIN@R": {
+          "parents": 44,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "def O_HR@O": {
+          "parents": 15,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        },
+        "safe O_HR@O": {
+          "parents": 15,
+          "parentsMissing": 0,
+          "parentsExtra": 0,
+          "docsMissing": 0,
+          "docsExtra": 0,
+          "equal": true
+        }
+      },
+      "export": null
+    },
+    {
+      "pattern": "R5",
+      "source": "employees",
+      "owner": "SYSADMIN",
+      "reference": "P2A-D02",
+      "contract": "R shared RUN, tenant switch and historical foreign share",
+      "scopeCheck": null,
+      "export": null
+    },
+    {
+      "pattern": "R6",
+      "source": "finance",
+      "owner": "CREATOR",
+      "reference": "P2A-A02",
+      "contract": "R private, platform creator only, audited global OFF vs scoped direct R",
+      "scopeCheck": {
+        "http": 68,
+        "total": 104
+      },
+      "export": {
+        "export": 104,
+        "run": 104,
+        "synthetic": 68
+      }
+    },
+    {
+      "pattern": "R7",
+      "source": "finance",
+      "owner": "FIN",
+      "reference": "P2A-A03",
+      "contract": "tenant R, test only, compare O using authorized equivalent",
+      "scopeCheck": {
+        "fin": 52
+      },
+      "export": {
+        "export": 52,
+        "run": 52,
+        "synthetic": 52
+      }
+    }
+  ],
+  "http": {
+    "personaMatrix": [
+      "CREATOR/finance:201/104",
+      "SUPPORT/finance:201/104",
+      "SUPER/finance:201/104",
+      "SYSADMIN/finance:201/52",
+      "TADMIN/finance:201/52",
+      "HR/finance:201/52",
+      "FIN/finance:201/52",
+      "AGHR/finance:201/52",
+      "MULTI/finance:201/52",
+      "MULTI_O/finance:201/2",
+      "O_HR/finance:201/2",
+      "REC/finance:403/REPORT.SOURCE_FORBIDDEN",
+      "RO/finance:403/REPORT.SOURCE_FORBIDDEN",
+      "PA_REC/finance:403/REPORT.SOURCE_FORBIDDEN",
+      "NOTENANT/finance:403/TENANT.ASSOCIATION_REQUIRED",
+      "FIN/employees_documents:403/REPORT.SOURCE_FORBIDDEN",
+      "FIN/documents_with_type:403/REPORT.SOURCE_FORBIDDEN",
+      "REC/employees_documents:201/354",
+      "RO/documents_with_type:201/375",
+      "RO/export:403",
+      "REC/export:403"
+    ]
+  },
+  "direct": {
+    "finance": {
+      "CREATOR@R": 52,
+      "SUPPORT@R": 52,
+      "SUPER@R": 52,
+      "TADMIN@R": 52,
+      "FIN@R": 52,
+      "AGHR@R": 52,
+      "O_HR@O": 2,
+      "MULTI@O": 2
+    }
+  },
+  "comparison": {
+    "financePlatform": {
+      "historical": 68,
+      "default": 68,
+      "safe": 52,
+      "decision": "PD-1 = A"
+    },
+    "historicalGroupedWithoutSort": {
+      "status": 500,
+      "sqlstate": "42803"
+    },
+    "defaultGroupedWithoutSort": {
+      "rows": 3
+    },
+    "crossTenantShareListing": {
+      "status": 200,
+      "listed": false,
+      "decision": "PD-2 = B"
+    },
+    "agencyScope": {
+      "default": 6,
+      "safe": 6,
+      "expected": 6,
+      "decision": "PD-4 = B"
+    }
+  },
+  "grantCheck": {
+    "safeEmployees": 6,
+    "grantedEmployeeJoinedDocs": 9,
+    "documentsListed": 9
+  },
+  "attendance": {
+    "historical": 4919,
+    "def CREATOR@R": {
+      "rows": 4767,
+      "orphans": {
+        "count": 152,
+        "workingHours": 870,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately.",
+        "withoutTenantOwnership": 152
+      }
+    },
+    "def HR@R": {
+      "rows": 4500,
+      "orphans": {
+        "count": 0,
+        "workingHours": 0,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+      }
+    },
+    "def O_HR@O": {
+      "rows": 267,
+      "orphans": {
+        "count": 0,
+        "workingHours": 0,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+      }
+    },
+    "safe CREATOR@R": {
+      "rows": 4500,
+      "orphans": {
+        "count": 0,
+        "workingHours": 0,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+      }
+    },
+    "safe HR@R": {
+      "rows": 4500,
+      "orphans": {
+        "count": 0,
+        "workingHours": 0,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+      }
+    },
+    "safe O_HR@O": {
+      "rows": 267,
+      "orphans": {
+        "count": 0,
+        "workingHours": 0,
+        "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+        "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+      }
+    }
+  },
+  "review": {
+    "platform": {
+      "total": 104,
+      "scopeTotal": 104,
+      "MATCHING": 88,
+      "INFERRED": 2,
+      "CONFLICT": 14,
+      "UNRESOLVED": 0
+    },
+    "tenantR": {
+      "total": 66,
+      "scopeTotal": 66,
+      "MATCHING": 52,
+      "INFERRED": 0,
+      "CONFLICT": 14,
+      "UNRESOLVED": 0
+    },
+    "tenantO": {
+      "total": 16,
+      "scopeTotal": 16,
+      "MATCHING": 0,
+      "INFERRED": 2,
+      "CONFLICT": 14,
+      "UNRESOLVED": 0
+    }
+  },
+  "access": {
+    "matrix": {
+      "CREATOR": 200,
+      "SUPER": 200,
+      "SUPPORT": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "PA_REC": "403 GENERIC.FORBIDDEN",
+      "SYSADMIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "TADMIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "HR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "SHARED": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "FIN": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "REC": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "RO": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "AGHR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "O_HR": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "MULTI": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "MULTI_O": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "NOTENANT": "403 AUTH.PLATFORM_ADMIN_REQUIRED",
+      "anonymous": 401
+    }
+  },
+  "reviewBackground": {
+    "MATCHING": 36,
+    "INFERRED": 0,
+    "CONFLICT": 0,
+    "UNRESOLVED": 0
+  }
+}

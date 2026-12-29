@@ -1,0 +1,274 @@
+{
+  "note": "Phase 6 gate results (synthetic, local). Static checks: exit status per check, baseline = commit 799b3cc. Harnesses, contracts, digest and saas:validate re-run on the final code commit 5a05873.",
+  "static": [
+    {
+      "check": "i18n:check-keys",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "i18n:check-literals",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "i18n:check-backend",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "i18n:check",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "rbac:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "tenant:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "ui:error-check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "superuser:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "date:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "phone:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "doc:name-check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "doc:meta-check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "doc:license-autofill-check",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "candidate-conversion:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "agency-tenant:check",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "attendance-calc:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "attendance-calc:unit",
+      "baseline": null,
+      "phase6": 0
+    },
+    {
+      "check": "dashboard-counter:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "dto-tenant:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "reports-phase-a:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "reports-phase-b:check",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "reports-phase-c:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "reports-phase-d:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "reports-phase-e:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "tenant-filter:check",
+      "baseline": 1,
+      "phase6": 1
+    },
+    {
+      "check": "applicant-tenant:check",
+      "baseline": 0,
+      "phase6": 0
+    },
+    {
+      "check": "phase1:check",
+      "baseline": 1,
+      "phase6": 1
+    }
+  ],
+  "harnesses": [
+    {
+      "harness": "saas:phase2-workflow-equivalence",
+      "exit": 0,
+      "result": "workflow-equivalence: 12/12 cases PASS"
+    },
+    {
+      "harness": "saas:phase2-workflow-isolation",
+      "exit": 0,
+      "result": "workflow-isolation: 11/11 cases PASS"
+    },
+    {
+      "harness": "saas:phase2-workflow-mutation-equivalence",
+      "exit": 0,
+      "result": "workflow-mutation-equivalence: 11/11 cases PASS"
+    },
+    {
+      "harness": "saas:phase2-workflow-mutation-isolation",
+      "exit": 0,
+      "result": "workflow-mutation-isolation: 11/11 cases PASS"
+    },
+    {
+      "harness": "saas:phase261-pipeline-equivalence",
+      "exit": 0,
+      "result": "[pipeline-equivalence] 12/12 PASS"
+    },
+    {
+      "harness": "saas:phase261-pipeline-isolation",
+      "exit": 0,
+      "result": "[pipeline-isolation] 12/12 PASS"
+    },
+    {
+      "harness": "saas:phase262-pipeline-mutation-isolation",
+      "exit": 0,
+      "result": "[pipeline-mutation-isolation] 17/17 PASS"
+    },
+    {
+      "harness": "saas:phase263-workflow-config-isolation",
+      "exit": 0,
+      "result": "[workflow-config-isolation] 19/19 PASS"
+    },
+    {
+      "harness": "saas:phase247-attendance-equivalence",
+      "exit": 0,
+      "result": "[attendance-equivalence] 12/12 PASS"
+    },
+    {
+      "harness": "saas:phase247-attendance-isolation",
+      "exit": 0,
+      "result": "[attendance-isolation] 12/12 PASS"
+    },
+    {
+      "harness": "saas:phase248-attendance-mutation-isolation",
+      "exit": 0,
+      "result": "[attendance-mutation-isolation] 17/17 PASS"
+    },
+    {
+      "harness": "saas:phase249-attendance-lock-period-isolation",
+      "exit": 0,
+      "result": "[attendance-lock-period-isolation] 13/13 PASS"
+    },
+    {
+      "harness": "saas:phase252-audit-log-read-equivalence",
+      "exit": 0,
+      "result": "[audit-log-read-equivalence] 14/14 PASS"
+    },
+    {
+      "harness": "saas:phase252-audit-log-read-isolation",
+      "exit": 0,
+      "result": "[audit-log-read-isolation] 10/10 PASS"
+    },
+    {
+      "harness": "saas:phase256-audit-log-rbac-tenant-binding",
+      "exit": 0,
+      "result": "[audit-log-rbac-tenant-binding] 15/15 PASS"
+    },
+    {
+      "harness": "saas:phase258-audit-log-export-csv",
+      "exit": 0,
+      "result": "[audit-log-export-csv] 17/17 PASS"
+    },
+    {
+      "harness": "saas:phase257-audit-log-http-endpoints",
+      "exit": 0,
+      "result": "[audit-log-http-endpoints] 19/19 PASS"
+    },
+    {
+      "harness": "saas:phase259-audit-log-http-rate-limit",
+      "exit": 0,
+      "result": "[audit-log-http-rate-limit] 17/17 PASS"
+    },
+    {
+      "harness": "saas:phase260-audit-log-http-rate-limit-envelope",
+      "exit": 0,
+      "result": "[audit-log-http-rate-limit-envelope] 17/17 PASS"
+    },
+    {
+      "harness": "saas:phase2-notifications-equivalence",
+      "exit": 0,
+      "result": "notifications-equivalence: 11/11 cases PASS"
+    },
+    {
+      "harness": "saas:phase2-notifications-isolation",
+      "exit": 0,
+      "result": "notifications-isolation: 11/11 cases PASS"
+    },
+    {
+      "harness": "saas:phase230-audit-log-harness",
+      "exit": 0,
+      "result": "[audit-log-tenancy-harness] 8/8 PASS"
+    }
+  ],
+  "contractsSyncHarness": [
+    "34 passed · 0 failed",
+    "exit 0"
+  ],
+  "documentDigestHarness": [
+    "17 passed · 0 failed",
+    "exit 0"
+  ],
+  "documentDigestHarness_TZ_America_Los_Angeles": [
+    "17 passed · 0 failed",
+    "exit 0"
+  ],
+  "saasValidate": [
+    "feature-flags: 6 passed, 0 failed",
+    "als-context: 7 passed, 0 failed",
+    "rls-helpers: 7 passed, 0 failed",
+    "tenant-scoped-models: 5 passed, 0 failed",
+    "tenant-aware-job-processor: 3 passed, 0 failed",
+    "reports-scaffolding: 17 passed, 0 failed",
+    "All 6 suites passed.",
+    "exit 0"
+  ]
+}

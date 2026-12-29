@@ -1,0 +1,36 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 12,
+  "id": "7b-12",
+  "title": "Required finance:bulk-create grants",
+  "method": "Q-12 holders + product-owner input",
+  "manualInputRequired": [],
+  "facts": {
+    "finance:bulk-create": {
+      "registered": true,
+      "roles": [],
+      "agencyOverrides": {
+        "allow": 0,
+        "deny": 0
+      },
+      "agencyUserPermissions": {
+        "granted": 0,
+        "denied": 0
+      }
+    },
+    "plan": {
+      "finance:bulk-create": {
+        "holders": 1
+      }
+    }
+  },
+  "reasons": [
+    "current holders observed; the intended holders are recorded (no grant is made)"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED",
+    "MANUAL_ATTESTATION"
+  ]
+}

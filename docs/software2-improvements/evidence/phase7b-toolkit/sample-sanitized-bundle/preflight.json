@@ -1,0 +1,478 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "identity": {
+    "fingerprint": "907f826cbac9e77b",
+    "fingerprintBasis": "system identifier + database oid + name",
+    "serverMajor": 16,
+    "serverVersionNum": 160015,
+    "database": "database-11defd0023",
+    "sessionUser": "dbrole-f8d318600e",
+    "currentUserIsSessionUser": true,
+    "inRecovery": false,
+    "transactionReadOnly": "on",
+    "sessionDefaultReadOnly": "on",
+    "isSuperuser": "off",
+    "passwordSource": "PHASE7B_PGPASSWORD (hidden prompt)",
+    "tls": "disabled",
+    "mismatches": []
+  },
+  "preflight": {
+    "verdict": "ACCEPTED",
+    "refusals": [],
+    "warnings": [
+      {
+        "code": "DATABASE_TEMPORARY",
+        "note": "temporary tables can be created (granted to PUBLIC by default); unusable inside the read-only transactions this toolkit uses"
+      }
+    ],
+    "facts": {
+      "reachableRoles": [
+        {
+          "role": "dbrole-f8d318600e",
+          "session": true,
+          "inherited": true,
+          "predefined": false
+        }
+      ],
+      "databasePublicPrivileges": [
+        "TEMPORARY",
+        "CONNECT"
+      ],
+      "schemas": 1,
+      "relations": {
+        "relations": 92,
+        "selectable": 88
+      },
+      "readOnly": {
+        "sessionDefaultReadOnly": true,
+        "roleDefaultReadOnly": true,
+        "everyQueryInReadOnlyTransaction": true,
+        "inRecovery": false
+      },
+      "rlsTables": 0
+    }
+  },
+  "refused": false,
+  "schema": {
+    "relations": 88
+  },
+  "queries": {
+    "Q-02": {
+      "items": [
+        2
+      ],
+      "status": "OK",
+      "ms": 1,
+      "parts": [
+        {
+          "name": "server_version",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-03": {
+      "items": [
+        3
+      ],
+      "status": "OK",
+      "ms": 406,
+      "parts": [
+        {
+          "name": "catalog",
+          "status": "OK"
+        },
+        {
+          "name": "readiness",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-04": {
+      "items": [
+        4,
+        5,
+        6,
+        34,
+        35
+      ],
+      "status": "OK",
+      "ms": 2,
+      "parts": [
+        {
+          "name": "d07_table",
+          "status": "OK"
+        },
+        {
+          "name": "history",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-07": {
+      "items": [
+        7
+      ],
+      "status": "OK",
+      "ms": 3,
+      "parts": [
+        {
+          "name": "roles",
+          "status": "OK"
+        },
+        {
+          "name": "public_privileges",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-10": {
+      "items": [
+        10,
+        28
+      ],
+      "status": "OK",
+      "ms": 3,
+      "parts": [
+        {
+          "name": "users",
+          "status": "OK"
+        },
+        {
+          "name": "agencies",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-11": {
+      "items": [
+        11,
+        23,
+        24,
+        25,
+        26
+      ],
+      "status": "OK",
+      "ms": 13,
+      "parts": [
+        {
+          "name": "p4_preRbacDefaults",
+          "status": "OK"
+        },
+        {
+          "name": "p4_finalMatrix",
+          "status": "OK"
+        },
+        {
+          "name": "custom_role_holders",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-12": {
+      "items": [
+        12,
+        30,
+        31,
+        32
+      ],
+      "status": "OK",
+      "ms": 12,
+      "parts": [
+        {
+          "name": "holders_finance:bulk-create",
+          "status": "OK"
+        },
+        {
+          "name": "holders_attendance:lock",
+          "status": "OK"
+        },
+        {
+          "name": "holders_recycle-bin:restore",
+          "status": "OK"
+        },
+        {
+          "name": "holders_tenants:manage-members",
+          "status": "OK"
+        },
+        {
+          "name": "holders_company-profiles:read",
+          "status": "OK"
+        },
+        {
+          "name": "holders_company-profiles:create",
+          "status": "OK"
+        },
+        {
+          "name": "holders_company-profiles:update",
+          "status": "OK"
+        },
+        {
+          "name": "holders_company-profiles:delete",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-13": {
+      "items": [
+        13,
+        14
+      ],
+      "status": "OK",
+      "ms": 5,
+      "parts": [
+        {
+          "name": "kinds",
+          "status": "OK"
+        },
+        {
+          "name": "duplicates",
+          "status": "OK"
+        },
+        {
+          "name": "attribution",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-14": {
+      "items": [
+        14
+      ],
+      "status": "OK",
+      "ms": 20,
+      "parts": [
+        {
+          "name": "DOC_OWNER_MISSING",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_ENTITY_TYPE_UNKNOWN",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_TENANT_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_OWNER_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_BOTH_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "DOC_ATTENDANCE_SPLIT",
+          "status": "OK"
+        },
+        {
+          "name": "CONTRACT_FOREIGN_DOC",
+          "status": "OK"
+        },
+        {
+          "name": "CONTRACT_DOC_DELETED",
+          "status": "OK"
+        },
+        {
+          "name": "CONTRACT_DOC_MISSING",
+          "status": "OK"
+        },
+        {
+          "name": "ALERT_TENANT_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "CAND_ASG_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "CAND_ASG_CANDIDATE_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "CAND_ASG_WORKFLOW_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "EMP_ASG_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "EMP_ASG_EMPLOYEE_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "EMP_ASG_WORKFLOW_MISMATCH",
+          "status": "OK"
+        },
+        {
+          "name": "VISA_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "WORK_PERMIT_TENANT_NULL",
+          "status": "OK"
+        },
+        {
+          "name": "PROFILE_NOTE_OWNER_TENANT_MISMATCH",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-15": {
+      "items": [
+        15
+      ],
+      "status": "OK",
+      "ms": 1,
+      "parts": [
+        {
+          "name": "classification",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-16": {
+      "items": [
+        16
+      ],
+      "status": "OK",
+      "ms": 3,
+      "parts": [
+        {
+          "name": "totals",
+          "status": "OK"
+        },
+        {
+          "name": "without_author",
+          "status": "OK"
+        },
+        {
+          "name": "conflicting_attribution",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-17": {
+      "items": [
+        17
+      ],
+      "status": "OK",
+      "ms": 4,
+      "parts": [
+        {
+          "name": "document_types",
+          "status": "OK"
+        },
+        {
+          "name": "JOB_TYPE",
+          "status": "OK"
+        },
+        {
+          "name": "JOB_AD",
+          "status": "OK"
+        },
+        {
+          "name": "STAGE_TEMPLATE",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-18": {
+      "items": [
+        18
+      ],
+      "status": "OK",
+      "ms": 1,
+      "parts": [
+        {
+          "name": "setting",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-22": {
+      "items": [
+        22
+      ],
+      "status": "OK",
+      "ms": 1,
+      "parts": [
+        {
+          "name": "by_status",
+          "status": "OK"
+        },
+        {
+          "name": "newest",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-27": {
+      "items": [
+        27
+      ],
+      "status": "OK",
+      "ms": 3,
+      "parts": [
+        {
+          "name": "agency_permission_overrides",
+          "status": "OK"
+        },
+        {
+          "name": "agency_user_permissions",
+          "status": "OK"
+        },
+        {
+          "name": "membership_permission_overrides",
+          "status": "OK"
+        }
+      ]
+    },
+    "Q-29": {
+      "items": [
+        29
+      ],
+      "status": "OK",
+      "ms": 5,
+      "parts": [
+        {
+          "name": "tenants",
+          "status": "OK"
+        },
+        {
+          "name": "users",
+          "status": "OK"
+        },
+        {
+          "name": "roles",
+          "status": "OK"
+        },
+        {
+          "name": "memberships",
+          "status": "OK"
+        },
+        {
+          "name": "membership_roles",
+          "status": "OK"
+        },
+        {
+          "name": "capability_roles",
+          "status": "OK"
+        },
+        {
+          "name": "agency_overrides",
+          "status": "OK"
+        },
+        {
+          "name": "platform_super",
+          "status": "OK"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "outcome": "REFUSED",
+  "refusal": {
+    "code": "INSTALL_TARGET_NOT_EMPTY",
+    "detail": {
+      "relations": 104,
+      "enums": 36
+    }
+  },
+  "pending": null,
+  "steps": [
+    "ENVIRONMENT:ok",
+    "RELEASE:ok",
+    "LOCK:ok"
+  ]
+}

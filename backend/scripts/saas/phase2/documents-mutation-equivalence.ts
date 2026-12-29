@@ -31,6 +31,7 @@ import { DocumentIdService } from '../../../src/documents/document-id.service';
 import {
   TenantContext, withRequestContext, newRequestId,
 } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -89,7 +90,7 @@ async function runCreate(svc: DocumentsService, prisma: PrismaService, suffix: s
       entityId: TENANT_A_EMP_ID,
     } as any,
     fileFixture,
-    SYS_USER_ID,
+    harnessDocumentCaller(SYS_USER_ID),
   );
   const row: any = await (prisma as any).document.findUnique({ where: { id: created.id } });
   return {
@@ -181,7 +182,7 @@ async function main(): Promise<void> {
     const flags = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, flags), flags);
     const svc = makeService(prisma, pilot, { uploads: 0, deletes: 0 });
-    try { return await svc.update(legacyCreate.id, { notes: 'desc-legacy-updated' }, SYS_USER_ID); }
+    try { return await svc.update(legacyCreate.id, { notes: 'desc-legacy-updated' }, harnessDocumentCaller(SYS_USER_ID)); }
     finally { await prisma.$disconnect(); }
   });
   const pilotUpdate = await withFlags(
@@ -194,7 +195,7 @@ async function main(): Promise<void> {
       try {
         return await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          return svc.update(pilotCreate.id, { notes: 'desc-pilot-updated' }, SYS_USER_ID);
+          return svc.update(pilotCreate.id, { notes: 'desc-pilot-updated' }, harnessDocumentCaller(SYS_USER_ID));
         });
       } finally { await prisma.$disconnect(); }
     },
@@ -215,7 +216,7 @@ async function main(): Promise<void> {
     try {
       await svc.create(
         { name: 'x', documentTypeId: '00000000-0000-0000-0000-deaddeaddead', entityType: 'EMPLOYEE', entityId: TENANT_A_EMP_ID } as any,
-        fileFixture, SYS_USER_ID,
+        fileFixture, harnessDocumentCaller(SYS_USER_ID),
       );
     } catch (e) { valLegacy = (e as Error).constructor.name; }
     finally { await prisma.$disconnect(); }
@@ -230,7 +231,7 @@ async function main(): Promise<void> {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
         await svc.create(
           { name: 'x', documentTypeId: '00000000-0000-0000-0000-deaddeaddead', entityType: 'EMPLOYEE', entityId: TENANT_A_EMP_ID } as any,
-          fileFixture, SYS_USER_ID,
+          fileFixture, harnessDocumentCaller(SYS_USER_ID),
         );
       });
     } catch (e) { valPilot = (e as Error).constructor.name; }
@@ -265,7 +266,7 @@ async function main(): Promise<void> {
     try {
       await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        await svc.remove(pilotCreate.id, SYS_USER_ID);
+        await svc.remove(pilotCreate.id, harnessDocumentCaller(SYS_USER_ID));
       });
       const after: any = await (prisma as any).document.findUnique({ where: { id: pilotCreate.id } });
       out.push({
@@ -289,13 +290,13 @@ async function main(): Promise<void> {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
         return svc.create(
           { name: 'renew-target', documentTypeId: DOC_TYPE_ID, entityType: 'EMPLOYEE', entityId: TENANT_A_EMP_ID } as any,
-          fileFixture, SYS_USER_ID,
+          fileFixture, harnessDocumentCaller(SYS_USER_ID),
         );
       });
       createdIds.push(fresh.id);
       const renewed = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.renew(fresh.id, { name: 'renewed' } as any, fileFixture, SYS_USER_ID);
+        return svc.renew(fresh.id, { name: 'renewed' } as any, fileFixture, harnessDocumentCaller(SYS_USER_ID));
       });
       createdIds.push(renewed.id);
       const row: any = await (prisma as any).document.findUnique({ where: { id: renewed.id } });
@@ -320,7 +321,7 @@ async function main(): Promise<void> {
       // tenant-A seed doc.
       const got = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findOne(TENANT_A_DOC_ID);
+        return svc.findOne(TENANT_A_DOC_ID, harnessDocumentCaller());
       });
       out.push({
         name: 'pilot read-after-write: findOne returns tenant A seed doc',

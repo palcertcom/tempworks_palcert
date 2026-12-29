@@ -75,6 +75,38 @@
     "employeeBirthdayReminder": {
       "title": "Pripomienka narodenín: {{name}}",
       "body": "{{name}} oslavuje narodeniny {{date}}{{ageLabel}}. Otvorte profil a pošlite želanie."
+    },
+    "noteReminderDue": {
+      "title": "Pripomienka k poznámke",
+      "body": "Nastal čas pripomienky k poznámke, ktorá vám bola pridelená ({{dueLocal}}, {{timeZone}}). Otvorte profil a zobrazte poznámku."
+    },
+    "appointmentReminderDue": {
+      "title": "Pripomienka termínu",
+      "body": "Máte termín {{dueLocal}} ({{timeZone}}). Otvorte profil a zobrazte termín."
+    },
+    "documentApproved": {
+      "title": "Dokument schválený: {{documentName}}",
+      "body": "Dokument „{{documentName}}“ bol schválený."
+    },
+    "documentRenewed": {
+      "title": "Dokument obnovený: {{documentName}}",
+      "body": "Dokument „{{documentName}}“ bol obnovený (nový {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "Zrážka spracovaná",
+      "body": "Zrážka {{currency}} {{amount}} pre {{entityName}} bola spracovaná (mzdová referencia {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "Blíži sa termín v procese: {{stageName}}",
+      "body": "{{candidateName}} v kroku „{{stageName}}“ má do termínu SLA {{hoursLeft}} h."
+    },
+    "employeeContractEnded": {
+      "title": "Zmluva skončila",
+      "body": "{{fullName}} ({{employeeNumber}}) — dátum ukončenia zmluvy uplynul ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "Zmluva čoskoro vyprší",
+      "body": "{{fullName}} ({{employeeNumber}}) — zmluva vyprší o {{daysUntilEnd}} d. ({{contractEndDate}})."
     }
   }
 }

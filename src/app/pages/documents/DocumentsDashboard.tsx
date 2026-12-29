@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import { Upload, FileCheck, AlertTriangle, Clock, Eye } from 'lucide-react';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -14,6 +15,8 @@ import { formatDate } from '../../../i18n/formatters';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 
 export function DocumentsDashboard() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { canCreate } = usePermissions();
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
@@ -169,7 +172,7 @@ export function DocumentsDashboard() {
                     </TableCell>
                     <TableCell className="text-end">
                       <Button variant="ghost" size="sm" asChild>
-                        <Link to={`/dashboard/documents/${doc.id}`}>
+                        <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>
                           <Eye className="w-4 h-4 me-2" />
                           {tc('actions.view')}
                         </Link>

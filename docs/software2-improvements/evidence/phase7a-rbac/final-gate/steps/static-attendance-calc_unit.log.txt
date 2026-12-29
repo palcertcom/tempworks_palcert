@@ -1,0 +1,11 @@
+✓ PRESENT default (08:00–16:30 / 12:00–12:30) = 8h
+✓ PRESENT + interruption 13:00–14:00 = 7h
+✓ Full-day interruption clamps to 0h
+✓ Re-applying the same payload is idempotent (7h, 7h)
+✓ SICK status → 0h
+✓ PAID_LEAVE status → 0h
+✓ SICK status nulls time fields
+✓ SICK→PRESENT (with frontend default reset) = 8h
+✓ PRESENT→SICK (re-sent prior times) drops to 0h with no stale times
+
+All attendance-calc unit cases passed.

@@ -8,7 +8,7 @@ const EMPLOYEES_COL_DEFAULTS = {
 };
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Download, Eye, Edit, Trash2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown, X, Columns2, Check, FileText, Loader2 } from 'lucide-react';
+import { Plus, Search, Download, Eye, Edit, Trash2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown, X, Columns2, Check, FileText, Loader2, Banknote } from 'lucide-react';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { exportRecordsAsPdfZip, safeFilename } from '../../utils/bulkPdfExport';
@@ -25,15 +25,20 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../../components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { employeesApi, agenciesApi, getAccessToken, documentsApi } from '../../services/api';
+import { employeesApi, agenciesApi, settingsApi, getAccessToken, documentsApi, getCurrentUser } from '../../services/api';
+import { BulkFinancialDialog } from '../../components/finance/BulkFinancialDialog';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { DateInput } from '../../components/ui/date-input';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
+import { ProtectedImage } from '../../components/ui/protected-image';
+import { EMPLOYEE_FILTER_STATUSES, EMPLOYEE_STORED_STATUSES, DEFAULT_EMPLOYEE_STATUS } from '../../utils/employeeStatus';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
-const STATUSES = ['ACTIVE', 'PENDING', 'ONBOARDING', 'INACTIVE', 'SUSPENDED', 'ON_LEAVE'];
+// Phase 2 (BD-26): the selectable statuses; INACTIVE stays reachable by deep link.
+const STATUSES: readonly string[] = EMPLOYEE_FILTER_STATUSES;
 
 const getStatusColor = (status: string) => {
   switch (status?.toUpperCase()) {
@@ -97,7 +102,7 @@ function SortableHead({ label, field, sortBy, sortOrder, onSort, colKey, style, 
 }
 
 export function EmployeesList() {
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const { canCreate, canEdit, canDelete, can } = usePermissions();
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
@@ -133,14 +138,22 @@ export function EmployeesList() {
   // Read initial status from URL (?status=ACTIVE) so KPI-card deep
   // links from the Dashboard land with the filter applied.
   const [searchParams] = useSearchParams();
-  const initialStatus = (searchParams.get('status') ?? '').trim().toUpperCase();
+  // Phase 2 (BD-25): default status Active; a dashboard deep link
+  // (?status=…, any stored status, or ALL) still wins.
+  const urlStatus = (searchParams.get('status') ?? '').trim().toUpperCase();
+  const initialStatus = urlStatus === 'ALL' ? ''
+    : (EMPLOYEE_STORED_STATUSES as readonly string[]).includes(urlStatus) ? urlStatus : DEFAULT_EMPLOYEE_STATUS;
   const [searchTerm, setSearchTerm]               = useState('');
   const [statusFilter, setStatusFilter]           = useState(initialStatus);
   const [agencyFilter, setAgencyFilter]           = useState('');
   const [nationalityFilter, setNationalityFilter] = useState('');
+  // Phase 3 (TW-013, BD-28): job category — '' all, a JobType id, or NONE.
+  const [jobTypeFilter, setJobTypeFilter]         = useState('');
+  const [jobTypes, setJobTypes]                   = useState<Array<{ id: string; name: string }>>([]);
   const [dateFrom, setDateFrom]                   = useState('');
   const [dateTo, setDateTo]                       = useState('');
-  const tenant = useSuperUserTenantFilter();
+  // Phase 2 (BD-25): All authorized tenants by default (BD-05 aggregate read).
+  const tenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: true });
   const tenantVersion = useTenantSyncVersion();
 
   // ── Sorting (client-side) ──────────────────────────────────────────────────
@@ -155,11 +168,16 @@ export function EmployeesList() {
   // ── Data ───────────────────────────────────────────────────────────────────
   const [employees, setEmployees] = useState<any[]>([]);
   const [totalEmployees, setTotalEmployees] = useState(0);
+  // Phase 2 (BD-25): KPI counters from the server for the applied filters.
+  const [kpi, setKpi] = useState({ total: 0, active: 0, onboarding: 0, pending: 0, onLeave: 0 });
+  const qSearch = useDebouncedValue(searchTerm);
+  const requestSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [agencies, setAgencies] = useState<any[]>([]);
 
   // Row selection for 'Export Selected'
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkFinanceOpen, setBulkFinanceOpen] = useState(false);
   const toggleSelect = (id: string) =>
     setSelected(prev => {
       const next = new Set(prev);
@@ -169,44 +187,46 @@ export function EmployeesList() {
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchEmployees = useCallback(async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const params: Record<string, any> = { page: 1, limit: 500 };
-      if (searchTerm)       params.search    = searchTerm;
-      if (statusFilter)     params.status    = statusFilter;
-      if (agencyFilter)     params.agencyId  = agencyFilter;
+      const params: Record<string, any> = {};
+      if (qSearch.trim())    params.search    = qSearch;
+      if (statusFilter)      params.status    = statusFilter;
+      if (agencyFilter)      params.agencyId  = agencyFilter;
       if (nationalityFilter) params.nationality = nationalityFilter;
+      if (jobTypeFilter)     params.jobTypeId = jobTypeFilter;
+      // Phase 2: the creation-date range is applied by the server (was the current rows only).
+      if (dateFrom)          params.createdFrom = dateFrom;
+      if (dateTo)            params.createdTo   = dateTo;
       tenant.applyToParams(params);
-      const result = await employeesApi.list(params);
+      const [result, k] = await Promise.all([
+        employeesApi.list({ page: 1, limit: 500, ...params }),
+        employeesApi.kpis(params).catch(() => null),
+      ]);
+      if (seq !== requestSeq.current) return; // superseded by a newer filter combination
       setEmployees(result.data || []);
       setTotalEmployees(result.meta?.total || 0);
-    } catch {
+      if (k) setKpi(k);
+    } catch (err: any) {
+      if (seq !== requestSeq.current) return;
       setEmployees([]);
+      toast.error(apiError(err, tc('toast.loadFailed')));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [searchTerm, statusFilter, agencyFilter, nationalityFilter, tenant.tenantFilter, tenant.isPlatformSuper, tenantVersion]);
+  }, [qSearch, statusFilter, agencyFilter, nationalityFilter, jobTypeFilter, dateFrom, dateTo, tenant.tenantFilter, tenant.showTenantFilter, tenantVersion]);
 
-  useEffect(() => {
-    const timer = setTimeout(fetchEmployees, 300);
-    return () => clearTimeout(timer);
-  }, [fetchEmployees]);
+  useEffect(() => { fetchEmployees(); }, [fetchEmployees]);
 
   useEffect(() => {
     agenciesApi.list({ limit: 200 }).then((r: any) => setAgencies(r?.data ?? [])).catch(() => {});
+    settingsApi.getJobTypes().then((jt: any) => setJobTypes(Array.isArray(jt) ? jt : [])).catch(() => setJobTypes([]));
   }, []);
 
   // ── Sorted + date-filtered display data ───────────────────────────────────
   const displayData = useMemo(() => {
-    let data = employees;
-    if (dateFrom || dateTo) {
-      const from = dateFrom ? new Date(dateFrom).getTime() : -Infinity;
-      const to   = dateTo   ? new Date(dateTo + 'T23:59:59').getTime() : Infinity;
-      data = data.filter(e => {
-        const t = e.createdAt ? new Date(e.createdAt).getTime() : 0;
-        return t >= from && t <= to;
-      });
-    }
+    const data = employees; // Phase 2: every filter is applied by the server
     return [...data].sort((a, b) => {
       let aVal: any, bVal: any;
       switch (sortBy) {
@@ -238,7 +258,7 @@ export function EmployeesList() {
       return sortOrder === 'asc' ? cmp : -cmp;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employees, sortBy, sortOrder, dateFrom, dateTo, tenant.tenantNameById]);
+  }, [employees, sortBy, sortOrder, tenant.tenantNameById]);
 
   const nationalityOptions = useMemo(() => {
     const all = employees.map(e => e.nationality).filter(Boolean) as string[];
@@ -256,6 +276,7 @@ export function EmployeesList() {
       await employeesApi.delete(employee.id);
       setEmployees(prev => prev.filter(e => e.id !== employee.id));
       setTotalEmployees(prev => prev - 1);
+      fetchEmployees(); // Phase 2: refresh the server-side KPI counters
       toast.success(t('employees.list.deleteSuccess'));
     } catch (err: any) {
       toast.error(apiError(err, t('employees.list.deleteFailed')));
@@ -336,20 +357,38 @@ export function EmployeesList() {
   };
 
   // ── Filters ────────────────────────────────────────────────────────────────
-  const hasActiveFilters = searchTerm || statusFilter || agencyFilter || nationalityFilter || dateFrom || dateTo;
-  const clearFilters = () => { setSearchTerm(''); setStatusFilter(''); setAgencyFilter(''); setNationalityFilter(''); setDateFrom(''); setDateTo(''); };
+  // Phase 2 (BD-25): Reset restores the defaults — status Active, All
+  // authorized tenants, empty search and default values for the rest.
+  const hasActiveFilters = !!(searchTerm || statusFilter !== DEFAULT_EMPLOYEE_STATUS || agencyFilter || nationalityFilter || jobTypeFilter || dateFrom || dateTo
+    || (tenant.showTenantFilter && tenant.tenantFilter));
+  const clearFilters = () => {
+    setSearchTerm(''); setStatusFilter(DEFAULT_EMPLOYEE_STATUS); setAgencyFilter(''); setNationalityFilter(''); setJobTypeFilter(''); setDateFrom(''); setDateTo('');
+    if (tenant.showTenantFilter) tenant.setTenantFilter('');
+  };
 
   // ── Stats ──────────────────────────────────────────────────────────────────
-  const activeCount     = employees.filter(e => e.status === 'ACTIVE').length;
-  const onboardingCount = employees.filter(e => e.status === 'ONBOARDING').length;
-  const pendingCount    = employees.filter(e => e.status === 'PENDING').length;
+  // Phase 2 (BD-25): counted by the server for the applied filters (were
+  // counted from the loaded rows, capped at 500 and ignoring the dates).
+  const activeCount     = kpi.active;
+  const onboardingCount = kpi.onboarding;
+  const pendingCount    = kpi.pending;
 
   // +1 for the select checkbox column we add at the far left.
-  const colSpan = 3 + ALL_COLUMNS.filter(c => visibleColumns[c.key]).length + (tenant.isPlatformSuper ? 1 : 0);
+  const colSpan = 3 + ALL_COLUMNS.filter(c => visibleColumns[c.key]).length + (tenant.showTenantFilter ? 1 : 0);
 
   const visibleIds = displayData.map(e => e.id);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selected.has(id));
   const someVisibleSelected = !allVisibleSelected && visibleIds.some(id => selected.has(id));
+  // Phase 6 (TW-026): bulk financial transaction — independent permission
+  // (finance:bulk-create; the server is the authority). Only rows that are
+  // explicitly selected AND visible are submitted (no hidden "select all"),
+  // and only while the list shows the session's own tenant: an aggregate
+  // multi-tenant view never becomes a cross-tenant mutation scope.
+  const canBulkFinance = can('finance', 'bulk-create');
+  const activeTenantId = (getCurrentUser() as any)?.activeTenantId ?? null;
+  const bulkTenantScoped = !tenant.showTenantFilter || (!!tenant.tenantFilter && tenant.tenantFilter === activeTenantId);
+  const bulkFinanceIds = displayData.filter(e => selected.has(e.id)).map(e => e.id);
+
   const toggleSelectAllVisible = () => {
     setSelected(prev => {
       if (allVisibleSelected) {
@@ -416,12 +455,26 @@ export function EmployeesList() {
                 <SelectContent>
                   <SelectItem value="__all__">{t('employees.list.filters.allStatuses')}</SelectItem>
                   {STATUSES.map(s => <SelectItem key={s} value={s}>{tEnums(`employeeStatus.${s}`, { defaultValue: s.replace(/_/g, ' ') })}</SelectItem>)}
+                  {/* A historical status reached by deep link stays visible as the current selection only. */}
+                  {statusFilter && !STATUSES.includes(statusFilter) && (
+                    <SelectItem value={statusFilter}>{tEnums(`employeeStatus.${statusFilter}`, { defaultValue: statusFilter })}</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
 
-              {tenant.isPlatformSuper && (
+              {tenant.showTenantFilter && (
                 <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
               )}
+
+              {/* Phase 3 (TW-013, BD-28): job category, applied server-side. */}
+              <Select value={jobTypeFilter || '__all__'} onValueChange={v => setJobTypeFilter(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="w-48" data-testid="employees-job-category"><SelectValue placeholder={t('employees.list.filters.allJobCategories')} /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">{t('employees.list.filters.allJobCategories')}</SelectItem>
+                  {jobTypes.map(jt => <SelectItem key={jt.id} value={jt.id}>{tEnums(`jobCategory.${jt.name}`, { defaultValue: jt.name })}</SelectItem>)}
+                  <SelectItem value="NONE">{t('employees.list.filters.noJobCategory')}</SelectItem>
+                </SelectContent>
+              </Select>
 
               {agencies.length > 0 && (
                 <Select value={agencyFilter || '__all__'} onValueChange={v => setAgencyFilter(v === '__all__' ? '' : v)}>
@@ -457,6 +510,19 @@ export function EmployeesList() {
                   : <FileText className="w-4 h-4 me-2" />}
                 {t('employees.list.exportPdfs')} ({selected.size})
               </Button>
+
+              {canBulkFinance && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBulkFinanceOpen(true)}
+                  disabled={bulkFinanceIds.length === 0 || !bulkTenantScoped}
+                  title={!bulkTenantScoped ? t('finance.bulk.tenantScopeRequired') : bulkFinanceIds.length === 0 ? t('finance.bulk.selectFirst') : undefined}
+                  data-testid="bulk-finance-open"
+                >
+                  <Banknote className="w-4 h-4 me-2" />{t('finance.bulk.button')} ({bulkFinanceIds.length})
+                </Button>
+              )}
 
               {/* Column picker */}
               <div className="relative" ref={colPickerRef}>
@@ -537,7 +603,7 @@ export function EmployeesList() {
                     />
                   </TableHead>
                   <SortableHead colKey="employee" style={headStyle('employee')} startResize={startResize} label={t('employees.list.tableHeaders.employee')}    field="firstName"       sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />
-                  {tenant.isPlatformSuper && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
+                  {tenant.showTenantFilter && <SortableHead colKey="tenant" style={headStyle('tenant')} startResize={startResize} label={t('tenantFilter.tenant', { defaultValue: 'Tenant' })} field="tenant" sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('contact')     && <SortableHead colKey="contact"     style={headStyle('contact')}     startResize={startResize} label={t('employees.list.tableHeaders.contact')}      field="email"           sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('nationality') && <SortableHead colKey="nationality" style={headStyle('nationality')} startResize={startResize} label={t('employees.list.tableHeaders.citizenship')}  field="nationality"     sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
                   {col('license')     && <SortableHead colKey="license"     style={headStyle('license')}     startResize={startResize} label={t('employees.list.tableHeaders.license')}      field="licenseNumber"   sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />}
@@ -572,24 +638,24 @@ export function EmployeesList() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {driver.photoUrl ? (
-                          <img
-                            src={driver.photoUrl.startsWith('http') ? driver.photoUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '')}${driver.photoUrl}`}
-                            alt={driver.firstName}
-                            className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
-                            {driver.firstName?.[0]}{driver.lastName?.[0]}
-                          </div>
-                        )}
+                        <ProtectedImage
+                          imageRef={{ kind: 'employee', id: driver.id }}
+                          has={!!(driver.hasPhoto ?? driver.photoUrl)}
+                          alt={driver.firstName}
+                          className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+                          fallback={(
+                            <div className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
+                              {driver.firstName?.[0]}{driver.lastName?.[0]}
+                            </div>
+                          )}
+                        />
                         <div>
                           <div className="font-medium text-[#0F172A]">{driver.firstName} {driver.lastName}</div>
                           <div className="text-sm text-muted-foreground font-mono">{driver.employeeNumber ?? '—'}</div>
                         </div>
                       </div>
                     </TableCell>
-                    {tenant.isPlatformSuper && (
+                    {tenant.showTenantFilter && (
                       <TableCell className="text-sm">{tenant.resolveTenantName(driver)}</TableCell>
                     )}
                     {col('contact') && (
@@ -682,6 +748,15 @@ export function EmployeesList() {
           </div>
         </CardContent>
       </Card>
+
+      {canBulkFinance && (
+        <BulkFinancialDialog
+          open={bulkFinanceOpen}
+          onOpenChange={setBulkFinanceOpen}
+          employeeIds={bulkFinanceIds}
+          onCommitted={() => setSelected(new Set())}
+        />
+      )}
     </div>
   );
 }

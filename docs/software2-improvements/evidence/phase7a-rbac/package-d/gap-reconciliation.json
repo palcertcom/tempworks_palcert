@@ -1,0 +1,6338 @@
+{
+  "kind": "tempworks-rbac-gap-reconciliation",
+  "generatedFrom": [
+    "evidence/phase7a/authz/gap-classes.json",
+    "scripts/security/route-authorization-inventory.mjs (current tree)",
+    "prisma/permissions/permission-catalog.json (final matrix)"
+  ],
+  "summary": {
+    "gaps": 252,
+    "rows": 252,
+    "byOutcome": {
+      "APPROVED_GRANT": 87,
+      "INTENTIONAL_DENIAL": 121,
+      "NARROWER_PERMISSION": 8,
+      "CORRECTED_DECLARATION": 11,
+      "PENDING_BLOCKED": 1,
+      "OWN_ACCOUNT": 24
+    },
+    "byOriginalClass": {
+      "class 1": 68,
+      "class 5": 78,
+      "class 3": 71,
+      "class 4": 11,
+      "class 2": 24
+    },
+    "byDecision": {
+      "D-02 class 1": 61,
+      "R-01": 1,
+      "D-02 class 3": 57,
+      "R-03": 17,
+      "R-10": 4,
+      "R-07": 8,
+      "R-02": 4,
+      "R-04": 10,
+      "D-02 class 5": 1,
+      "R-09": 7,
+      "R-11": 1,
+      "R-05": 2,
+      "D-02 class 4": 3,
+      "S-1": 24,
+      "R-06": 50,
+      "R-08": 2
+    },
+    "reachableByDefault": 98,
+    "problems": []
+  },
+  "rows": [
+    {
+      "role": "Compliance Officer",
+      "route": "GET /agencies",
+      "originallyMissing": "agencies:read",
+      "originalClass": 1,
+      "function": "Agencies: read",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only",
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "agencies:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "agencies:read"
+        ],
+        "approval": "D-02 class 1 (Compliance agency reads)"
+      },
+      "note": "default grant agencies:read (D-02 class 1 (Compliance agency reads))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /agencies/:id",
+      "originallyMissing": "agencies:read",
+      "originalClass": 1,
+      "function": "Agencies: read",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only",
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "agencies:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "agencies:read"
+        ],
+        "approval": "D-02 class 1 (Compliance agency reads)"
+      },
+      "note": "default grant agencies:read (D-02 class 1 (Compliance agency reads))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /agencies/:id/users",
+      "originallyMissing": "agencies:read",
+      "originalClass": 1,
+      "function": "Agencies: read",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only",
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "agencies:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "agencies:read"
+        ],
+        "approval": "D-02 class 1 (Compliance agency reads)"
+      },
+      "note": "default grant agencies:read (D-02 class 1 (Compliance agency reads))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /agencies/:id/employees",
+      "originallyMissing": "agencies:read",
+      "originalClass": 1,
+      "function": "Agencies: read",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only",
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "agencies:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "agencies:read"
+        ],
+        "approval": "D-02 class 1 (Compliance agency reads)"
+      },
+      "note": "default grant agencies:read (D-02 class 1 (Compliance agency reads))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /agencies/:id/stats",
+      "originallyMissing": "agencies:read",
+      "originalClass": 1,
+      "function": "Agencies: read",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only",
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "agencies:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "agencies:read"
+        ],
+        "approval": "D-02 class 1 (Compliance agency reads)"
+      },
+      "note": "default grant agencies:read (D-02 class 1 (Compliance agency reads))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /agencies",
+      "originallyMissing": "agencies:create",
+      "originalClass": 5,
+      "function": "Agencies: create",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-01",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "agencies:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /agencies/:id/permission-overrides",
+      "originallyMissing": "agencies:manage-permissions",
+      "originalClass": 3,
+      "function": "Agencies: permission overrides",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "agencies:manage-permissions"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of agencies:manage-permissions (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /applicants/:id/stage",
+      "originallyMissing": "applicants:update",
+      "originalClass": 3,
+      "function": "Applicants: stage and owner",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "applicants:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /applicants/:id/owner",
+      "originallyMissing": "applicants:update",
+      "originalClass": 3,
+      "function": "Applicants: stage and owner",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "applicants:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /applicants/:id/financial",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /applicants/:id/financial",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /applicants/:id/financial",
+      "originallyMissing": "finance:update",
+      "originalClass": 5,
+      "function": "Finance: update",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:update (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /applicants/export/csv",
+      "originallyMissing": "applicants:export",
+      "originalClass": 3,
+      "function": "Applicants: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "applicants:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:export (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /applicants/export/csv",
+      "originallyMissing": "applicants:export",
+      "originalClass": 3,
+      "function": "Applicants: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "applicants:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:export (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /applicants/export/xlsx",
+      "originallyMissing": "applicants:export",
+      "originalClass": 3,
+      "function": "Applicants: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "applicants:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:export (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /applicants/export/xlsx",
+      "originallyMissing": "applicants:export",
+      "originalClass": 3,
+      "function": "Applicants: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "applicants:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of applicants:export (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /applicants/:id",
+      "originallyMissing": "applicants:delete",
+      "originalClass": 1,
+      "function": "Applicants: delete and deletion requests",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "applicants:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "applicants:delete"
+        ],
+        "approval": "D-02 class 1 (HR applicant-deletion decisions); R-10"
+      },
+      "note": "default grant applicants:delete (D-02 class 1 (HR applicant-deletion decisions); R-10)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /applicants/delete-requests",
+      "originallyMissing": "applicants:delete",
+      "originalClass": 1,
+      "function": "Applicants: delete and deletion requests",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-10",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "applicants:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "applicants:delete"
+        ],
+        "approval": "D-02 class 1 (HR applicant-deletion decisions); R-10"
+      },
+      "note": "default grant applicants:delete (D-02 class 1 (HR applicant-deletion decisions); R-10)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /applicants/delete-requests/:requestId",
+      "originallyMissing": "applicants:delete",
+      "originalClass": 1,
+      "function": "Applicants: delete and deletion requests",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-10",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "applicants:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "applicants:delete"
+        ],
+        "approval": "D-02 class 1 (HR applicant-deletion decisions); R-10"
+      },
+      "note": "default grant applicants:delete (D-02 class 1 (HR applicant-deletion decisions); R-10)"
+    },
+    {
+      "role": "Agency Manager",
+      "route": "POST /applicants/:id/delete-request",
+      "originallyMissing": "applicants:delete",
+      "originalClass": 1,
+      "function": "Applicants: request deletion",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-10",
+      "now": {
+        "requiredRoles": [
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "applicants:request-delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "applicants:request-delete"
+        ]
+      },
+      "note": "reachable through applicants:request-delete instead of applicants:delete"
+    },
+    {
+      "role": "Agency User",
+      "route": "POST /applicants/:id/delete-request",
+      "originallyMissing": "applicants:delete",
+      "originalClass": 5,
+      "function": "Applicants: request deletion",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-10",
+      "now": {
+        "requiredRoles": [
+          "Agency Manager",
+          "Agency User"
+        ],
+        "requiredPermissions": [
+          "applicants:request-delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "applicants:request-delete"
+        ]
+      },
+      "note": "reachable through applicants:request-delete instead of applicants:delete"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /attendance",
+      "originallyMissing": "attendance:create",
+      "originalClass": 1,
+      "function": "Attendance: record and bulk entry",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:create"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:create (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /attendance",
+      "originallyMissing": "attendance:create",
+      "originalClass": 5,
+      "function": "Attendance: record",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /attendance/bulk",
+      "originallyMissing": "attendance:create",
+      "originalClass": 1,
+      "function": "Attendance: record and bulk entry",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:create"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:create (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /attendance/bulk",
+      "originallyMissing": "attendance:create",
+      "originalClass": 5,
+      "function": "Attendance: record",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /attendance/bulk-apply",
+      "originallyMissing": "attendance:create",
+      "originalClass": 1,
+      "function": "Attendance: record and bulk entry",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:create"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:create (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /attendance/bulk-apply",
+      "originallyMissing": "attendance:create",
+      "originalClass": 5,
+      "function": "Attendance: record",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /attendance/locked-periods",
+      "originallyMissing": "attendance:create",
+      "originalClass": 1,
+      "function": "Payroll locks: lock a period",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-02",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "Finance",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:lock"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "route now needs the explicit-only attendance:lock (no default grant; explicit custom grant only)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /attendance/locked-periods",
+      "originallyMissing": "attendance:create",
+      "originalClass": 1,
+      "function": "Attendance: record and bulk entry",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-02",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "Finance",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:lock"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "route now needs the explicit-only attendance:lock (no default grant; explicit custom grant only)"
+    },
+    {
+      "role": "Finance",
+      "route": "DELETE /attendance/locked-periods/:id",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 1,
+      "function": "Payroll locks: unlock a period",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-02",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "Finance",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:lock"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "route now needs the explicit-only attendance:lock (no default grant; explicit custom grant only)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /attendance/locked-periods/:id",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 1,
+      "function": "Attendance: delete",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-02",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "Finance",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:lock"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "route now needs the explicit-only attendance:lock (no default grant; explicit custom grant only)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /attendance/:id",
+      "originallyMissing": "attendance:update",
+      "originalClass": 1,
+      "function": "Attendance: edit",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:update"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:update (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /attendance/:id",
+      "originallyMissing": "attendance:update",
+      "originalClass": 5,
+      "function": "Attendance: edit",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /attendance/:id/attachments/:documentId",
+      "originallyMissing": "attendance:update",
+      "originalClass": 1,
+      "function": "Attendance: edit",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:update"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:update (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /attendance/:id/attachments/:documentId",
+      "originallyMissing": "attendance:update",
+      "originalClass": 5,
+      "function": "Attendance: edit",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /attendance/:id",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 1,
+      "function": "Attendance: delete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:delete"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:delete (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /attendance/:id",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 5,
+      "function": "Attendance: delete",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /attendance/:id/clear",
+      "originallyMissing": "attendance:update",
+      "originalClass": 1,
+      "function": "Attendance: edit",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:update"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:update (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /attendance/:id/clear",
+      "originallyMissing": "attendance:update",
+      "originalClass": 5,
+      "function": "Attendance: edit",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 1,
+      "function": "Attendance: delete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:delete"
+        ],
+        "approval": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)"
+      },
+      "note": "default grant attendance:delete (D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+      "originallyMissing": "attendance:delete",
+      "originalClass": 5,
+      "function": "Attendance: delete",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-07",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "attendance:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin, HR Manager)"
+    },
+    {
+      "role": "Officer",
+      "route": "GET /company-profiles",
+      "originallyMissing": "(role not in default sync)",
+      "originalClass": 4,
+      "function": "Company profiles",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "company-profiles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "the non-existent role \"Officer\" was removed from the declaration"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /company-profiles/:id",
+      "originallyMissing": "settings:read",
+      "originalClass": 4,
+      "function": "Company profiles",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "company-profiles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "company-profiles:read"
+        ]
+      },
+      "note": "declaration now company-profiles:read; reachable"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /company-profiles/:id",
+      "originallyMissing": "settings:read",
+      "originalClass": 4,
+      "function": "Company profiles",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "company-profiles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "company-profiles:read"
+        ]
+      },
+      "note": "declaration now company-profiles:read; reachable"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /company-profiles/:id",
+      "originallyMissing": "settings:read",
+      "originalClass": 4,
+      "function": "Company profiles",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "company-profiles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "company-profiles:read"
+        ]
+      },
+      "note": "declaration now company-profiles:read; reachable"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /company-profiles",
+      "originallyMissing": "settings:create",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /company-profiles",
+      "originallyMissing": "settings:create",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /company-profiles/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "Finance",
+      "route": "PATCH /company-profiles/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /company-profiles/:id",
+      "originallyMissing": "settings:delete",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "Finance",
+      "route": "DELETE /company-profiles/:id",
+      "originallyMissing": "settings:delete",
+      "originalClass": 5,
+      "function": "Company profiles: manage",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-04",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "company-profiles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "role not listed on the route (System Admin)"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /compliance/dashboard",
+      "originallyMissing": "compliance:read",
+      "originalClass": 3,
+      "function": "Compliance dashboard",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "compliance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of compliance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /compliance/alerts/:id",
+      "originallyMissing": "compliance:update",
+      "originalClass": 1,
+      "function": "Compliance: alerts",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "compliance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "compliance:update"
+        ],
+        "approval": "D-02 class 1 (HR compliance-alert operations)"
+      },
+      "note": "default grant compliance:update (D-02 class 1 (HR compliance-alert operations))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /compliance/alerts/:id",
+      "originallyMissing": "compliance:update",
+      "originalClass": 1,
+      "function": "Compliance: alerts",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "compliance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "compliance:update"
+        ],
+        "approval": "D-02 class 1 (compliance-alert operations)"
+      },
+      "note": "default grant compliance:update (D-02 class 1 (compliance-alert operations))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /contracts/settings/document-types",
+      "originallyMissing": "settings:read",
+      "originalClass": 5,
+      "function": "Settings: contract document-type mapping (read)",
+      "outcome": "PENDING_BLOCKED",
+      "decision": "D-02 class 5",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "The contract document-type setting is GLOBAL platform configuration (BD-48: settings:* stays platform configuration). R-04 covers company profiles only; whether HR may READ this global list for its contract forms is not among the approved decisions. No grant made."
+    },
+    {
+      "role": "HR Manager",
+      "route": "PUT /contracts/settings/document-types",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /employees/:employeeId/contracts",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /employees/:employeeId/contracts/with-document",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /employees/:employeeId/contracts/:contractId",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /employees/:employeeId/contracts/:contractId/with-document",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /employees/:employeeId/contracts/:contractId/end",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /employees/:employeeId/contracts/:contractId",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of documents:read (R-09); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents/kpis",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of documents:read (R-09); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents/counters",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of documents:read (R-09); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents/entity/:entityType/:entityId",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of documents:read (R-09); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents/:id",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read",
+          "attendance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:read"
+        ]
+      },
+      "note": "reachable through attendance:read instead of documents:read"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /documents/:id/file",
+      "originallyMissing": "documents:read",
+      "originalClass": 5,
+      "function": "Documents: read",
+      "outcome": "NARROWER_PERMISSION",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read",
+          "attendance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "attendance:read"
+        ]
+      },
+      "note": "reachable through attendance:read instead of documents:read"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /documents/bulk-download",
+      "originallyMissing": "documents:create",
+      "originalClass": 4,
+      "function": "Documents: bulk download",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-09",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "declaration now documents:read for System Admin, HR Manager, Compliance Officer, Recruiter, Finance, Read Only; not reachable for Finance by R-09"
+    },
+    {
+      "role": "Read Only",
+      "route": "POST /documents/bulk-download",
+      "originallyMissing": "documents:create",
+      "originalClass": 4,
+      "function": "Documents: bulk download",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-11",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "documents:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "documents:read"
+        ]
+      },
+      "note": "declaration now documents:read; reachable"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /employees/:employeeId/work-history",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /employees/:employeeId/work-history/:entryId",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /employees/:employeeId/work-history/:entryId",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /employees/:employeeId/work-history/:entryId/attachments",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId",
+      "originallyMissing": "employees:update",
+      "originalClass": 3,
+      "function": "Employees: contracts and work history",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "employees:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of employees:update (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /employees/:id/financial-profile",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /employees/:id/financial-profile",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: employee financial profile",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/constants",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/constants",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/export",
+      "originallyMissing": "finance:export",
+      "originalClass": 5,
+      "function": "Finance: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:export (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/totals/:entityType/:entityId",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/totals/:entityType/:entityId",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/person/:applicantId",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/person/:applicantId",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/bulk/:batchId",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/bulk/:batchId",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/:id",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/:id",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/:id/history",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/:id/history",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /finance",
+      "originallyMissing": "finance:create",
+      "originalClass": 5,
+      "function": "Finance: create",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:create (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /finance/:id",
+      "originallyMissing": "finance:update",
+      "originalClass": 5,
+      "function": "Finance: update",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:update (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /finance/:id",
+      "originallyMissing": "finance:delete",
+      "originalClass": 5,
+      "function": "Finance: delete",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:delete (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /finance/:id/attachments",
+      "originallyMissing": "finance:update",
+      "originalClass": 5,
+      "function": "Finance: update",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:update (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /finance/:id/attachments/:attachmentId/file",
+      "originallyMissing": "finance:read",
+      "originalClass": 5,
+      "function": "Finance: employee/applicant transactions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "finance:read"
+        ],
+        "approval": "R-03 (read only; no create/update/delete/export/status/bulk)"
+      },
+      "note": "default grant finance:read (R-03 (read only; no create/update/delete/export/status/bulk))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /finance/:id/attachments/:attachmentId/file",
+      "originallyMissing": "finance:read",
+      "originalClass": 3,
+      "function": "Finance: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "finance:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /finance/:id/attachments/:attachmentId",
+      "originallyMissing": "finance:update",
+      "originalClass": 5,
+      "function": "Finance: update",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-03",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "finance:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of finance:update (R-03); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /job-ads/constants",
+      "originallyMissing": "job-ads:read",
+      "originalClass": 3,
+      "function": "Job ads: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "job-ads:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of job-ads:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /job-ads",
+      "originallyMissing": "job-ads:read",
+      "originalClass": 3,
+      "function": "Job ads: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "job-ads:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of job-ads:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /job-ads/:id",
+      "originallyMissing": "job-ads:read",
+      "originalClass": 3,
+      "function": "Job ads: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "job-ads:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of job-ads:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /job-ads/:id",
+      "originallyMissing": "job-ads:delete",
+      "originalClass": 1,
+      "function": "Job ads: delete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "job-ads:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "job-ads:delete"
+        ],
+        "approval": "D-02 class 1 (HR job-ad management)"
+      },
+      "note": "default grant job-ads:delete (D-02 class 1 (HR job-ad management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /job-ads/:id",
+      "originallyMissing": "job-ads:delete",
+      "originalClass": 3,
+      "function": "Job ads: delete",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "job-ads:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of job-ads:delete (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /workflows/unassigned-candidates",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /workflows/unassigned-candidates",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/:id",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/:id/board",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/:id/candidates",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/:id/stats",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/:id/copy",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/:id/access-users",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/:id/access-users/:userId",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /workflows/:id/access-users/:userId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove stages, access, assignments, notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/:id/stages",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/stages/:stageId/details",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /workflows/stages/:stageId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove stages, access, assignments, notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/assign",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/assign",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/assign-bulk",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/assign-bulk",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/candidate/:candidateId/assignments",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/candidate/:candidateId/notes",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove stages, access, assignments, notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove assignments, delete notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/assign-employee",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/assign-employee",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /workflows/employee/:employeeId/assignments",
+      "originallyMissing": "workflow:read",
+      "originalClass": 3,
+      "function": "Workflows: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "workflow:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of workflow:read (D-02 class 3); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /workflows/employee/:employeeId/current-stage",
+      "originallyMissing": "workflow:update",
+      "originalClass": 1,
+      "function": "Workflows: progress, current stage, flag, complete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:update"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:update (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove stages, access, assignments, notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove assignments, delete notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/assignments/:assignmentId/advance",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/assignments/:assignmentId/advance",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /workflows/progress/:progressId",
+      "originallyMissing": "workflow:update",
+      "originalClass": 1,
+      "function": "Workflows: progress, current stage, flag, complete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:update"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:update (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/progress/:progressId/complete",
+      "originallyMissing": "workflow:update",
+      "originalClass": 1,
+      "function": "Workflows: progress, current stage, flag, complete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:update"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:update (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/progress/:progressId/notes",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/progress/:progressId/notes",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /workflows/notes/:noteId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove stages, access, assignments, notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "DELETE /workflows/notes/:noteId",
+      "originallyMissing": "workflow:delete",
+      "originalClass": 1,
+      "function": "Workflows: remove assignments, delete notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:delete"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:delete (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /workflows/progress/:progressId/flag",
+      "originallyMissing": "workflow:update",
+      "originalClass": 1,
+      "function": "Workflows: progress, current stage, flag, complete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:update"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:update (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflows/progress/:progressId/approve",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /workflows/progress/:progressId/approve",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: assign, advance, approve, stage notes",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /recycle-bin/:entityType/:id/restore",
+      "originallyMissing": "recycle-bin:create",
+      "originalClass": 4,
+      "function": "Recycle bin: restore",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-05",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "recycle-bin:restore"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "declaration now recycle-bin:restore for System Admin; not reachable for HR Manager by R-05"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "POST /recycle-bin/:entityType/:id/restore",
+      "originallyMissing": "recycle-bin:create",
+      "originalClass": 4,
+      "function": "Recycle bin: restore",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "R-05",
+      "now": {
+        "requiredRoles": [
+          "System Admin"
+        ],
+        "requiredPermissions": [
+          "recycle-bin:restore"
+        ],
+        "platformOnly": null,
+        "roleListed": false,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "declaration now recycle-bin:restore for System Admin; not reachable for Compliance Officer by R-05"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /reports",
+      "originallyMissing": "reports:create",
+      "originalClass": 1,
+      "function": "Reports: create / edit definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:create"
+        ],
+        "approval": "D-02 class 1 (HR report creation and management)"
+      },
+      "note": "default grant reports:create (D-02 class 1 (HR report creation and management))"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /reports",
+      "originallyMissing": "reports:create",
+      "originalClass": 1,
+      "function": "Reports: create / edit definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:create"
+        ],
+        "approval": "D-02 class 1 (Finance financial report operations)"
+      },
+      "note": "default grant reports:create (D-02 class 1 (Finance financial report operations))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PUT /reports/:id",
+      "originallyMissing": "reports:create",
+      "originalClass": 1,
+      "function": "Reports: create / edit definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:create"
+        ],
+        "approval": "D-02 class 1 (HR report creation and management)"
+      },
+      "note": "default grant reports:create (D-02 class 1 (HR report creation and management))"
+    },
+    {
+      "role": "Finance",
+      "route": "PUT /reports/:id",
+      "originallyMissing": "reports:create",
+      "originalClass": 1,
+      "function": "Reports: create / edit definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:create"
+        ],
+        "approval": "D-02 class 1 (Finance financial report operations)"
+      },
+      "note": "default grant reports:create (D-02 class 1 (Finance financial report operations))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /reports/:id",
+      "originallyMissing": "reports:delete",
+      "originalClass": 1,
+      "function": "Reports: delete definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:delete"
+        ],
+        "approval": "D-02 class 1 (HR report creation and management)"
+      },
+      "note": "default grant reports:delete (D-02 class 1 (HR report creation and management))"
+    },
+    {
+      "role": "Finance",
+      "route": "DELETE /reports/:id",
+      "originallyMissing": "reports:delete",
+      "originalClass": 1,
+      "function": "Reports: delete definitions",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "reports:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:delete"
+        ],
+        "approval": "D-02 class 1 (Finance financial report operations)"
+      },
+      "note": "default grant reports:delete (D-02 class 1 (Finance financial report operations))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /reports/:id/export",
+      "originallyMissing": "reports:create",
+      "originalClass": 4,
+      "function": "Reports: export",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "D-02 class 4",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "reports:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:export"
+        ]
+      },
+      "note": "declaration now reports:export; reachable"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /reports/:id/export",
+      "originallyMissing": "reports:create",
+      "originalClass": 4,
+      "function": "Reports: export",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "D-02 class 4",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "reports:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:export"
+        ]
+      },
+      "note": "declaration now reports:export; reachable"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "POST /reports/:id/export",
+      "originallyMissing": "reports:create",
+      "originalClass": 4,
+      "function": "Reports: export",
+      "outcome": "CORRECTED_DECLARATION",
+      "decision": "D-02 class 4",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "reports:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "reports:export"
+        ]
+      },
+      "note": "declaration now reports:export; reachable"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /roles",
+      "originallyMissing": "roles:read",
+      "originalClass": 1,
+      "function": "Roles: list for user administration",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Read Only"
+        ],
+        "requiredPermissions": [
+          "roles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "roles:read"
+        ],
+        "approval": "D-02 class 1 (HR assigns roles to the users it creates; read only)"
+      },
+      "note": "default grant roles:read (D-02 class 1 (HR assigns roles to the users it creates; read only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /roles/permissions-matrix",
+      "originallyMissing": "roles:read",
+      "originalClass": 1,
+      "function": "Roles: list for user administration",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "roles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "roles:read"
+        ],
+        "approval": "D-02 class 1 (HR assigns roles to the users it creates; read only)"
+      },
+      "note": "default grant roles:read (D-02 class 1 (HR assigns roles to the users it creates; read only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /roles/:id",
+      "originallyMissing": "roles:read",
+      "originalClass": 1,
+      "function": "Roles: list for user administration",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "roles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "roles:read"
+        ],
+        "approval": "D-02 class 1 (HR assigns roles to the users it creates; read only)"
+      },
+      "note": "default grant roles:read (D-02 class 1 (HR assigns roles to the users it creates; read only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /settings/job-types",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /settings/job-types/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /settings/transaction-types",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /settings/transaction-types",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /settings/transaction-types/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "Finance",
+      "route": "PATCH /settings/transaction-types/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /settings/work-history-event-types",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /settings/work-history-event-types/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "Finance",
+      "route": "DELETE /settings/transaction-types/:id",
+      "originallyMissing": "settings:delete",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "settings:delete"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /settings/document-types",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /settings/document-types/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /settings/notification-rules",
+      "originallyMissing": "settings:create",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:create"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /settings/notification-rules/:id",
+      "originallyMissing": "settings:update",
+      "originalClass": 3,
+      "function": "Platform-wide settings",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "D-02 class 3",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "settings:update"
+        ],
+        "platformOnly": "OPERATOR",
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "platform-only (OPERATOR)"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /users/me",
+      "originallyMissing": "users:read",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /users/me",
+      "originallyMissing": "users:read",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Agency User",
+      "route": "GET /users/me",
+      "originallyMissing": "users:read",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /users/me",
+      "originallyMissing": "users:read",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /users/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /users/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Agency User",
+      "route": "PATCH /users/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Finance",
+      "route": "PATCH /users/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Read Only",
+      "route": "PATCH /users/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /users/preferences",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /users/preferences",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Agency User",
+      "route": "PATCH /users/preferences",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Finance",
+      "route": "PATCH /users/preferences",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Read Only",
+      "route": "PATCH /users/preferences",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "PATCH /users/me/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /users/me/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Agency User",
+      "route": "PATCH /users/me/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Finance",
+      "route": "PATCH /users/me/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Read Only",
+      "route": "PATCH /users/me/profile",
+      "originallyMissing": "users:update",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "POST /users/me/photo",
+      "originallyMissing": "users:create",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "POST /users/me/photo",
+      "originallyMissing": "users:create",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Agency User",
+      "route": "POST /users/me/photo",
+      "originallyMissing": "users:create",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Finance",
+      "route": "POST /users/me/photo",
+      "originallyMissing": "users:create",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Read Only",
+      "route": "POST /users/me/photo",
+      "originallyMissing": "users:create",
+      "originalClass": 2,
+      "function": "Own account (self-service)",
+      "outcome": "OWN_ACCOUNT",
+      "decision": "S-1",
+      "now": {
+        "requiredRoles": [],
+        "requiredPermissions": [],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "own-account route: identity-bound, no users:* permission (S-1)"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/stats",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/stats",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /vehicles/export/excel",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/export/excel",
+      "originallyMissing": "vehicles:export, vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /vehicles/export/excel",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 3,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/maintenance/types",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/types",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/maintenance/types",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /vehicles/maintenance/types/:id",
+      "originallyMissing": "vehicles:update",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:update"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:update (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/maintenance/types/:id",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/maintenance/records",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/records",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /vehicles/maintenance/records/export/excel",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/records/export/excel",
+      "originallyMissing": "vehicles:export, vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /vehicles/maintenance/records/export/excel",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 3,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "GET /vehicles/maintenance/records/export/pdf",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/records/export/pdf",
+      "originallyMissing": "vehicles:export, vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "GET /vehicles/maintenance/records/export/pdf",
+      "originallyMissing": "vehicles:export",
+      "originalClass": 3,
+      "function": "Vehicles: export",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Finance",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "vehicles:export"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:export (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/maintenance/records/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/records/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/maintenance/records",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /vehicles/maintenance/records/:id",
+      "originallyMissing": "vehicles:update",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:update"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:update (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/maintenance/records/:id",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/maintenance/records/:id/attachments",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/maintenance/records/:id/attachments",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/maintenance/records/:id/attachments",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/maintenance/attachments/:id",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/workshops",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/workshops",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/workshops",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/workshops/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/workshops/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /vehicles/workshops/:id",
+      "originallyMissing": "vehicles:update",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:update"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:update (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/workshops/:id",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/:id",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /vehicles/:id",
+      "originallyMissing": "vehicles:update",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:update"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:update (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/:id",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/:vehicleId/drivers",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/:vehicleId/drivers",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/:vehicleId/drivers",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/:vehicleId/drivers/:assignmentId",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /vehicles/:vehicleId/documents",
+      "originallyMissing": "vehicles:create",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:create"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:create (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "Recruiter",
+      "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 3,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Finance",
+      "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+      "originallyMissing": "vehicles:read",
+      "originalClass": 5,
+      "function": "Vehicles: read",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter",
+          "Finance"
+        ],
+        "requiredPermissions": [
+          "vehicles:read"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:read (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "HR Manager",
+      "route": "PATCH /vehicles/:vehicleId/documents/:docId",
+      "originallyMissing": "vehicles:update",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "vehicles:update"
+        ],
+        "approval": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)"
+      },
+      "note": "default grant vehicles:update (R-06 (HR fleet management; delete and export are sensitive: explicit grant only))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "DELETE /vehicles/:vehicleId/documents/:docId",
+      "originallyMissing": "vehicles:delete",
+      "originalClass": 5,
+      "function": "Vehicles: fleet management",
+      "outcome": "INTENTIONAL_DENIAL",
+      "decision": "R-06",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager"
+        ],
+        "requiredPermissions": [
+          "vehicles:delete"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": false,
+        "via": []
+      },
+      "note": "no default grant of vehicles:delete (R-06); an explicit custom grant remains possible where the role is listed"
+    },
+    {
+      "role": "Recruiter",
+      "route": "PATCH /workflow/employees/:id/current-stage",
+      "originallyMissing": "workflow:update",
+      "originalClass": 1,
+      "function": "Workflows: progress, current stage, flag, complete",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer",
+          "Recruiter"
+        ],
+        "requiredPermissions": [
+          "workflow:update"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:update"
+        ],
+        "approval": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)"
+      },
+      "note": "default grant workflow:update (D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflow/work-permits",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "POST /workflow/work-permits",
+      "originallyMissing": "workflow:create",
+      "originalClass": 5,
+      "function": "Legacy workflow: work permits and visas",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-08",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "R-08 (work-permit and visa cases; the role is listed on no other workflow:create route)"
+      },
+      "note": "default grant workflow:create (R-08 (work-permit and visa cases; the role is listed on no other workflow:create route))"
+    },
+    {
+      "role": "HR Manager",
+      "route": "POST /workflow/visas",
+      "originallyMissing": "workflow:create",
+      "originalClass": 1,
+      "function": "Workflows: templates, stages, assignment, approval",
+      "outcome": "APPROVED_GRANT",
+      "decision": "D-02 class 1",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "D-02 class 1 (HR recruitment and workflow management)"
+      },
+      "note": "default grant workflow:create (D-02 class 1 (HR recruitment and workflow management))"
+    },
+    {
+      "role": "Compliance Officer",
+      "route": "POST /workflow/visas",
+      "originallyMissing": "workflow:create",
+      "originalClass": 5,
+      "function": "Legacy workflow: work permits and visas",
+      "outcome": "APPROVED_GRANT",
+      "decision": "R-08",
+      "now": {
+        "requiredRoles": [
+          "System Admin",
+          "HR Manager",
+          "Compliance Officer"
+        ],
+        "requiredPermissions": [
+          "workflow:create"
+        ],
+        "platformOnly": null,
+        "roleListed": true,
+        "reachableByDefault": true,
+        "via": [
+          "workflow:create"
+        ],
+        "approval": "R-08 (work-permit and visa cases; the role is listed on no other workflow:create route)"
+      },
+      "note": "default grant workflow:create (R-08 (work-permit and visa cases; the role is listed on no other workflow:create route))"
+    }
+  ]
+}

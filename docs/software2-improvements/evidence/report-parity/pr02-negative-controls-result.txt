@@ -1,0 +1,23 @@
+# Doc 105 PR-02 negative controls NC-88 … NC-92, with NC-83 … NC-87 rerun on the changed test file
+CAUGHT     NC-83 (report engine parity: tenant scope) caughtBy=[D105-PARITY-SOURCES-01:FAIL:ASSERTION] counts={"FAIL":4,"PASS":4,"OBSERVED":3}
+CAUGHT     NC-84 (safe agencies source: soft delete) caughtBy=[D105-PR01-SOFT-DELETED-AGENCY-01:FAIL:ASSERTION] counts={"PASS":6,"FAIL":2,"OBSERVED":3}
+CAUGHT     NC-85 (safe agencies source: contactPerson) caughtBy=[D105-PR04-UNKNOWN-COLUMN-01:FAIL:ASSERTION] counts={"PASS":7,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-86 (safe runtime: unknown column) caughtBy=[D105-PR04-UNKNOWN-COLUMN-01:FAIL:ASSERTION] counts={"PASS":7,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-87 (safe runtime: column headings) caughtBy=[D105-PR05-COLUMN-HEADINGS-01:FAIL:ASSERTION] counts={"PASS":7,"OBSERVED":3,"FAIL":1}
+CAUGHT     NC-88 (safe runtime: NULL-stamped rows (adapter)) caughtBy=[D105-PR02-NULL-STAMPED-ROW-01:FAIL:ASSERTION, D105-PR02-NULL-STAMPED-JOINED-ROW-01:FAIL:ASSERTION] counts={"PASS":5,"FAIL":3,"OBSERVED":3}
+CAUGHT     NC-89 (safe runtime: NULL-stamped joined rows) caughtBy=[D105-PR02-NULL-STAMPED-JOINED-ROW-01:FAIL:ASSERTION] counts={"PASS":7,"FAIL":1,"OBSERVED":3}
+CAUGHT     NC-90 (safe runtime: NULL-stamped primary rows) caughtBy=[D105-PR02-NULL-STAMPED-ROW-01:FAIL:ASSERTION] counts={"PASS":4,"FAIL":4,"OBSERVED":3}
+CAUGHT     NC-91 (safe runtime: owner attribution never wider) caughtBy=[D105-PR02-BUILDER-NEVER-WIDER-01:FAIL:ASSERTION] counts={"PASS":7,"FAIL":1,"OBSERVED":3}
+CAUGHT     NC-92 (safe runtime: stamp conflict (REV-045)) caughtBy=[D105-PR02-NEVER-WIDER-01:FAIL:ASSERTION] counts={"FAIL":3,"PASS":5,"OBSERVED":3}
+UNMUTATED  GREEN {"PASS":8,"OBSERVED":3}
+authoritative dist unchanged (3c522524c119f491… → 3c522524c119f491…); copies disposed: true
+# NC-83 also fails D105-PR02-NULL-STAMPED-ROW-01: [LEGACY_BASELINE] legacy: ["PA1","PA2","PB1","PCONF","PGRANT","PNULL","PNULLB","PNULLNOAG"]
+# NC-83 also fails D105-PR02-NULL-STAMPED-JOINED-ROW-01: [LEGACY_BASELINE] PA1 legacy: ["Rps105par null-stamped document","Rps105par tenant-B-stamped document of PA1"]
+# NC-83 also fails D105-PR02-NEVER-WIDER-01: [NO_FOREIGN_NULL_STAMPED_EMPLOYEE] legacy: ["PB1","PCONF","PNULLB","PNULLNOAG"]
+# NC-84 also fails D105-PR04-UNKNOWN-COLUMN-01: [CONTACT_VALUES] safe [{"name":"Rps105par RPS105-AG-DELETED","contactPerson":"Fixture Contact"},{"name":"Rps105par RPS105-AG-LIVE","contactPerson":"Fixture Contact"}] vs 
+# NC-88 also fails D105-PR02-NEVER-WIDER-01: [DOCUMENTS_EXACT] safe: []
+# NC-90 also fails D105-PR02-NULL-STAMPED-JOINED-ROW-01: [NULL_STAMPED_DOCUMENT_JOINED] PNULL safe: [], legacy: ["Rps105par null-stamped document of a null-stamped employee"]
+# NC-90 also fails D105-PR02-NEVER-WIDER-01: [DOCUMENTS_EXACT] safe: []
+# NC-90 also fails D105-PR02-BUILDER-NEVER-WIDER-01: [NULL_STAMPED_OWNED_RETURNED] employees: ["PA1","PA2","PCONF","PGRANT"]
+# NC-92 also fails D105-PARITY-SOURCES-01: [NO_CROSS_TENANT_ROW] attendance (safe): 1 row(s) carry a tenant-B id
+# NC-92 also fails D105-PR02-NULL-STAMPED-ROW-01: [NULL_STAMPED_ROW_RETURNED] safe: ["PA1","PA2","PCONF","PGRANT","PNULL"], legacy: ["PA1","PA2","PGRANT","PNULL"]

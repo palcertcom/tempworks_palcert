@@ -18,14 +18,8 @@ import { useValidationErrors } from '../../../i18n/useValidationErrors';
 import { FieldError } from '../../components/ui/field-error';
 import { ValidationSummary } from '../../components/ui/validation-summary';
 import { DateInput } from '../../components/ui/date-input';
+import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
 
-const API_BASE = import.meta.env.VITE_API_URL?.replace('/api/v1', '') || 'http://localhost:3000';
-
-function resolvePhotoUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (url.startsWith('http')) return url;
-  return `${API_BASE}${url}`;
-}
 
 export function EditEmployee() {
   const { t } = useTranslation('pages');
@@ -66,7 +60,11 @@ export function EditEmployee() {
     ]).then(([emp, agencyResult, jt]) => {
       setAgencies((agencyResult as any)?.data ?? []);
       setJobTypes(Array.isArray(jt) ? jt.filter((j: any) => j.isActive !== false) : []);
-      setCurrentPhotoUrl(emp.photoUrl ?? null);
+      // Phase 1.2 (BD-46): the photo is private — fetched with the session.
+      setCurrentPhotoUrl(null);
+      if ((emp as any).hasPhoto ?? emp.photoUrl) {
+        getProtectedImageUrl({ kind: 'employee', id: id! }).then((u) => { if (u) setCurrentPhotoUrl(u); });
+      }
       setForm({
         firstName: emp.firstName ?? '',
         lastName: emp.lastName ?? '',
@@ -139,7 +137,9 @@ export function EditEmployee() {
         postalCode: form.postalCode,
         status: form.status,
         agencyId:  form.agencyId  || undefined,
-        jobTypeId: form.jobTypeId || undefined,
+        // Phase 3 (TW-013): choosing "no category" clears it (null), so the
+        // employee can be found under No Category.
+        jobTypeId: form.jobTypeId || null,
         licenseNumber: form.licenseNumber || undefined,
         licenseCategory: form.licenseCategory || undefined,
         yearsExperience: form.yearsExperience ? parseInt(form.yearsExperience, 10) : undefined,
@@ -156,8 +156,9 @@ export function EditEmployee() {
       if (photoFile) {
         setUploadingPhoto(true);
         try {
-          const updated = await employeesApi.uploadPhoto(id!, photoFile);
-          setCurrentPhotoUrl(updated.photoUrl ?? null);
+          await employeesApi.uploadPhoto(id!, photoFile);
+          invalidateProtectedImage({ kind: 'employee', id: id! });
+          setCurrentPhotoUrl(await getProtectedImageUrl({ kind: 'employee', id: id! }));
         } catch (photoErr: any) {
           toast.error(t('employees.edit.photoUploadFailed', { error: apiError(photoErr) }));
           setSubmitting(false);
@@ -190,7 +191,7 @@ export function EditEmployee() {
     );
   }
 
-  const displayPhoto = photoPreview ?? resolvePhotoUrl(currentPhotoUrl);
+  const displayPhoto = photoPreview ?? currentPhotoUrl;
 
   return (
     <div className="space-y-6">

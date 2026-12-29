@@ -11,25 +11,24 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginV2Dto } from './dto/login-v2.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { SwitchTenantDto, TwoFactorResendDto, TwoFactorVerifyDto } from './dto/session.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ActivateAccountDto, ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Public } from '../common/decorators/public.decorator';
+import { TenantIndependent } from './decorators/tenant-independent.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private authService: AuthService,
-    private jwtService: JwtService,
-  ) {}
+  constructor(private authService: AuthService) {}
 
   // ---------------------------------------------------------------------------
   // Login — now accepts optional agencyId
@@ -40,7 +39,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiResponse({ status: 200, description: 'Returns JWT tokens and user info' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  login(@Body() loginDto: LoginDto & { agencyId?: string; company?: string }, @Req() req: any) {
+  login(@Body() loginDto: LoginDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     // Phase 3.13 — when TENANT_LOGIN_REQUIRED=true the legacy endpoint
     // requires `company` and routes to the tenant-aware path so frontends
@@ -58,7 +57,9 @@ export class AuthController {
         ip,
       );
     }
-    return this.authService.login(loginDto, ip);
+    // Phase 1.1-A (SEC-01): only email/password/agency pin are passed on;
+    // the session tenant is resolved server-side.
+    return this.authService.login({ email: loginDto.email, password: loginDto.password, agencyId: loginDto.agencyId }, ip);
   }
 
   // Phase 3.13 — tenant-aware login. ALWAYS requires `company`, regardless
@@ -77,20 +78,22 @@ export class AuthController {
   // Phase 3.17 — re-issue a JWT bound to a different tenant the user
   // has an ACTIVE membership in. Requires a valid current session.
   // @tenant-reviewed: phase317-multi-tenant-login
+  @TenantIndependent()
   @Post('switch-tenant')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Switch the active tenant for the current session' })
   @ApiResponse({ status: 200, description: 'New access + refresh tokens bound to the target tenant' })
-  switchTenant(@Body() body: { tenantId: string }, @Req() req: any) {
+  switchTenant(@Body() body: SwitchTenantDto, @Req() req: any) {
     const userId = req?.user?.id ?? req?.user?.sub;
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
-    return this.authService.switchTenant(userId, body.tenantId, ip);
+    return this.authService.switchTenant(userId, body.tenantId, ip, req?.user?.sessionId);
   }
 
   // ---------------------------------------------------------------------------
   // Logout
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -101,7 +104,8 @@ export class AuthController {
     // through so the LOGOUT audit row scopes to the same tenant that the
     // matching LOGIN row used — otherwise rint-solutions sessions
     // were recorded against the user's primary (tempworks) tenant.
-    return this.authService.logout(userId, ip, req.user?.tenantId ?? null);
+    // Phase 1.1-B (REV-024): only the session that sent the request ends.
+    return this.authService.logout(userId, ip, req.user?.tenantId ?? null, req.user?.sessionId);
   }
 
   // ---------------------------------------------------------------------------
@@ -111,29 +115,37 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
-  async refresh(@Body() dto: RefreshTokenDto) {
-    const decoded = this.jwtService.decode(dto.refreshToken) as any;
-    if (!decoded?.sub) throw new UnauthorizedException({ code: 'AUTH.INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' });
-    return this.authService.refreshTokens(decoded.sub, dto.refreshToken);
+  refresh(@Body() dto: RefreshTokenDto, @Req() req: any) {
+    // Phase 1.1-A (SEC-27): the token is verified cryptographically inside
+    // refreshTokens before any claim is used; nothing is decoded here.
+    const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
+    return this.authService.refreshTokens(dto.refreshToken, ip);
   }
 
   // ---------------------------------------------------------------------------
   // Get current user
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user profile' })
   getMe(@CurrentUser() caller: any) {
     // Phase 3.17 — pass the JWT-stamped tenantId so /auth/me can mark
     // which membership is currently active in the topbar switcher.
-    return this.authService.getMe(caller?.id, { activeTenantId: caller?.tenantId });
+    // Phase 1.2 (BD-05): the role and permissions reported are those held in
+    // the selected tenant (JwtStrategy), never a role held in another tenant.
+    return this.authService.getMe(caller?.id, {
+      activeTenantId: caller?.tenantId,
+      tenantRole: { roleId: caller?.roleId ?? null, roleName: caller?.role ?? '', roleSource: caller?.roleSource },
+    });
   }
 
   // ---------------------------------------------------------------------------
   // Change password
   // ---------------------------------------------------------------------------
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -144,7 +156,9 @@ export class AuthController {
     @Req() req: any,
   ) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
-    return this.authService.changePassword(userId, dto.currentPassword, dto.newPassword, ip);
+    return this.authService.changePassword(userId, dto.currentPassword, dto.newPassword, ip, {
+      tenantId: req.user?.tenantId, membershipId: req.user?.membershipId,
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -155,7 +169,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete login by submitting the emailed 2FA code' })
   verifyTwoFactor(
-    @Body() dto: { challengeId: string; code: string },
+    @Body() dto: TwoFactorVerifyDto,
     @Req() req: any,
   ) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
@@ -166,12 +180,13 @@ export class AuthController {
   @Post('2fa/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Re-send the 2FA code for an existing challenge' })
-  resendTwoFactor(@Body() dto: { challengeId: string }, @Req() req: any) {
+  resendTwoFactor(@Body() dto: TwoFactorResendDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     return this.authService.resendTwoFactor(dto.challengeId, ip);
   }
 
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('2fa/enable')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -182,6 +197,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @TenantIndependent()
   @Post('2fa/disable')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -200,7 +216,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Activate account using email token and set password' })
   @ApiResponse({ status: 200, description: 'Account activated, returns JWT tokens' })
   @ApiResponse({ status: 400, description: 'Invalid or expired activation token' })
-  activateAccount(@Body() dto: { token: string; password: string }) {
+  activateAccount(@Body() dto: ActivateAccountDto) {
     return this.authService.activateAccount(dto.token, dto.password);
   }
 
@@ -224,7 +240,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Reset password using email token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
   @ApiResponse({ status: 400, description: 'Invalid or expired reset token' })
-  resetPassword(@Body() dto: { token: string; newPassword: string }, @Req() req: any) {
+  resetPassword(@Body() dto: ResetPasswordDto, @Req() req: any) {
     const ip = req.headers['x-forwarded-for'] || req.ip || 'unknown';
     return this.authService.resetPassword(dto.token, dto.newPassword, ip);
   }

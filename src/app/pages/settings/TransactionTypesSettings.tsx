@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { settingsApi } from '../../services/api';
+import { settingsApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -19,6 +19,7 @@ import { Switch } from '../../components/ui/switch';
 import { ArrowLeft, Plus, Pencil, Trash2, CheckCircle, XCircle, DollarSign, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePermissions } from '../../hooks/usePermissions';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
 
 type TxType = {
   id: string;
@@ -30,7 +31,13 @@ type TxType = {
 export function TransactionTypesSettings() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const perms = usePermissions();
+  // Phase 7A (E3): these types are one platform-wide list (no tenant
+  // column); changing them is platform-operator only (server: PlatformOnly).
+  const platformManaged = hasPlatformLevel(getCurrentUser(), 'OPERATOR');
+  const canCreate = (m: string) => platformManaged && perms.canCreate(m as any);
+  const canEdit = (m: string) => platformManaged && perms.canEdit(m as any);
+  const canDelete = (m: string) => platformManaged && perms.canDelete(m as any);
   const [items, setItems] = useState<TxType[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

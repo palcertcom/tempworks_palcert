@@ -9,6 +9,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { LanguageProvider } from '../i18n/LanguageContext';
 import { useBranding } from './hooks/useBranding';
 import { resolveAssetUrl } from './services/api';
+import { PilotBadge } from './components/PilotBadge';
 
 function FaviconSync() {
   const branding = useBranding();
@@ -34,6 +35,7 @@ export default function App() {
             <RouterProvider router={router} />
             <Toaster />
             <ConfirmDialogHost />
+            <PilotBadge />
           </TenantSyncProvider>
         </AuthProvider>
       </LanguageProvider>

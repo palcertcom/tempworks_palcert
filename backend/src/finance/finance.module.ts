@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { FinanceService } from './finance.service';
+import { BulkFinancialService } from './bulk-financial.service';
 import { FinanceController } from './finance.controller';
+import { PlatformFinancialReviewController } from './platform-financial-review.controller';
+import { PlatformFinancialReviewService } from './platform-financial-review.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FeatureFlagsModule } from '../saas/feature-flags/feature-flags.module';
 import { TenantPrismaService } from '../saas/prisma/tenant-prisma.service';
@@ -19,8 +22,9 @@ import { TenantAuditLogModule } from '../saas/audit/tenant-audit-log.module';
 // common/storage/multer.config.ts.
 @Module({
   imports: [NotificationsModule, FeatureFlagsModule, TenantAuditLogModule],
-  controllers: [FinanceController],
-  providers: [FinanceService, TenantPrismaService, PilotPrismaAccessor],
+  // Phase 2B (doc 107 §5): the independent platform financial review (read-only).
+  controllers: [FinanceController, PlatformFinancialReviewController],
+  providers: [FinanceService, BulkFinancialService, TenantPrismaService, PilotPrismaAccessor, PlatformFinancialReviewService],
   exports: [FinanceService],
 })
 export class FinanceModule {}

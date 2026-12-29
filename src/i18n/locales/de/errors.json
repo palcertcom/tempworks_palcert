@@ -20,7 +20,9 @@
     "forbidden": "Sie haben keine Berechtigung für diese Aktion.",
     "unauthorized": "Bitte melden Sie sich an, um fortzufahren.",
     "UNPROCESSABLE": "The request could not be processed.",
-    "FILE_REQUIRED": "No file uploaded."
+    "FILE_REQUIRED": "No file uploaded.",
+    "REFERENCED_RECORDS": "Diese Änderung steht im Konflikt mit verknüpften Datensätzen: Andere Datensätze hängen noch von diesem ab, oder ein referenzierter Datensatz existiert nicht mehr. Es wurde nichts geändert.",
+    "DESTRUCTIVE_OPERATIONS_FROZEN": "Endgültiges Löschen und Datenbankbereinigung sind vom Systemadministrator vorübergehend deaktiviert."
   },
   "auth": {
     "INVALID_CREDENTIALS": "Ungültige E-Mail oder Passwort.",
@@ -45,7 +47,19 @@
     "PASSWORD_NEEDS_LOWERCASE": "Password must contain at least one lowercase letter.",
     "PASSWORD_NEEDS_DIGIT": "Password must contain at least one digit.",
     "PASSWORD_NEEDS_SPECIAL": "Password must contain at least one special character.",
-    "USER_NOT_FOUND": "User not found."
+    "USER_NOT_FOUND": "User not found.",
+    "PRINCIPAL_REQUIRED": "Bitte melden Sie sich an, um fortzufahren.",
+    "PLATFORM_ADMIN_REQUIRED": "Für diese Aktion sind Plattform-Administratorrechte erforderlich.",
+    "TENANT_ACCESS_REVOKED": "Ihr Zugriff auf diese Organisation ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+    "CAPABILITY_REVOKED": "Sie sind nicht mehr berechtigt, diese Aktion auszuführen.",
+    "SESSION_CHANGED": "Ihre Sitzung hat sich geändert (An- oder Abmeldung oder Mandantenwechsel in einem anderen Fenster). Die Anfrage wurde nicht erneut gesendet; bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "DB_UNAVAILABLE": "Der Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es in Kürze erneut.",
+    "INVALID_TOKEN": "Ihre Anmeldung ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+    "PASSWORD_CHANGE_CONFLICT": "Das Passwort wurde durch eine andere Anfrage geändert. Bitte melden Sie sich erneut an.",
+    "PLATFORM_AUTHORITY_REVOKED": "Ihre Plattform-Administratorrechte haben sich geändert. Diese Aktion ist nicht mehr erlaubt.",
+    "SESSION_ENDED": "Ihre Sitzung wurde beendet. Bitte melden Sie sich erneut an.",
+    "TENANT_MEMBERSHIP_REQUIRED": "Sie haben keine aktive Mitgliedschaft in dieser Organisation mehr.",
+    "TWO_FACTOR_RESEND_LIMIT": "Zu viele Bestätigungscodes angefordert. Bitte warten Sie und melden Sie sich erneut an."
   },
   "validation": {
     "required": "Dieses Feld ist erforderlich.",
@@ -101,7 +115,13 @@
     "SYSTEM_ADMIN_ONLY_DELETE": "Only System Admins can delete System Admin users.",
     "PROFILE_LOCKED_EDIT": "This user has been approved by Tempworks. Ask a System Administrator to enable edits for this user.",
     "PROFILE_LOCKED_DELETE": "This user has been approved by Tempworks. Ask a System Administrator to enable deletion for this user.",
-    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found."
+    "PERMISSION_OVERRIDE_NOT_FOUND": "Permission override not found.",
+    "AGENCY_REQUIRED": "Wählen Sie die Agentur, zu der der neue Benutzer gehört.",
+    "IMPORT_ROW_FAILED": "Diese Zeile konnte nicht importiert werden.",
+    "ROLE_INVALID": "Eine gültige Rolle ist erforderlich.",
+    "TARGET_TENANT_REQUIRED": "Wählen Sie die Agentur (und damit das Unternehmen) des neuen Benutzers.",
+    "TARGET_TENANT_UNRESOLVED": "Das Unternehmen des neuen Benutzers konnte nicht ermittelt werden oder ist nicht aktiv.",
+    "TENANT_CONFLICT": "Das Unternehmen passt nicht zur ausgewählten Agentur."
   },
   "applicant": {
     "NOT_FOUND": "Applicant not found.",
@@ -122,7 +142,25 @@
     "DELETE_REQUEST_PENDING": "A delete request for this candidate is already pending review.",
     "DELETE_REQUEST_NOT_FOUND": "Delete request not found.",
     "DELETE_REQUEST_REVIEWED": "This request has already been reviewed.",
-    "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten."
+    "JOB_AD_TENANT_MISMATCH": "Diese Stellenanzeige gehört zu einem anderen Mandanten.",
+    "BULK_DELETE_NOT_PERMITTED": "Sie dürfen diese Bewerber nicht löschen.",
+    "CONVERT_MISSING_EMERGENCY_CONTACT": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Notfallkontakt (Name und Telefonnummer) erforderlich. Es wurde nichts geändert.",
+    "CONVERT_MISSING_NATIONALITY": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist eine Staatsangehörigkeit erforderlich. Ergänzen Sie sie im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
+    "CONVERT_MISSING_DATE_OF_BIRTH": "Für die Umwandlung dieses Kandidaten in einen Mitarbeiter ist ein Geburtsdatum erforderlich. Ergänzen Sie es im Kandidatenprofil und versuchen Sie es erneut. Es wurde nichts geändert.",
+    "ALREADY_CONVERTED": "Dieser Kandidat wurde bereits umgewandelt oder ist nicht mehr verfügbar.",
+    "CONVERT_INVALID_DATE_OF_BIRTH": "Das Geburtsdatum ist kein gültiges vergangenes Datum. Korrigieren Sie es vor der Umwandlung in einen Mitarbeiter.",
+    "CONVERT_TENANT_CONFLICT": "Dieser Datensatz ist mehr als einem Unternehmen zugeordnet. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung.",
+    "CONVERT_TENANT_UNRESOLVED": "Das Unternehmen dieses Datensatzes konnte nicht ermittelt werden. Die Umwandlung wurde abgelehnt.",
+    "CONVERT_STATE_CHANGED": "Der Kandidat wurde während der Umwandlung geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "CONVERT_INVALID_AGENCY": "Die Agentur des Kandidaten gehört nicht zu diesem Unternehmen. Die Umwandlung wurde abgelehnt.",
+    "CONVERT_FOREIGN_RECORDS": "Einige diesem Kandidaten zugeordnete Datensätze gehören zu einem anderen Unternehmen. Die Umwandlung wurde abgelehnt; bitten Sie einen Plattformadministrator um Prüfung.",
+    "BULK_ASSIGN_AGENCY_REQUIRED": "Wählen Sie eine Agentur für die Sammelzuweisung.",
+    "CONVERT_MISSING_ADDRESS": "Der Kandidat benötigt vor der Umwandlung in einen Mitarbeiter eine Adresse.",
+    "OWNER_NOT_FOUND": "Der Kandidat wurde nicht gefunden.",
+    "PUBLIC_SUBMIT_AGENCY_NOT_FOUND": "Dieser Bewerbungslink ist nicht mehr gültig.",
+    "PUBLIC_SUBMIT_NO_TENANT": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur.",
+    "PUBLIC_SUBMIT_TENANT_MISMATCH": "Dieser Bewerbungslink ist nicht korrekt eingerichtet. Bitte wenden Sie sich an die Agentur.",
+    "DELETE_REQUEST_SELF_REVIEW": "Sie können einen von Ihnen selbst gestellten Löschantrag nicht prüfen."
   },
   "document": {
     "NOT_FOUND": "Document not found.",
@@ -135,7 +173,34 @@
     "FILE_TOO_LARGE": "File is too large.",
     "UNSUPPORTED_TYPE": "Unsupported file type.",
     "EXPIRED": "Document has expired.",
-    "REJECTION_REASON_REQUIRED": "A rejection reason is required."
+    "REJECTION_REASON_REQUIRED": "A rejection reason is required.",
+    "FIELD_NOT_EDITABLE": "Diese Felder können hier nicht geändert werden: {{fields}}.",
+    "FILE_UNAVAILABLE": "Die Dokumentdatei ist nicht verfügbar.",
+    "STATE_CHANGED": "Das Dokument wurde zwischenzeitlich geändert. Bitte neu laden und erneut versuchen.",
+    "NOT_DELETED": "Nur ein gelöschtes Dokument kann wiederhergestellt oder endgültig gelöscht werden.",
+    "ENTITY_NOT_FOUND": "Der Datensatz, zu dem dieses Dokument gehört, wurde nicht gefunden.",
+    "ENTITY_TYPE_INVALID": "Dieser Datensatztyp kann keine Dokumente enthalten.",
+    "ACTION_NOT_PERMITTED": "Sie sind nicht berechtigt, diese Dokumentaktion auszuführen.",
+    "BULK_TOO_MANY_FILES": "Es können höchstens {{max}} Dokumente in einem Archiv heruntergeladen werden.",
+    "BULK_BUSY": "Ein anderes Archiv wird gerade erstellt. Bitte versuchen Sie es gleich erneut.",
+    "BULK_TOO_LARGE": "Die ausgewählten Dokumente sind für ein Archiv zu groß. Wählen Sie weniger Dokumente aus.",
+    "BULK_FILE_TOO_LARGE": "Ein ausgewähltes Dokument ist für ein Archiv zu groß. Laden Sie es einzeln herunter.",
+    "BULK_CANCELLED": "Der Archiv-Download wurde abgebrochen.",
+    "BULK_TIMEOUT": "Die Erstellung des Archivs hat zu lange gedauert. Wählen Sie weniger Dokumente aus.",
+    "PUBLIC_UPLOAD_NOT_AUTHORIZED": "Dieser Upload ist für die Bewerbung nicht autorisiert. Bitte senden Sie die Bewerbung erneut.",
+    "PUBLIC_UPLOAD_LIMIT": "Das Upload-Limit für diese Bewerbung ist erreicht.",
+    "CONTENT_TYPE_MISMATCH": "Der Dateiinhalt entspricht keinem zulässigen Dateityp.",
+    "PUBLIC_PHOTO_ALREADY_SET": "Das Bewerbungsfoto wurde bereits hochgeladen.",
+    "SEARCH_TOO_BROAD": "Die Suche trifft auf zu viele Personen zu. Bitte geben Sie mehr vom Namen ein.",
+    "REVERT_NOT_ALLOWED": "Nur ein geprüftes oder abgelehntes, nicht archiviertes Dokument kann zurückgesetzt werden.",
+    "REVERT_REASON_REQUIRED": "Für das Zurücksetzen eines Dokuments ist eine Begründung erforderlich.",
+    "FILTER_TOO_BROAD": "Zu viele Kandidaten entsprechen diesem Filter. Bitte schränken Sie die Mandantenauswahl ein.",
+    "RESTORE_SUPERSEDED": "Ein anderes Dokument dieser Erneuerungskette ist aktiv. Archivieren Sie es zuerst und stellen Sie dann dieses Dokument wieder her.",
+    "MUTE_REASON_REQUIRED": "Geben Sie einen Grund (bis zu 500 Zeichen) an, um die Benachrichtigungen für dieses Dokument stummzuschalten.",
+    "MUTE_NOT_ACTIVE": "Nur ein aktives Dokument kann stummgeschaltet werden. Archivierte und gelöschte Dokumente senden keine Erinnerungen.",
+    "FILE_MISSING": "Dieses Dokument hat keine Datei.",
+    "RENEWAL_FILE_REQUIRED": "Für die Verlängerung ist eine neue Dokumentdatei erforderlich.",
+    "USER_REQUIRED": "Für diesen Vorgang ist ein angemeldeter Benutzer erforderlich."
   },
   "workflow": {
     "NOT_FOUND": "Workflow not found.",
@@ -159,17 +224,262 @@
     "APPROVAL_NOT_REQUIRED": "This stage does not require approval.",
     "APPROVAL_PENDING": "Stage \"{{stageName}}\" is awaiting approval. {{approved}} of {{required}} required approver(s) have approved.",
     "RESPONSIBLE_ONLY": "Only the responsible users assigned to \"{{stageName}}\" may advance the candidate.",
-    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage."
+    "NOT_AN_APPROVER": "You are not an approver for \"{{stageName}}\". Only assigned approvers may approve this stage.",
+    "GLOBAL_TEMPLATE_READ_ONLY": "Globale Workflow-Vorlagen können nur von einem Plattform-Administrator geändert werden.",
+    "USER_NOT_TENANT_MEMBER": "Alle zugewiesenen Benutzer müssen aktive Mitglieder der Organisation des Workflows sein.",
+    "TENANT_MISMATCH": "Kandidat und Workflow gehören zu unterschiedlichen Organisationen.",
+    "ASSIGNMENT_NOT_ACTIVE": "Nur eine aktive Workflow-Zuweisung kann weitergeführt werden.",
+    "STAGE_INACTIVE": "Die ausgewählte Phase ist inaktiv.",
+    "INVALID_PROGRESS_STATUS": "Der Phasenstatus ist ungültig.",
+    "ASSIGNMENT_HAS_OPEN_STAGE": "Der Kandidat befindet sich bereits in einer anderen Phase dieses Workflows.",
+    "PROGRESS_NOT_OPEN": "Diese Phase ist für den Kandidaten bereits abgeschlossen.",
+    "APPROVER_NOT_TENANT_MEMBER": "Nur ein Mitglied der Organisation des Kandidaten darf diese Phase genehmigen.",
+    "ASSIGNMENT_HAS_UNMIGRATABLE_NOTES": "Diese Workflow-Zuweisung enthält historische Phasennotizen ohne Autor. Sie kann nicht entfernt werden, ohne diese zu verlieren.",
+    "STAGE_HAS_NO_ELIGIBLE_APPROVERS": "Die Phase \"{{stageName}}\" erfordert eine Genehmigung, hat aber keinen berechtigten Genehmiger. Sie kann erst abgeschlossen werden, wenn ein Genehmiger festgelegt ist.",
+    "REQUIRED_DOCUMENTS_MISSING": "Die Phase \"{{stageName}}\" kann nicht abgeschlossen werden: {{count}} Pflichtdokument(e) sind nicht verifiziert ({{documents}}).",
+    "STAGE_SKIP_NOT_ALLOWED": "Phasen können nicht übersprungen werden: \"{{stageName}}\" muss zuerst abgeschlossen werden.",
+    "STAGE_NOT_OPEN": "Der Kandidat befindet sich nicht mehr in dieser Phase. Aktualisieren Sie das Board und versuchen Sie es erneut.",
+    "ASSIGNMENT_ATTRIBUTION_CONFLICT": "Diese Workflow-Zuweisung ist mehr als einem Unternehmen zugeordnet und kann nicht geändert werden.",
+    "ASSIGNMENT_HAS_CONFLICTING_NOTES": "Diese Zuweisung hat Notizen, die mehr als einem Unternehmen zugeordnet sind. Sie kann erst nach deren Prüfung entfernt werden.",
+    "REQUIRED_DOCUMENTS_CONFIG_INVALID": "Die Konfiguration der erforderlichen Dokumente für diese Phase ist ungültig. Die Phase kann erst abgeschlossen werden, wenn ein Administrator sie korrigiert.",
+    "VISA_ENTITY_TYPE_INVALID": "Visaverfahren können nur mit einem Mitarbeiter oder Kandidaten verknüpft werden.",
+    "PERSON_MISSING": "Dieser Workflow-Eintrag gehört zu einer Person, die nicht mehr existiert. Er bleibt als historischer Eintrag erhalten und kann nicht geändert werden."
   },
   "employee": {
     "NOT_FOUND": "Employee not found.",
-    "EMAIL_EXISTS": "An employee with email {{email}} already exists."
+    "EMAIL_EXISTS": "An employee with email {{email}} already exists.",
+    "STATUS_INVALID": "Der ausgewählte Mitarbeiterstatus ist ungültig.",
+    "DATE_INVALID": "Der Datumsfilter ist ungültig. Verwenden Sie ein Datum im Format JJJJ-MM-TT.",
+    "JOB_CATEGORY_INVALID": "Unbekannte Jobkategorie.",
+    "PERMANENT_DELETE_PROTECTED_HISTORY": "Dieser Mitarbeiter kann nicht endgültig gelöscht werden, da historische Datensätze vorhanden sind (Anwesenheit: {{attendance}}, Verträge: {{contracts}}, Finanzen: {{financial}}). Archivieren oder löschen Sie den Mitarbeiter stattdessen vorläufig."
   },
   "agency": {
-    "NOT_FOUND": "Agency not found."
+    "NOT_FOUND": "Agency not found.",
+    "BULK_ASSIGN_TENANT_FORBIDDEN": "Sie können Datensätze keiner Agentur einer anderen Organisation zuweisen.",
+    "BULK_ASSIGN_TENANT_MISSING": "Die ausgewählte Agentur gehört zu keiner Organisation.",
+    "CROSS_TENANT": "Diese Agentur gehört zu einer anderen Organisation."
   },
   "job_ad": {
     "NOT_FOUND": "Diese Stellenanzeige ist nicht mehr verfügbar.",
     "NOT_OPEN": "Diese Stellenanzeige nimmt keine Bewerbungen an."
+  },
+  "contract": {
+    "DOCUMENT_NOT_LINKABLE": "Das ausgewählte Dokument gehört nicht zu diesem Mitarbeiter.",
+    "TERMINATION_TYPE_REQUIRED": "Wählen Sie einen Dokumenttyp für das Kündigungsdokument – es ist kein Kündigungstyp konfiguriert.",
+    "TERMINATION_TYPE_INVALID": "Der Dokumenttyp der Kündigung muss ein aktiver Typ sein, der kein Vertragstyp ist.",
+    "END_BEFORE_START": "Das Enddatum darf nicht vor dem Vertragsbeginn liegen.",
+    "TERMINATION_ALREADY_RECORDED": "Für diesen Vertrag ist bereits ein Kündigungsdokument erfasst.",
+    "DOCUMENT_IS_TERMINATION": "Das Kündigungsdokument kann nicht als Vertragsdokument verknüpft werden.",
+    "TERMINATION_DOCUMENT_CONFLICT": "Vertragsdokument und Kündigungsdokument müssen unterschiedliche Dokumente sein."
+  },
+  "compliance": {
+    "ALERT_NOT_FOUND": "Compliance-Warnung nicht gefunden."
+  },
+  "file": {
+    "NOT_FOUND": "Datei nicht gefunden."
+  },
+  "tenant": {
+    "MUTATION_TENANT_REQUIRED": "Wählen Sie einen Mandanten aus, bevor Sie Datensätze anlegen.",
+    "SELECTION_NOT_AUTHORIZED": "Der ausgewählte Mandant liegt außerhalb der Mandanten, für die Sie berechtigt sind.",
+    "ASSOCIATION_REQUIRED": "Ihr Konto ist keiner Organisation zugeordnet. Bitten Sie einen Administrator, Sie hinzuzufügen.",
+    "AGGREGATE_NOT_SUPPORTED": "Diese Ansicht kann nicht mehrere Mandanten kombinieren. Wählen Sie einen Mandanten.",
+    "DOMAIN_TAKEN": "Diese Domain wird bereits von einer anderen Organisation verwendet.",
+    "HAS_ACTIVE_MEMBERS": "Diese Organisation hat noch aktive Mitglieder.",
+    "LEVEL_TOO_LOW": "Ihre Administratorstufe erlaubt diese Aktion nicht.",
+    "MEMBERSHIP_NOT_FOUND": "Die Mitgliedschaft wurde nicht gefunden.",
+    "MISSING_ACTOR": "Bitte melden Sie sich an, um fortzufahren.",
+    "NOT_A_MEMBER": "Sie sind kein Mitglied dieser Organisation.",
+    "NOT_FOUND": "Die Organisation wurde nicht gefunden.",
+    "NOT_PLATFORM_ADMIN": "Nur ein Plattform-Administrator kann dies tun.",
+    "NOT_PLATFORM_ADMIN_OR_TENANT_ADMIN": "Nur ein Plattform- oder Organisationsadministrator kann dies tun.",
+    "READ_ONLY": "Diese Organisation ist schreibgeschützt.",
+    "SELF_REVOKE_FORBIDDEN": "Sie können Ihre eigene Mitgliedschaft nicht entfernen.",
+    "SLUG_IMMUTABLE_BELOW_SUPER": "Nur ein Super-Plattform-Administrator kann die Organisationsadresse ändern.",
+    "SLUG_INVALID": "Die Organisationsadresse darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+    "SLUG_TAKEN": "Diese Organisationsadresse ist bereits vergeben.",
+    "SUPER_REVOKE_REQUIRES_SUPER": "Nur ein Super-Plattform-Administrator kann einem Super-Administrator Rechte entziehen.",
+    "LAST_ADMINISTRATOR": "Das Unternehmen muss mindestens einen aktiven Systemadministrator behalten.",
+    "ROLE_ASSIGNMENT_FORBIDDEN": "Sie dürfen diese Rolle nicht zuweisen.",
+    "SELF_MODIFICATION_FORBIDDEN": "Sie können Ihre eigene Mitgliedschaft oder Rolle nicht ändern.",
+    "SUPER_ROLE_CHANGE_REQUIRES_SUPER": "Nur ein Plattform-Superadministrator kann dieses Mitglied ändern."
+  },
+  "image": {
+    "NOT_FOUND": "Das Bild ist nicht verfügbar."
+  },
+  "log": {
+    "NOT_FOUND": "Der Protokolleintrag wurde nicht gefunden."
+  },
+  "note": {
+    "NOT_FOUND": "Die Notiz wurde nicht gefunden.",
+    "OWNER_NOT_FOUND": "Das Profil wurde nicht gefunden.",
+    "ATTACHMENT_NOT_FOUND": "Der Anhang wurde nicht gefunden.",
+    "ACTION_NOT_PERMITTED": "Sie dürfen Notizen zu diesem Profil nicht ändern.",
+    "AUTHOR_OR_ADMIN_REQUIRED": "Nur der Autor dieser Notiz oder ein Administrator der zuständigen Organisation kann sie ändern.",
+    "CHANGED": "Die Notiz wurde von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut."
+  },
+  "attendance": {
+    "CALLER_REQUIRED": "Änderungen an der Anwesenheit erfordern einen angemeldeten Benutzer.",
+    "DATE_INVALID": "Das Datum ist kein gültiges Kalenderdatum (JJJJ-MM-TT).",
+    "PERIOD_LOCKED": "Die Abrechnungsperiode {{month}}/{{year}} ist gesperrt.",
+    "PERIOD_ALREADY_LOCKED": "Die Abrechnungsperiode {{month}}/{{year}} ist bereits gesperrt.",
+    "LOCK_STATE_UNAVAILABLE": "Der Sperrstatus der Abrechnung konnte nicht geprüft werden, daher wurde die Änderung nicht gespeichert. Bitte versuchen Sie es erneut.",
+    "LOCK_TENANT_REQUIRED": "Wählen Sie eine Organisation aus, bevor Sie Abrechnungssperren verwalten.",
+    "LOCK_OWNER_UNRESOLVED": "Die Organisation des Mitarbeiters ist nicht eindeutig bestimmbar, daher kann die Periode nicht gesperrt werden. Wenden Sie sich an einen Administrator.",
+    "LOCK_NOT_FOUND": "Die Abrechnungssperre wurde nicht gefunden.",
+    "EMPLOYEE_CHANGED": "Der Mitarbeiter wurde während des Speicherns geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "EMPLOYEE_REQUIRED": "Ein Mitarbeiter ist erforderlich.",
+    "YEAR_INVALID": "Das Jahr ist ungültig.",
+    "MONTH_INVALID": "Der Monat muss zwischen 1 und 12 liegen.",
+    "HISTORICAL_RECORD_LOCK_UNVERIFIABLE": "Dieser historische Anwesenheitseintrag kann keinem Mitarbeiter oder keiner Organisation zugeordnet werden und kann daher nicht geändert werden."
+  },
+  "company_profile": {
+    "INVALID_FIELD": "Ein Feld des Firmenprofils hat einen ungültigen Wert.",
+    "NOT_FOUND": "Firmenprofil nicht gefunden."
+  },
+  "notification": {
+    "PREFERENCE_INVALID": "Die Benachrichtigungseinstellungen enthalten einen ungültigen Wert."
+  },
+  "report": {
+    "SOURCE_NOT_TENANT_SCOPED": "Diese Datenquelle kann nicht auf Ihren Mandanten beschränkt werden und ist nicht verfügbar.",
+    "TENANT_REQUIRED": "Wählen Sie einen Mandanten, bevor Sie Berichte ausführen.",
+    "COLUMNS_EMPTY": "Wählen Sie mindestens eine Spalte aus.",
+    "DATA_SOURCE_REQUIRED": "Wählen Sie eine Datenquelle aus.",
+    "NOT_FOUND": "Der Bericht wurde nicht gefunden.",
+    "SHARE_CROSS_TENANT": "Berichte können nur innerhalb Ihrer Organisation geteilt werden.",
+    "SHARE_USER_NOT_FOUND": "Der Benutzer wurde nicht gefunden.",
+    "SHARE_USER_REQUIRED": "Wählen Sie einen Benutzer zum Teilen aus.",
+    "SOURCE_FORBIDDEN": "Sie haben keinen Zugriff auf diese Datenquelle.",
+    "TENANT_CONTEXT_REQUIRED": "Wählen Sie eine Organisation aus, bevor Sie diesen Bericht ausführen.",
+    "TENANT_SAFE_SOURCE_DISABLED": "Diese Datenquelle ist für Berichte nicht verfügbar.",
+    "GROUPING_INVALID": "In einem gruppierten Bericht oder einer Zusammenfassung muss jede Spalte gruppiert oder aggregiert sein. Ändern Sie die Spalte „{{column}}“.",
+    "SORT_NOT_GROUPED": "Ein gruppierter Bericht oder eine Zusammenfassung kann nur nach einer gruppierten oder aggregierten Spalte sortiert werden. Ändern Sie die Sortierung nach „{{column}}“.",
+    "AGGREGATION_INVALID": "Die Spalte „{{column}}“ hat eine nicht unterstützte Aggregation.",
+    "TENANT_SAFE_GROUPING_UNSUPPORTED": "Gruppieren Sie Beträge nach Währung oder filtern Sie nach einer Währung. Ohne Währungsfeld ist für Beträge nur COUNT verfügbar.",
+    "COLUMN_UNKNOWN": "Die Spalte „{{column}}“ ist für diese Datenquelle nicht verfügbar. Entfernen Sie sie aus dem Bericht.",
+    "FILTER_FIELD_UNKNOWN": "Das Filterfeld „{{field}}“ ist für diese Datenquelle nicht verfügbar. Entfernen oder ändern Sie den Filter.",
+    "FILTER_OPERATOR_UNSUPPORTED": "Der Filter für „{{field}}“ verwendet einen nicht unterstützten Operator. Ändern Sie den Filter.",
+    "FILTER_VALUE_INVALID": "Der Filter für „{{field}}“ hat einen ungültigen Wert. Ändern Sie den Filter."
+  },
+  "procurement": {
+    "OWNER_TYPE_INVALID": "Die Beschaffung kann nur für einen Kandidaten oder einen Mitarbeiter verfolgt werden.",
+    "OWNER_REQUIRED": "Wählen Sie den Kandidaten oder Mitarbeiter aus.",
+    "DOCUMENT_TYPE_NOT_FOUND": "Dokumenttyp nicht gefunden.",
+    "OWNER_TENANT_UNRESOLVED": "Diese Person ist keinem Unternehmen zugeordnet, daher kann die Beschaffung nicht verfolgt werden."
+  },
+  "settings": {
+    "REMINDER_DAYS_INVALID": "Erinnerungsintervalle müssen 1 bis 6 verschiedene ganze Tageszahlen zwischen 1 und 365 sein."
+  },
+  "network": {
+    "OFFLINE": "Sie scheinen offline zu sein. Prüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
+    "UNREACHABLE": "Der Server ist nicht erreichbar. Bitte versuchen Sie es gleich erneut oder wenden Sie sich an den Support, falls das Problem bestehen bleibt."
+  },
+  "notifications": {
+    "DIGEST_SEND_ALL_RUNNING": "Ein „An alle senden“-Digest läuft bereits. Bitte warten Sie, bis er abgeschlossen ist."
+  },
+  "role": {
+    "INVALID": "Die ausgewählte Rolle ist ungültig.",
+    "NOT_FOUND": "Die Rolle wurde nicht gefunden."
+  },
+  "storage": {
+    "KEY_EXISTS": "Eine Datei mit diesem Namen existiert bereits. Bitte laden Sie sie erneut hoch."
+  },
+  "platform_admin": {
+    "ACTOR_INACTIVE": "Ihr Konto ist nicht aktiv.",
+    "ACTOR_NOT_PLATFORM_ADMIN": "Nur ein Plattform-Administrator kann dies tun.",
+    "ACTOR_NOT_SUPER": "Nur ein Super-Plattform-Administrator kann dies tun.",
+    "HTTP_DISABLED": "Diese Verwaltungsfunktion ist deaktiviert.",
+    "INVALID_LEVEL": "Die ausgewählte Administratorstufe ist ungültig.",
+    "MISSING_ACTOR": "Bitte melden Sie sich an, um fortzufahren.",
+    "NOT_FOUND": "Der Plattform-Administrator wurde nicht gefunden.",
+    "REASON_REQUIRED": "Bitte geben Sie einen Grund an.",
+    "ROLE_CHANGE_BLOCKED": "Die Rolle eines Plattform-Administrators kann hier nicht geändert werden.",
+    "SELF_REVOKE_FORBIDDEN": "Sie können Ihre eigenen Administratorrechte nicht entziehen.",
+    "TARGET_NOT_ACTIVE": "Der ausgewählte Benutzer ist nicht aktiv.",
+    "TARGET_NOT_SYSTEM_ADMIN": "Der ausgewählte Benutzer muss die Rolle „System Admin“ haben."
+  },
+  "document_type": {
+    "REQUIREMENT_REFERENCE_INVALID": "Ein erforderliches Dokument verweist auf einen Dokumenttyp, der nicht existiert oder gelöscht wurde. Wählen Sie die Dokumenttypen erneut aus.",
+    "REQUIREMENT_TOO_MANY": "Es können höchstens {{max}} erforderliche Dokumente festgelegt werden.",
+    "REQUIREMENT_NAME_AMBIGUOUS": "\"{{name}}\" passt zu mehr als einem Dokumenttyp. Wählen Sie den Dokumenttyp aus der Liste.",
+    "REQUIREMENT_NAME_DELETED": "\"{{name}}\" ist ein gelöschter Dokumenttyp und kann nicht verlangt werden.",
+    "REQUIREMENT_NAME_UNRESOLVED": "\"{{name}}\" ist kein bekannter Dokumenttyp. Wählen Sie den Dokumenttyp aus der Liste."
+  },
+  "note_reminder": {
+    "NOT_FOUND": "Die Erinnerung wurde nicht gefunden.",
+    "TIME_INVALID": "Geben Sie ein gültiges Datum und eine gültige Uhrzeit ein.",
+    "TIME_NONEXISTENT": "Diese Uhrzeit gibt es an diesem Tag in Europe/Bratislava nicht, weil die Uhren vorgestellt werden. Wählen Sie eine andere Uhrzeit.",
+    "TIME_AMBIGUOUS": "Diese Uhrzeit kommt an diesem Tag in Europe/Bratislava zweimal vor, weil die Uhren zurückgestellt werden. Wählen Sie das erste oder das zweite Mal.",
+    "TIME_IN_PAST": "Der Erinnerungszeitpunkt muss in der Zukunft liegen.",
+    "TIME_TOO_FAR": "Eine Erinnerung kann höchstens {{maxYears}} Jahre im Voraus geplant werden.",
+    "ASSIGNEE_INVALID": "Wählen Sie einen aktiven Benutzer als zuständige Person.",
+    "ASSIGNEE_NOT_AUTHORIZED": "Der gewählte Benutzer kann diese Notiz nicht sehen, daher kann ihm die Erinnerung nicht zugewiesen werden.",
+    "TENANT_REQUIRED": "Erinnerungen sind nur für Profile verfügbar, die zu einer Organisation gehören.",
+    "NOT_PERMITTED": "Sie sind nicht berechtigt, diese Erinnerung zu ändern.",
+    "ALREADY_CLOSED": "Diese Erinnerung ist bereits erledigt oder abgebrochen.",
+    "CHANGED": "Die Erinnerung wurde von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "TOO_MANY": "Diese Notiz hat bereits die Höchstzahl von {{max}} offenen Erinnerungen.",
+    "NOTHING_TO_CHANGE": "Es wurde nichts geändert.",
+    "REASON_TOO_LONG": "Der Grund darf höchstens {{max}} Zeichen lang sein."
+  },
+  "appointment": {
+    "NOT_FOUND": "Der Termin wurde nicht gefunden.",
+    "OWNER_NOT_FOUND": "Die Person wurde nicht gefunden.",
+    "OWNER_TYPE_INVALID": "Der Personentyp ist ungültig.",
+    "OWNER_REQUIRED": "Wählen Sie eine Person.",
+    "TYPE_INVALID": "Wählen Sie eine Terminart.",
+    "NOT_PERMITTED": "Sie sind nicht berechtigt, diese Terminaktion auszuführen.",
+    "TIME_INVALID": "Geben Sie ein gültiges Datum und eine gültige Uhrzeit ein.",
+    "TIME_NONEXISTENT": "Diese Uhrzeit gibt es an diesem Tag in Europe/Bratislava nicht, weil die Uhren vorgestellt werden. Wählen Sie eine andere Uhrzeit.",
+    "TIME_AMBIGUOUS": "Diese Uhrzeit kommt an diesem Tag in Europe/Bratislava zweimal vor, weil die Uhren zurückgestellt werden. Wählen Sie das erste oder das zweite Mal.",
+    "TIME_IN_PAST": "Der Termin muss in der Zukunft liegen.",
+    "TIME_TOO_FAR": "Ein Termin kann höchstens {{maxYears}} Jahre im Voraus geplant werden.",
+    "REMINDER_TIME_INVALID": "Geben Sie ein gültiges Erinnerungsdatum und eine gültige Uhrzeit ein.",
+    "REMINDER_TIME_NONEXISTENT": "Diese Uhrzeit gibt es an diesem Tag in Europe/Bratislava nicht, weil die Uhren vorgestellt werden. Wählen Sie eine andere Uhrzeit.",
+    "REMINDER_TIME_AMBIGUOUS": "Diese Uhrzeit kommt an diesem Tag in Europe/Bratislava zweimal vor, weil die Uhren zurückgestellt werden. Wählen Sie das erste oder das zweite Mal.",
+    "REMINDER_IN_PAST": "Der Erinnerungszeitpunkt muss in der Zukunft liegen.",
+    "REMINDER_AFTER_START": "Die Erinnerung muss zum Termin oder davor liegen.",
+    "RESPONSIBLE_INVALID": "Wählen Sie einen aktiven Benutzer als verantwortliche Person.",
+    "RESPONSIBLE_NOT_AUTHORIZED": "Der gewählte Benutzer kann diese Person nicht sehen und kann daher nicht für den Termin verantwortlich sein.",
+    "TENANT_REQUIRED": "Termine sind nur innerhalb einer Organisation verfügbar. Wählen Sie eine Organisation und versuchen Sie es erneut.",
+    "CHANGED": "Der Termin wurde von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "ALREADY_CLOSED": "Dieser Termin ist bereits erledigt oder abgesagt.",
+    "NOTHING_TO_CHANGE": "Es wurde nichts geändert.",
+    "REASON_TOO_LONG": "Der Grund darf höchstens {{max}} Zeichen lang sein.",
+    "DUPLICATE": "Diese Person hat zu dieser Zeit bereits einen Termin dieser Art.",
+    "IDEMPOTENCY_KEY_REUSED": "Diese Anfrage wurde bereits für einen anderen Termin verwendet. Schließen Sie das Formular und versuchen Sie es erneut.",
+    "CONVERSION_TENANT_CONFLICT": "Ein Termin dieses Kandidaten gehört zu einer anderen Organisation. Die Umwandlung wurde abgelehnt; es wurde nichts geändert."
+  },
+  "finance": {
+    "PERIOD_LOCKED": "Die Lohnperiode {{month}}/{{year}} ist gesperrt. Die finanzielle Änderung wurde nicht gespeichert.",
+    "LOCK_STATE_UNAVAILABLE": "Der Status der Lohnsperre konnte nicht geprüft werden, daher wurde die finanzielle Änderung nicht gespeichert. Versuchen Sie es in Kürze erneut.",
+    "EMPLOYEE_TENANT_CONFLICT": "Die Organisationszuordnung des Mitarbeiters ist widersprüchlich, daher wurde die finanzielle Änderung abgelehnt. Wenden Sie sich an einen Administrator.",
+    "BULK_EMPLOYEES_NOT_FOUND": "Einige ausgewählte Mitarbeiter wurden in der gewählten Organisation nicht gefunden. Aktualisieren Sie die Liste und wählen Sie erneut.",
+    "BULK_NOT_PERMITTED": "Sie sind nicht berechtigt, Sammelbuchungen anzulegen.",
+    "BULK_TENANT_REQUIRED": "Sammelbuchungen sind nur innerhalb einer Organisation verfügbar. Wählen Sie eine Organisation und versuchen Sie es erneut.",
+    "BULK_TENANT_MISMATCH": "Die gewählte Organisation stimmt nicht mit Ihrer aktuellen Organisation überein.",
+    "BULK_EMPTY": "Wählen Sie mindestens einen Mitarbeiter aus.",
+    "BULK_TOO_LARGE": "Eine Sammelbuchung kann höchstens {{max}} Mitarbeiter umfassen.",
+    "BULK_EMPLOYEE_INVALID": "Die Mitarbeiterauswahl enthält einen ungültigen Eintrag.",
+    "BULK_DUPLICATE_EMPLOYEES": "Ein Mitarbeiter ist mehrfach ausgewählt.",
+    "BULK_AMOUNT_INVALID": "Geben Sie einen Betrag größer als null mit höchstens zwei Nachkommastellen ein.",
+    "BULK_CURRENCY_UNSUPPORTED": "Diese Währung wird nicht unterstützt.",
+    "BULK_DATE_INVALID": "Geben Sie ein gültiges Buchungsdatum ein.",
+    "BULK_TYPE_INVALID": "Wählen Sie eine aktive Buchungsart.",
+    "BULK_PREVIEW_STALE": "Die Daten haben sich nach der Vorschau geändert. Aktualisieren Sie die Vorschau und bestätigen Sie erneut.",
+    "BULK_PREVIEW_INVALID": "Diese Bestätigung passt zu keiner Vorschau, die Ihnen ausgestellt wurde. Erstellen Sie die Vorschau erneut.",
+    "BULK_PREVIEW_EXPIRED": "Die Vorschau ist abgelaufen. Erstellen Sie die Vorschau erneut.",
+    "BULK_BATCH_NOT_FOUND": "Die Sammelbuchung wurde nicht gefunden.",
+    "IDEMPOTENCY_KEY_REUSED": "Diese Bestätigung wurde bereits für andere Daten verwendet. Aktualisieren Sie die Vorschau und bestätigen Sie erneut.",
+    "BULK_TENANT_INACTIVE": "Die ausgewählte Organisation ist nicht aktiv; es können keine Finanzbuchungen angelegt werden.",
+    "INVALID_DATE": "Ein Datum dieser Finanzänderung ist ungültig. Es wurde nichts gespeichert.",
+    "DATE_REQUIRED": "Diese Finanzänderung benötigt ein gültiges Datum zur Prüfung der Abrechnungsperiode. Es wurde nichts gespeichert.",
+    "RECORD_NOT_FOUND": "Finanzbuchung nicht gefunden.",
+    "DEDUCTION_AMOUNT_INVALID": "Geben Sie einen Abzugsbetrag größer als null mit höchstens zwei Nachkommastellen ein.",
+    "DEDUCTION_EXCEEDS_DISBURSED": "Die Abzüge würden den ausgezahlten Betrag ({{disbursed}}) übersteigen. Verbleibend: {{remaining}}.",
+    "PLATFORM_AUDIT_UNAVAILABLE": "Der Zugriff konnte nicht protokolliert werden, daher wurden keine Finanzdaten zurückgegeben. Versuchen Sie es später erneut."
+  },
+  "recycle_bin": {
+    "ORIGINAL_RECORD_FORBIDDEN": "Sie haben keine Berechtigung, diese Art von Datensatz wiederherzustellen.",
+    "CLEANUP_PROTECTED_HISTORY": "Die Datenbankbereinigung wurde abgelehnt, da Mitarbeiter mit historischen Anwesenheits-, Vertrags- oder Finanzdaten entfernt würden. Es wurde nichts gelöscht."
   }
 }

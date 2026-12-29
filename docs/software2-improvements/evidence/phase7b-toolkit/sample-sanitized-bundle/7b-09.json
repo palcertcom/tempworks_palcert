@@ -1,0 +1,24 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 9,
+  "id": "7b-09",
+  "title": "BD-44 throttling / proxy topology",
+  "method": "operator attestations T-01 – T-04 + provider instance count",
+  "manualInputRequired": [],
+  "facts": {
+    "instances": 2,
+    "sharedStore": false,
+    "trustProxy": "none",
+    "proxyChainDescribed": true
+  },
+  "reasons": [
+    "in-memory throttling with more than one instance: limits are per instance",
+    "behind a proxy without trust proxy: every client shares the ingress IP for throttling"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "MANUAL_ATTESTATION",
+    "OBSERVED"
+  ]
+}

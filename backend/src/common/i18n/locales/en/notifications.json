@@ -75,6 +75,38 @@
     "employeeBirthdayReminder": {
       "title": "Birthday reminder: {{name}}",
       "body": "{{name}} has a birthday on {{date}}{{ageLabel}}. Open the profile to send a note."
+    },
+    "noteReminderDue": {
+      "title": "Note reminder due",
+      "body": "A note reminder assigned to you is due ({{dueLocal}}, {{timeZone}}). Open the profile to view the note."
+    },
+    "appointmentReminderDue": {
+      "title": "Appointment reminder",
+      "body": "You have an appointment on {{dueLocal}} ({{timeZone}}). Open the profile to view the appointment."
+    },
+    "documentApproved": {
+      "title": "Document approved: {{documentName}}",
+      "body": "Document \"{{documentName}}\" was approved."
+    },
+    "documentRenewed": {
+      "title": "Document renewed: {{documentName}}",
+      "body": "Document \"{{documentName}}\" was renewed (new {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "Deduction processed",
+      "body": "A deduction of {{currency}} {{amount}} for {{entityName}} was processed (payroll ref {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "Pipeline deadline approaching: {{stageName}}",
+      "body": "{{candidateName}} at \"{{stageName}}\" has {{hoursLeft}} hour(s) until the SLA deadline."
+    },
+    "employeeContractEnded": {
+      "title": "Contract ended",
+      "body": "{{fullName}} ({{employeeNumber}}) — contract end date has passed ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "Contract expiring soon",
+      "body": "{{fullName}} ({{employeeNumber}}) — contract expires in {{daysUntilEnd}} day(s) ({{contractEndDate}})."
     }
   }
 }

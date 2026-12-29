@@ -31,6 +31,8 @@ import { ConfigService } from '@nestjs/config';
 import { AuditLogService } from '../../../src/logs/audit-log.service';
 import { EmailService } from '../../../src/email/email.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
+import { harnessAuthConfig } from './harness-auth-config';
+import { SessionTokensService } from '../../../src/auth/session-tokens.service';
 
 autoLoadEnv(__filename);
 
@@ -47,6 +49,11 @@ const ID = {
   agencyC: `${SEED}AC`,
   userMulti: `${SEED}U1`,
   userSolo:  `${SEED}U2`,
+  // Phase 7A-RBAC (D-01): membership changes are made by a tenant
+  // administrator of tenant C (System Admin, home tenant C) — never by the
+  // member itself. Needs a baseline where System Admin holds
+  // tenants:manage-members (fresh-install default); the harness never grants it.
+  userAdmin: `${SEED}U3`,
 };
 const PASSWORD = 'p3-17-test-password';
 
@@ -63,8 +70,8 @@ function pgClient(url: string): Client {
 
 async function seed(c: Client) {
   // Clean previous runs.
-  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2)`, [ID.userMulti, ID.userSolo]).catch(() => undefined);
-  await c.query(`DELETE FROM users WHERE id IN ($1,$2)`, [ID.userMulti, ID.userSolo]);
+  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
+  await c.query(`DELETE FROM users WHERE id IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]);
   await c.query(`DELETE FROM agencies WHERE id IN ($1,$2,$3)`, [ID.agencyA, ID.agencyB, ID.agencyC]);
   await c.query(`DELETE FROM tenants WHERE id IN ($1,$2,$3)`, [ID.tenantA, ID.tenantB, ID.tenantC]);
 
@@ -89,6 +96,11 @@ async function seed(c: Client) {
     ($1, 'p317-multi@e.com', $3, 'Multi','User', $4, $5, 'ACTIVE', now(), now()),
     ($2, 'p317-solo@e.com',  $3, 'Solo','User',  $4, $6, 'ACTIVE', now(), now())`,
     [ID.userMulti, ID.userSolo, passwordHash, roleId, ID.agencyA, ID.agencyC]);
+  const sa = await c.query<{ id: string }>(`SELECT id FROM roles WHERE name = 'System Admin' AND "deletedAt" IS NULL`);
+  if (!sa.rows[0]) throw new Error('no System Admin role — phase 3.17 harness needs a baseline DB');
+  await c.query(`INSERT INTO users (id, email, "passwordHash", "firstName","lastName","roleId","agencyId",status,"createdAt","updatedAt") VALUES
+    ($1, 'p317-admin@e.com', $2, 'Admin','User', $3, $4, 'ACTIVE', now(), now())`,
+    [ID.userAdmin, passwordHash, sa.rows[0].id, ID.agencyC]);
 
   // Multi user gets explicit memberships in A and B. Solo user has no
   // membership row — case 12 exercises the legacy auto-backfill path.
@@ -99,8 +111,9 @@ async function seed(c: Client) {
 }
 
 async function cleanup(c: Client) {
-  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2)`, [ID.userMulti, ID.userSolo]).catch(() => undefined);
-  await c.query(`DELETE FROM users    WHERE id IN ($1,$2)`,         [ID.userMulti, ID.userSolo]).catch(() => undefined);
+  await c.query(`DELETE FROM platform_audit_logs WHERE "tenantId" IN ($1,$2,$3)`, [ID.tenantA, ID.tenantB, ID.tenantC]).catch(() => undefined);
+  await c.query(`DELETE FROM tenant_memberships WHERE "userId" IN ($1,$2,$3)`, [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
+  await c.query(`DELETE FROM users    WHERE id IN ($1,$2,$3)`,      [ID.userMulti, ID.userSolo, ID.userAdmin]).catch(() => undefined);
   await c.query(`DELETE FROM agencies WHERE id IN ($1,$2,$3)`,      [ID.agencyA, ID.agencyB, ID.agencyC]).catch(() => undefined);
   await c.query(`DELETE FROM tenants  WHERE id IN ($1,$2,$3)`,      [ID.tenantA, ID.tenantB, ID.tenantC]).catch(() => undefined);
 }
@@ -121,7 +134,7 @@ async function main(): Promise<void> {
     const audit = { log: async () => undefined } as unknown as AuditLogService;
     const email = { sendApplicationConfirmation: async () => undefined } as unknown as EmailService;
     const platformAccess = new PlatformAdminAccessService(prisma);
-    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess);
+    const auth = new AuthService(prisma, jwt, config, audit, email, platformAccess, new SessionTokensService(jwt, harnessAuthConfig()));
     const tenants = new TenantsService(prisma);
 
     // 1 — schema reachable
@@ -174,28 +187,40 @@ async function main(): Promise<void> {
     } catch { memOk = false; }
     out.push({ name: '7. /auth/me lists both tenant memberships', ok: memOk, detail: memOk ? 'A+B present' : 'missing' });
 
-    // 8 — switchTenant issues a new JWT for B (assuming session for A)
+    // 8 — switchTenant issues a new JWT for B from a current session in A.
+    // Phase 1.1-B: a switch requires the caller's current session id (as the
+    // HTTP endpoint passes it from the verified access token) and starts a
+    // new session; the session is opened through the supported login path.
     let switchOk = false;
+    let switchedSid: string | undefined;
     try {
-      const sw = await auth.switchTenant(ID.userMulti, ID.tenantB);
+      const sessA: any = await auth.loginV2({ company: 'p317-tenant-a', email: 'p317-multi@e.com', password: PASSWORD });
+      const sidA = (jwt.decode(sessA.accessToken) as any)?.sid;
+      const sw = await auth.switchTenant(ID.userMulti, ID.tenantB, undefined, sidA);
       const decoded: any = jwt.decode(sw.accessToken);
-      switchOk = decoded?.tenantId === ID.tenantB;
+      switchedSid = decoded?.sid;
+      switchOk = decoded?.tenantId === ID.tenantB && !!switchedSid && switchedSid !== sidA;
     } catch { switchOk = false; }
     out.push({ name: '8. switchTenant issues a tenant-B-bound JWT', ok: switchOk, detail: switchOk ? 'rebound' : 'failed' });
 
     // 9 — switchTenant rejects when no membership
     let switchRejectOk = false;
     try {
-      await auth.switchTenant(ID.userMulti, ID.tenantC);
+      await auth.switchTenant(ID.userMulti, ID.tenantC, undefined, switchedSid);
     } catch (err: any) {
       switchRejectOk = err?.response?.code === 'AUTH.TENANT_MEMBERSHIP_REQUIRED';
     }
     out.push({ name: '9. switchTenant rejects without membership', ok: switchRejectOk, detail: switchRejectOk ? 'AUTH.TENANT_MEMBERSHIP_REQUIRED' : 'no error' });
 
-    // 10 — grantMembership creates ACTIVE row
+    // 10 — grantMembership creates ACTIVE row (by tenant C's administrator)
+    const saRole = await (prisma as any).role.findFirst({ where: { name: 'System Admin', deletedAt: null }, select: { id: true } });
+    const adminCaller = {
+      id: ID.userAdmin, tenantId: ID.tenantC, membershipId: null, agencyId: ID.agencyC,
+      agencyIsSystem: false, roleId: saRole?.id ?? null, roleSource: 'home' as const,
+    };
     let granted: any;
     try {
-      granted = await tenants.grantMembership(ID.tenantC, ID.userMulti, ID.userMulti);
+      granted = await tenants.grantMembership(ID.tenantC, ID.userMulti, adminCaller);
     } catch (err: any) { granted = { error: err?.response?.code ?? err?.message ?? String(err) }; }
     const grantOk = granted?.status === 'ACTIVE';
     out.push({ name: '10. grantMembership creates ACTIVE row', ok: grantOk, detail: grantOk ? granted.id : (granted?.error ?? 'fail') });
@@ -203,7 +228,7 @@ async function main(): Promise<void> {
     // 11 — revokeMembership flips to REMOVED and blocks login
     let revokeOk = false;
     try {
-      await tenants.revokeMembership(ID.tenantC, ID.userMulti, /* actor */ ID.userSolo);
+      await tenants.revokeMembership(ID.tenantC, ID.userMulti, adminCaller);
       const row = await c.query<{ status: string }>(
         `SELECT status FROM tenant_memberships WHERE "userId"=$1 AND "tenantId"=$2`,
         [ID.userMulti, ID.tenantC],

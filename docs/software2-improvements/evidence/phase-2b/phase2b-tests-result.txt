@@ -1,0 +1,137 @@
+Phase 2B: security suite results (Profile A, full suite, release gate step 09) and the Phase 2A/2B tests in detail
+Fresh disposable loopback PostgreSQL instance per gate run (initdb under the git-ignored work dir; identity token
+verified); synthetic data only; NODE_ENV=production server on 127.0.0.1 with the egress guard;
+TENANT_SAFE_REPORTS_ENABLED off; the safe engine is invoked directly by the tests.
+
+gate-pg18: PostgreSQL 18.3 (Ubuntu 18.3-1.pgdg24.04+1; manifest 948 declared / 948 executed; counts {"PASS": 945, "XFAIL": 0, "FAIL": 0, "XPASS": 0, "SETUP_ERROR": 0, "INFRA_ERROR": 0, "OBSERVED": 3, "BLOCKED": 0}; node --test exit 0, runner exit 0
+   OBSERVED (pre-existing probes, not Phase 2B): BD09-DOC-MISMATCH, BD09-DOC-NULL-TENANT, BD09-WF-ASSIGNMENT-MISMATCH
+gate-pg16: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1; manifest 948 declared / 948 executed; counts {"PASS": 945, "XFAIL": 0, "FAIL": 0, "XPASS": 0, "SETUP_ERROR": 0, "INFRA_ERROR": 0, "OBSERVED": 3, "BLOCKED": 0}; node --test exit 0, runner exit 0
+   OBSERVED (pre-existing probes, not Phase 2B): BD09-DOC-MISMATCH, BD09-DOC-NULL-TENANT, BD09-WF-ASSIGNMENT-MISMATCH
+
+Earlier local regression (files 28, 52, 60, 73 ... 80, one run, before P2B-B05): node --test 151 tests, 151 pass, 0 fail.
+An intermediate run had reported "138 PASS" from the development runner while test 80 failed in its before hook
+(151 tests, 13 failing); fixed in commit 5ae7da1 (non-fixture records modelled independently). See doc 107 §10.1.
+
+── P2A tests (gate-pg18) ──────────────────────────────────────────────────
+PASS      P2A-A01-HISTORICAL-68
+   historical engine (1a0280f): the stored finance report returns the 68 non-deleted synthetic records (plus the seed rows of other tenants, as it has no tenant predicate); run access works for its creator
+   - historical: 68 synthetic of total 105
+PASS      P2A-A02-DEFAULT-PLATFORM-68
+   default engine, flag OFF: the platform creator (PlatformAdmin, member of the report tenant) runs the stored finance report and receives the 68 synthetic records — over HTTP and in-process; the deleted record is excluded; the record of a soft-deleted employee is included
+   - default platform creator: 68 synthetic, total 105
+PASS      P2A-A03-DEFAULT-TENANT-52
+   default engine, flag OFF: authorized tenant-scoped callers of the report tenant (Finance owner of a finance report, tenant System Admin and HR in preview) receive exactly the 52 consistent records of the tenant
+   - FIN, TADMIN, HR, AGHR: 52
+PASS      P2A-A04-CONFLICTS-EXCLUDED
+   the 14 conflict records (stored with the report tenant, owned by employees of the other tenant) reach no tenant-scoped caller of either tenant, in the default engine and the safe runtime; only the unscoped platform view and the historical engine return them
+PASS      P2A-A05-OTHER-TENANT-EXCLUDED
+   the 2 unstamped records owned by employees of the other tenant are excluded from the report tenant and attributed to their owner tenant (exactly 2 for a tenant-O caller, also after a tenant switch over HTTP)
+PASS      P2A-A06-DELETED-PARENT
+   a financial record whose employee is soft-deleted stays in every engine and scope (no parent-based exclusion exists for finance, historically or now); the soft-deleted financial record itself is excluded everywhere
+PASS      P2A-A07-ROLE-NAME-NOT-PLATFORM
+   a System Admin role name without a platform_admins row is tenant-scoped (52, not 68) and cannot run the platform creator's private finance report; an in-process caller with the role name and no platform authority is scoped too
+PASS      P2A-A08-PLATFORM-KEEPS-SOURCE-GATE
+   platform authority does not bypass source permissions: a PlatformAdmin whose tenant role lacks finance:read is refused the finance source (403 REPORT.SOURCE_FORBIDDEN), while the same principal's permitted employees source is unscoped
+PASS      P2A-A09-PRIVATE-FINANCE
+   the private finance report is reachable by its creator only: tenant users with finance:read, a System Admin without platform authority, platform SUPPORT and SUPER users and another tenant get 404 on read, run and export, and it is not listed for them
+PASS      P2A-A10-RUN-EXPORT-PARITY
+   run and export return the same records: the creator's Excel export of the stored finance report holds the 68 synthetic records (same set as run, no duplicate), and the Finance owner's Excel export of its tenant report holds exactly the 52 records of its run
+PASS      P2A-A11-SAFE-ENGINE-FINANCE
+   safe runtime (direct invocation, flag OFF): per caller it returns only records consistent with the selected tenant — 52 for every caller selected into the report tenant (platform creator included), 2 for tenant O — never a conflict, deleted or other-tenant record; no-tenant callers are refused
+   - safe finance: {"CREATOR@R":52,"SUPPORT@R":52,"SUPER@R":52,"TADMIN@R":52,"FIN@R":52,"AGHR@R":52,"O_HR@O":2,"MULTI@O":2}; no-tenant safe {"status":400,"code":"REPORT.TENANT_CONTEXT_REQUIRED","message":"Tenant-safe reports require an active tenant context."}
+PASS      P2A-A11-SAFE-VS-HISTORICAL-PLATFORM
+   PD-1 = A: for the platform creator of the stored finance report the historical engine and the default engine (flag OFF) keep the unscoped 68, the safe runtime returns exactly the 52 records of the selected tenant (no conflict, no other-tenant record), and the safe runtime refuses a call without tenant context instead of falling back to the default engine
+PASS      P2A-B01-EXACT-DECIMALS
+   every amount (0, positive, negative, NULL, 0.01, 0.10, 0.20, 12345678.91, 99999999.99; three currencies) comes back exactly as stored in all three engines and over HTTP — no floating-point loss, NULL stays NULL
+PASS      P2A-B02-TOTALS-BY-CURRENCY
+   grouped totals by currency are exact sums of the visible records per currency (never across currencies): 52 records for the tenant-scoped caller in the default engine, 68 in the historical engine and for the platform creator; the safe runtime refuses grouping (doc 104 RP-D6)
+   - def/FIN: ["currency","companyDisbursedAmount","deductionAmount"] | def/CREATOR: ["currency","companyDisbursedAmount","deductionAmount"] | hist/CREATOR: ["currency","companyDisbursedAmount","deductionAmount"]; historical grouped without sort: {"status":500,"sqlstate":"42803"}; default: {"rows":3}
+PASS      P2A-B03-EXPORT-FORMAT
+   Phase 1 export formatting is unchanged on the synthetic finance data: Excel money cells are native numbers with format 0.00 and the exact stored value (NULL empty); Word amount cells hold the exact two-decimal text right-aligned; PDF is produced for the same records
+PASS      P2A-B04-PAGINATION-TOTALS
+   paging does not change totals: the tenant finance report in pages of 7 returns 52 distinct records with a constant total, and the per-currency sums over the pages equal the sums over the whole result
+PASS      P2A-C01-EMPLOYEE-DOCUMENTS
+   employees_documents: historical and default-platform views keep every live employee with all its live documents; a tenant view keeps its employees (unstamped via agency included; Phase 2B PD-4: within the agency scope of the caller in both engines) with their consistent documents only; conflict documents are never joined to a tenant view; no parent row disappears when all its documents are excluded (the 5 all-conflict employees stay, with empty document columns)
+   - {"def SYSADMIN@R":{"parents":44,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe SYSADMIN@R":{"parents":44,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"def O_HR@O":{"parents":15,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe O_HR@O":{"parents":15,"parentsMissing":0,"p
+PASS      P2A-C02-APPLICANT-DOCUMENTS
+   applicants_documents: unscoped views keep every live applicant with all live documents (unresolved owners included); tenant views keep their applicants with consistent documents; the P1/P2 conflict documents and the unresolved applicants never reach a tenant view; partially conflicting applicants keep their parent row and agreeing documents
+   - {"def HR@R":{"parents":108,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe HR@R":{"parents":108,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"def O_HR@O":{"parents":21,"parentsMissing":0,"parentsExtra":0,"docsMissing":0,"docsExtra":0,"equal":true},"safe O_HR@O":{"parents":21,"parentsMissing":0,"parentsExtr
+PASS      P2A-C03-DOCUMENTS-WITH-TYPE
+   documents_with_type (stored filter docEntityType = EMPLOYEE): unscoped views return all 486 live employee documents; a tenant view returns exactly its consistent documents (375 for R, 11 for O); the 100 conflict documents stored with R are excluded from R (REV-045), in both candidate engines
+   - {"def SYSADMIN@R":375,"safe SYSADMIN@R":375,"def O_HR@O":11,"safe O_HR@O":11}
+PASS      P2A-C04-JOINED-FILTER-PARITY
+   with a joined-document filter present, every engine applies it to the joined rows the same way (a parent without a matching document is not returned, historically and now); without it the parent stays — for unscoped and tenant views
+   - filtered parents: historical 28, default-platform 28, tenant {"def":28,"safe":28}
+PASS      P2A-C05-BD10-SHARING
+   BD-10 is preserved: an employee grant widens no document access through reports — the safe runtime shows a partner-agency HR user its own agency plus the canView-granted employee (canView = false opens nothing), and the documents it joins for the granted employee are a subset of what the documents list already shows the same user; agency-bound roles hold neither reports:read nor documents:read
+   - {"safeEmployees":6,"grantedEmployeeJoinedDocs":9,"documentsListed":9}
+PASS      P2A-D01-UNSTAMPED-PRIVATE
+   the 4 private reports without tenantId stay runnable by their creators and by nobody else (same-tenant users, another tenant, platform users who are not the creator: 404); they are listed only for their creators; no stamping happens
+PASS      P2A-D02-CROSS-TENANT-SHARE-LISTING
+   PD-2 = B: GET /reports for a tenant-O user holding a pre-existing share row of the tenant-R report does not list it (no definition disclosed), run stays 404, and the historical share row is still present, unchanged
+PASS      P2A-D02-SHARED-REPORT
+   the shared employees report: the explicit same-tenant reader runs it (rows of its tenant only), a multi-membership reader runs it in the report tenant but not after switching to the other tenant, a pre-existing cross-tenant share row grants nothing, and unshared same-tenant users get 404
+PASS      P2A-D03-DEFINITIONS-AND-ORDER
+   stored definitions are read, never rewritten (columns, filters, sorting, shares unchanged after every run and export); the user sort of a stored report is applied identically by the historical and the default engine; the default order of the finance report is the historical one (createdAt DESC)
+PASS      P2A-E01-ATTENDANCE-ORPHANS
+   attendance (doc 100 F-4): the historical engine returns all 4,919 records (orphans included); the default engine and the safe runtime exclude the 152 orphan records from rows and totals for every caller and report them separately — platform: count 152, all without tenant ownership; tenant callers: 0 (unstamped orphans are never attributed); tenant R gets its 4,500 records, tenant O its 267
+   - {"historical":4919,"def CREATOR@R":{"rows":4767,"orphans":{"count":152,"workingHours":870,"explanationCode":"REPORT.HISTORICAL_ORPHANS_SEPARATE","explanation":"Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll
+PASS      P2A-E02-ORPHAN-EXPORT-AND-HTTP
+   over HTTP the same separation holds: a tenant preview of attendance counts 4,500 records and no orphan; the orphan identities are never shown as rows; no replacement parent was created for a missing employee
+PASS      P2A-F01-PERSONA-MATRIX
+   persona matrix over HTTP (preview, run, export): platform SUPPORT/OPERATOR/SUPER unscoped; System Admin role without platform authority, tenant admin, HR, Finance, agency-bound HR and the multi-membership user scoped to their selected tenant; users without finance:read, documents:read or reports:export refused; the no-tenant user refused; error responses disclose nothing
+   - CREATOR/finance:201/105 SUPPORT/finance:201/105 SUPER/finance:201/105 SYSADMIN/finance:201/52 TADMIN/finance:201/52 HR/finance:201/52 FIN/finance:201/52 AGHR/finance:201/52
+   - MULTI/finance:201/52 MULTI_O/finance:201/2 O_HR/finance:201/2 REC/finance:403/REPORT.SOURCE_FORBIDDEN RO/finance:403/REPORT.SOURCE_FORBIDDEN PA_REC/finance:403/REPORT.SOURCE_FORBIDDEN NOTENANT/finance:403/TENANT.ASSOCIATION_REQUIRED FIN/employees_documents:403/REPORT.SOURCE_FORBIDDEN
+   - FIN/documents_with_type:403/REPORT.SOURCE_FORBIDDEN REC/employees_documents:201/354 RO/documents_with_type:201/375 RO/export:403 REC/export:403
+PASS      P2A-F02-SORT-FILTER-PAGE-ISOLATION
+   sorting, filtering and paging never widen a tenant view: a tenant-O caller filtering or sorting the employees report by values of tenant R, or paging past its rows, receives only tenant-O rows; totals match the rows it may see
+PASS      P2A-F03-PR03-LIST-PARITY
+   PR-03 list parity is preserved for the partner-agency HR user: the safe runtime's employees report equals the employee list endpoint for the same user (own agency + canView grant)
+PASS      P2A-F04-DEFAULT-AGENCY-SCOPE
+   PD-4 = B: the employees report for the partner-agency HR user returns the same 6 employees (own agency 5 + the canView grant; the canView = false grant opens nothing) in the default engine and the safe runtime, equal to the employee list
+PASS      P2A-G01-NO-DATA-OR-SCHEMA-CHANGE
+   nothing changed while every test above ran: schema metadata (columns, types, nullability, defaults, constraints incl. validation state, indexes, triggers, enums, sequences), full-row SHA-256 fingerprints and counts of 27 tables, tenant stamps, amounts, orphan references, report definitions and deletedAt of every synthetic row are identical before and after
+   - schema items 3227, sha a7694f09cd8abfc6; rows 18988 in 27 tables
+PASS      P2A-INVENTORY-01
+   the synthetic fixture reproduces the supplied aggregate inventory: ownership categories of 10 tables, document and financial conflict breakdowns, attendance and other orphan counts (computed from the database, not from the model)
+   - fixture built in 432 ms; seed finance rows 37; seed orphan attendance {"n":0,"u":0}
+PASS      P2A-INVENTORY-REPORTS-01
+   the six stored-report patterns of the inventory: 6 active, 4 without tenantId (all private, unshared, no filters except one documents_with_type filter), one shared employees report with additional sharing, one private finance report without shares, filters, grouping or aggregation
+
+── P2B tests (gate-pg18) ──────────────────────────────────────────────────
+PASS      P2B-A01-REVIEW-ACCESS-MATRIX
+   GET /platform/financial-review is served only to OPERATOR or SUPER platform administrators holding finance:read; SUPPORT, platform authority without finance:read, tenant System Admin, Finance, HR, partner-agency HR, restricted roles, other-tenant and switched multi-tenant users, a user without membership and anonymous callers are refused without data
+   - {"CREATOR":200,"SUPER":200,"SUPPORT":"403 AUTH.PLATFORM_ADMIN_REQUIRED","PA_REC":"403 GENERIC.FORBIDDEN","SYSADMIN":"403 AUTH.PLATFORM_ADMIN_REQUIRED","TADMIN":"403 AUTH.PLATFORM_ADMIN_REQUIRED","HR":"403 AUTH.PLATFORM_ADMIN_REQUIRED","SHARED":"403 AUTH.PLATFORM_ADMIN_REQUIRED","FIN":"403 AUTH.PLATFORM_ADMIN_REQUIRED","REC":"403 AUTH.PLATFORM_ADMIN_REQUIRED","RO":"403 AUTH.PLATFORM_ADMIN_REQUIRED"
+PASS      P2B-A02-REVOCATION-BETWEEN-REQUESTS
+   authority and permission are evaluated live on every request: removing the platform_admins row, or finance:read from the caller role, refuses the very next request with the same token; restoring them serves it again
+PASS      P2B-A03-INVALID-PARAMETERS
+   invalid page, page size and classification are refused with 400 VALIDATION.INVALID before any financial read; a malformed or unknown tenant is refused with the non-disclosing TENANT.SELECTION_NOT_AUTHORIZED (audited as DENIED); no all-tenants switch exists (an unknown parameter does not widen anything)
+PASS      P2B-B01-POPULATION-AND-CLASSES
+   the platform view lists every one of the 68 active synthetic records exactly once (the deleted record never; the record of a soft-deleted parent kept, marked), each in the class the model predicts: 52 MATCHING, 2 INFERRED (stored empty, derived O), exactly 14 CONFLICT (stored R, derived O); stored and derived tenant shown separately; only the approved fields
+   - counts {"total":105,"scopeTotal":105,"MATCHING":89,"INFERRED":2,"CONFLICT":14,"UNRESOLVED":0}; 2 pages
+PASS      P2B-B02-CONFLICTS-ONLY
+   the conflicts-only view returns exactly the 14 conflict records (and nothing else, also platform-wide), its totals hold only the conflict bucket, and the scope counts still show every class
+PASS      P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS
+   tenant filter T = rows whose stored OR derived tenant is T: R → 52 MATCHING + 14 CONFLICT, O → 2 INFERRED + the same 14 CONFLICT; per-currency totals are exact decimal sums over the whole filtered set (not the page), attributed and conflict separated, and conflict amounts never enter any tenant attribution
+   - R/O filters and platform totals exact in 3 currencies
+PASS      P2B-B04-PAGING-STABLE
+   server pagination: stable total order (transactionDate DESC, id ASC), repeated pages identical, consecutive pages disjoint and complete; the class filter and a way back to all records (no filter) work across pages
+PASS      P2B-B05-UNRESOLVED-NEVER-GUESSED
+   a record whose owner cannot be determined (parent missing) is UNRESOLVED: shown with its stored tenant and no derived tenant, never attributed, totalled only in the unresolved group, listed under the tenant filter of its stored tenant and by the UNRESOLVED class filter; the (temporary, disposable) record is removed afterwards
+   - orphan record UNRESOLVED; tenant R {"total":67,"scopeTotal":67,"MATCHING":52,"INFERRED":0,"CONFLICT":14,"UNRESOLVED":1}
+PASS      P2B-C01-AUDIT-FAIL-CLOSED-REVIEW
+   when the audit entry cannot be recorded the review fails closed: 503 FINANCE.PLATFORM_AUDIT_UNAVAILABLE, no rows, counts, totals or tenant data in the response
+PASS      P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED
+   the legacy unscoped platform finance path (default engine, flag OFF, platform caller) stays as historically (disclosed) but every preview, run and export is audited before release and fails closed (also the streamed export) when the entry cannot be recorded; a tenant-scoped Finance user writes no platform audit entry
+PASS      P2B-C03-AUDIT-ACCOUNTING
+   audit is append-only and minimal: every pre-existing platform_audit_logs entry is byte-identical; every new platform-finance entry corresponds to exactly one audited request above (actor, action, outcome, tenant scope, in order) and none to a refused or failed request; entries carry the fixed reason, a correlation id and only whitelisted metadata — no amounts, references, names, tenant names or raw filter values
+   - existing 43 unchanged; new 40: {"PLATFORM_FINANCIAL_REVIEW_READ/ALLOWED":34,"PLATFORM_FINANCIAL_REVIEW_READ/DENIED":3,"PLATFORM_FINANCE_REPORT_RUN/ALLOWED":1,"PLATFORM_FINANCE_REPORT_EXPORT/ALLOWED":1,"PLATFORM_FINANCE_REPORT_PREVIEW/ALLOWED":1}
+PASS      P2B-D01-TENANT-OVERRIDE-VALIDATED
+   PD-2: the report list tenant override is validated against server context: a platform caller naming a non-existent tenant is refused (403), a tenant caller cannot use the override at all (it is ignored), and the creator still sees own reports
+PASS      P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE
+   PD-2: a session without a selected tenant never gains a report through a share — with a (temporary, disposable) share row of the tenant-R report for the user without membership, the report is neither listed nor runnable (non-disclosing refusal); the share row itself is untouched by the request
+   - list 403, run 403, service predicate 0
+PASS      P2B-G01-NO-DATA-OR-SCHEMA-CHANGE
+   read-only: schema metadata and full-row fingerprints of 28 business, identity and authority tables are identical before and after every test above (including the temporarily removed and restored authority rows); the only new rows anywhere in platform_audit_logs are the accounted audit entries
+   - schema items 3227; 28 tables unchanged
+

@@ -204,6 +204,13 @@
   "reports": {
     "sheetName": "Report",
     "fallbackTitle": "Custom Report",
-    "rowNumber": "#"
+    "rowNumber": "#",
+    "historicalOrphans": {
+      "title": "Historical orphan records (kept separately)",
+      "detail": "{{count}} attendance record(s), {{hours}} working hours, belong to employees that no longer exist.",
+      "explanation": "These historical records are kept unchanged. They are not attributed to any employee, so they are excluded from the rows and totals above and are never used for payroll.",
+      "withoutTenant": "{{count}} of them carry no organisation and are visible to platform administrators only."
+    },
+    "truncated": "Only the first {{returned}} of {{total}} rows are included. Narrow the report's filters to export the remaining rows."
   }
 }

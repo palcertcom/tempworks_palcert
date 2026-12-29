@@ -1,0 +1,17 @@
+✓ backend: agencies.update calls applySuperTenantReassignment
+✓ backend: CreateAgencyDto whitelists optional tenantId
+✓ frontend: EditAgency imports SuperUserTenantField
+✓ frontend: EditAgency renders SuperUserTenantField
+✓ frontend: EditAgency only sends tenantId on submit when viewer is SUPER
+✓ frontend: src/app/pages/users/AddUser.tsx uses strict SUPER-must-pick-tenant filter
+✓ frontend: src/app/pages/employees/AddEmployee.tsx uses strict SUPER-must-pick-tenant filter
+✓ frontend: src/app/pages/applicants/EditApplicant.tsx uses strict SUPER-must-pick-tenant filter
+✓ frontend: src/app/pages/applicants/AddApplicant.tsx uses strict SUPER-must-pick-tenant filter
+✓ frontend: src/app/pages/applicants/EditCandidate.tsx uses strict SUPER-must-pick-tenant filter
+✓ audit: gated by AGENCY_TENANT_AUDIT_REMEDIATE
+✓ audit: dry-run by default unless AGENCY_TENANT_AUDIT_APPLY=true
+✓ audit: refuses non-staging without FORCE
+✓ audit: defensive UPDATE only fires when current tenantId IS NULL
+✓ audit: only proposes a tenant when exactly one inferred from children
+
+All agency-tenant checks passed.

@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-06T07:11:37.599Z",
+  "environment": {
+    "classification": "SAFE_STAGING",
+    "reason": "host on staging allow-list (127.0.0.1)",
+    "host": "127.0.0.1",
+    "dbName": "tw_local_legacy",
+    "nodeEnv": "development"
+  },
+  "tenantA": "11111111-1111-1111-1111-111111111111",
+  "counts": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  },
+  "results": [
+    {
+      "name": "updateEmployeeWorkflowStage (legacy) mutates notes (tenant A principal; no principal refused)",
+      "ok": true,
+      "detail": "notes=legacy-mxbi6ly0 noPrincipal=NotFoundException"
+    },
+    {
+      "name": "updateEmployeeWorkflowStage (pilot) mutates notes",
+      "ok": true,
+      "detail": "notes=pilot-mxbi6ly0"
+    },
+    {
+      "name": "setEmployeeCurrentStage (pilot) upserts an IN_PROGRESS row",
+      "ok": true,
+      "detail": "status=IN_PROGRESS stageId=00000000-0000-0000-0000-00000000st02"
+    },
+    {
+      "name": "createWorkPermit response shape preserved",
+      "ok": true,
+      "detail": "legacy.id=e0e9c6d8-5725-43e7-aace-c5329e38f355 pilot.id=62a8d7c2-015a-47fb-8263-c1604f903396"
+    },
+    {
+      "name": "createWorkPermit legacy (pilot OFF): tenantId = owner tenant A (was NULL); no principal refused, no row",
+      "ok": true,
+      "detail": "tenantId=11111111-1111-1111-1111-111111111111 noPrincipal=NotFoundException rows=0"
+    },
+    {
+      "name": "createWorkPermit pilot: tenantId=A",
+      "ok": true,
+      "detail": "tenantId=11111111-1111-1111-1111-111111111111"
+    },
+    {
+      "name": "updateWorkPermit (pilot) mutates permitType",
+      "ok": true,
+      "detail": "permitType=UPDATED-mxbi6ly0"
+    },
+    {
+      "name": "createVisa shape preserved + tenantId = owner tenant A legacy (was NULL) / set pilot; no principal refused",
+      "ok": true,
+      "detail": "legacy.tid=11111111-1111-1111-1111-111111111111 pilot.tid=11111111-1111-1111-1111-111111111111 noPrincipal=NotFoundException rows=0"
+    },
+    {
+      "name": "updateVisa (pilot) mutates visaType",
+      "ok": true,
+      "detail": "visaType=UPDATED-mxbi6ly0"
+    },
+    {
+      "name": "validation: NotFoundException for missing permit id in both modes",
+      "ok": true,
+      "detail": "legacy=NotFoundException pilot=NotFoundException"
+    },
+    {
+      "name": "pilot read-after-write: findWorkPermits sees the new pilot-created row",
+      "ok": true,
+      "detail": "count=3"
+    }
+  ]
+}

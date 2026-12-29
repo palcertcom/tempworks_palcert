@@ -1,0 +1,989 @@
+{
+  "16": {
+    "steps": [
+      "01-install exit=0 seconds=37",
+      "02-backend-tsc exit=0 seconds=44",
+      "03-backend-build exit=0 seconds=56",
+      "04-frontend-tsc exit=0 seconds=47",
+      "05-frontend-build exit=0 seconds=34",
+      "06-static-checks exit=0 seconds=12",
+      "07-mutation-body exit=0 seconds=2",
+      "08-selftests exit=0 seconds=18",
+      "09-security-suite exit=0 seconds=864",
+      "09b-security-suite-profile-b exit=0 seconds=96",
+      "10-legacy-harnesses exit=1 seconds=2",
+      "10-legacy-harnesses exit=1 seconds=1",
+      "10-legacy-harnesses exit=0 seconds=233",
+      "11-migrations exit=0 seconds=124",
+      "13-backup-restore exit=0 seconds=67",
+      "14-private-storage exit=0 seconds=0",
+      "15-dependency-audit exit=0 seconds=20",
+      "16-evidence exit=0 seconds=0"
+    ],
+    "security-suite-profileA": {
+      "manifest": {
+        "declared": 953,
+        "executed": 953,
+        "missing": [],
+        "unexpected": [],
+        "duplicates": []
+      },
+      "counts": {
+        "PASS": 950,
+        "XFAIL": 0,
+        "FAIL": 0,
+        "XPASS": 0,
+        "SETUP_ERROR": 0,
+        "INFRA_ERROR": 0,
+        "OBSERVED": 3,
+        "BLOCKED": 0
+      },
+      "nodeTestExit": 0,
+      "runnerExit": 0,
+      "nodeTestTimedOut": false,
+      "problems": []
+    },
+    "observations": [
+      "BD09-DOC-MISMATCH",
+      "BD09-DOC-NULL-TENANT",
+      "BD09-WF-ASSIGNMENT-MISMATCH"
+    ],
+    "reportAndNotificationOutcomes": {
+      "D104-RPD1-PAGES-DEFAULT-01": "PASS",
+      "D104-RPD1-PAGES-SORTED-01": "PASS",
+      "D104-RPD2-JOIN-TOTAL-01": "PASS",
+      "D104-RPD3-AGGREGATE-ONLY-01": "PASS",
+      "D104-RPD3-GROUPED-DEFAULT-01": "PASS",
+      "D104-RPD3-GROUPED-SORTED-AGG-01": "PASS",
+      "D104-RPD3-INVALID-DEFINITION-01": "PASS",
+      "D104-RPD3-STORED-INVALID-01": "PASS",
+      "D104-RPD4-EXPORT-COMPLETE-01": "PASS",
+      "D104-RPD4-EXPORT-TRUNCATED-01": "PASS",
+      "D104-RPD5-COMPOSER-ALL-SOURCES-01": "PASS",
+      "D104-RPD5-SAFE-DEFAULT-ORDER-01": "PASS",
+      "D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01": "PASS",
+      "D104-RPD5-SAFE-JOIN-TOTAL-01": "PASS",
+      "D104-RPD5-SAFE-SAVED-SORTS-01": "PASS",
+      "D104-RPD6-SAFE-GROUPED-01": "PASS",
+      "D104-RPD7-SERVICE-DELEGATES-01": "PASS",
+      "D104-RPD8-ONE-SNAPSHOT-01": "PASS",
+      "D104-RPD8-WRITE-BETWEEN-STATEMENTS-01": "PASS",
+      "D104-RPD9-SAFE-FILTER-REFUSED-01": "PASS",
+      "D104-RPD9-SAFE-STORED-FILTERS-01": "PASS",
+      "D105-PARITY-SOURCES-01": "PASS",
+      "D105-PR01-SOFT-DELETED-AGENCY-01": "PASS",
+      "D105-PR02-BUILDER-NEVER-WIDER-01": "PASS",
+      "D105-PR02-NEVER-WIDER-01": "PASS",
+      "D105-PR02-NULL-STAMPED-JOINED-ROW-01": "PASS",
+      "D105-PR02-NULL-STAMPED-ROW-01": "PASS",
+      "D105-PR03-AGENCY-SCOPE-01": "PASS",
+      "D105-PR03-LIST-PARITY-01": "PASS",
+      "D105-PR04-UNKNOWN-COLUMN-01": "PASS",
+      "D105-PR05-COLUMN-HEADINGS-01": "PASS",
+      "D105-PR06-COLUMN-TYPES-01": "PASS",
+      "D105-PR06-DECIMAL-PRECISION-01": "PASS",
+      "D105-PR06-EXPORT-COMPAT-01": "PASS",
+      "D105-PR07-DEFAULT-ORDER-01": "PASS",
+      "P2A-A01-HISTORICAL-68": "PASS",
+      "P2A-A02-DEFAULT-PLATFORM-68": "PASS",
+      "P2A-A03-DEFAULT-TENANT-52": "PASS",
+      "P2A-A04-CONFLICTS-EXCLUDED": "PASS",
+      "P2A-A05-OTHER-TENANT-EXCLUDED": "PASS",
+      "P2A-A06-DELETED-PARENT": "PASS",
+      "P2A-A07-ROLE-NAME-NOT-PLATFORM": "PASS",
+      "P2A-A08-PLATFORM-KEEPS-SOURCE-GATE": "PASS",
+      "P2A-A09-PRIVATE-FINANCE": "PASS",
+      "P2A-A10-RUN-EXPORT-PARITY": "PASS",
+      "P2A-A11-SAFE-ENGINE-FINANCE": "PASS",
+      "P2A-A11-SAFE-VS-HISTORICAL-PLATFORM": "PASS",
+      "P2A-B01-EXACT-DECIMALS": "PASS",
+      "P2A-B02-TOTALS-BY-CURRENCY": "PASS",
+      "P2A-B03-EXPORT-FORMAT": "PASS",
+      "P2A-B04-PAGINATION-TOTALS": "PASS",
+      "P2A-C01-EMPLOYEE-DOCUMENTS": "PASS",
+      "P2A-C02-APPLICANT-DOCUMENTS": "PASS",
+      "P2A-C03-DOCUMENTS-WITH-TYPE": "PASS",
+      "P2A-C04-JOINED-FILTER-PARITY": "PASS",
+      "P2A-C05-BD10-SHARING": "PASS",
+      "P2A-D01-UNSTAMPED-PRIVATE": "PASS",
+      "P2A-D02-CROSS-TENANT-SHARE-LISTING": "PASS",
+      "P2A-D02-SHARED-REPORT": "PASS",
+      "P2A-D03-DEFINITIONS-AND-ORDER": "PASS",
+      "P2A-E01-ATTENDANCE-ORPHANS": "PASS",
+      "P2A-E02-ORPHAN-EXPORT-AND-HTTP": "PASS",
+      "P2A-F01-PERSONA-MATRIX": "PASS",
+      "P2A-F02-SORT-FILTER-PAGE-ISOLATION": "PASS",
+      "P2A-F03-PR03-LIST-PARITY": "PASS",
+      "P2A-F04-DEFAULT-AGENCY-SCOPE": "PASS",
+      "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE": "PASS",
+      "P2A-INVENTORY-01": "PASS",
+      "P2A-INVENTORY-REPORTS-01": "PASS",
+      "P2B-A01-REVIEW-ACCESS-MATRIX": "PASS",
+      "P2B-A02-REVOCATION-BETWEEN-REQUESTS": "PASS",
+      "P2B-A03-INVALID-PARAMETERS": "PASS",
+      "P2B-B01-POPULATION-AND-CLASSES": "PASS",
+      "P2B-B02-CONFLICTS-ONLY": "PASS",
+      "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS": "PASS",
+      "P2B-B04-PAGING-STABLE": "PASS",
+      "P2B-B05-UNRESOLVED-NEVER-GUESSED": "PASS",
+      "P2B-C01-AUDIT-FAIL-CLOSED-REVIEW": "PASS",
+      "P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED": "PASS",
+      "P2B-C03-AUDIT-ACCOUNTING": "PASS",
+      "P2B-D01-TENANT-OVERRIDE-VALIDATED": "PASS",
+      "P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE": "PASS",
+      "P2B-G01-NO-DATA-OR-SCHEMA-CHANGE": "PASS",
+      "P2C-01-SOURCES": "PASS",
+      "P2C-02-PAGES": "PASS",
+      "P2C-03-EMPTY": "PASS",
+      "P2C-04-REFUSALS": "PASS",
+      "P2C-05-SHARE-LEVELS": "PASS",
+      "P6-INAPP-OWNERSHIP-01": "PASS",
+      "P7A-LEGACY-DEFERRAL-01": "PASS"
+    },
+    "integrity": {
+      "equal": true,
+      "tables": 28,
+      "ledger": {
+        "existing": 43,
+        "newEntries": 46,
+        "byAction": {
+          "PLATFORM_FINANCIAL_REVIEW_READ/ALLOWED": 34,
+          "PLATFORM_FINANCIAL_REVIEW_READ/DENIED": 9,
+          "PLATFORM_FINANCE_REPORT_RUN/ALLOWED": 1,
+          "PLATFORM_FINANCE_REPORT_EXPORT/ALLOWED": 1,
+          "PLATFORM_FINANCE_REPORT_PREVIEW/ALLOWED": 1
+        }
+      },
+      "fingerprints": {
+        "tables": {
+          "tenants": {
+            "n": 20,
+            "sha": "011ba68e1fd7bd787e6ae0e1c3c00f8f1725c996791d52959af04ad8290b45a5"
+          },
+          "agencies": {
+            "n": 28,
+            "sha": "667c58b1142735e95eed1b585a604910b8e3a1f16e10986a277bdabbe235ed90"
+          },
+          "employees": {
+            "n": 212,
+            "sha": "7af8a8618c88307a334f0a6b7e5f00540a5a4138af73907ec2c6815361c07807"
+          },
+          "applicants": {
+            "n": 283,
+            "sha": "1778f891658988ee2592be2cae3293b697510d4ebd729b86fd488a7a093fb5ad"
+          },
+          "documents": {
+            "n": 12458,
+            "sha": "c6f42bb92d0f9f3f59dafa9f0aaeaa20c2c078275f095f42356441eb74ab528e"
+          },
+          "financial_records": {
+            "n": 107,
+            "sha": "4b6afc0ccb22bd1dcfa4a5649978956753396d3fd8a10df3b9c43a85cc02a2fe"
+          },
+          "attendance_records": {
+            "n": 4960,
+            "sha": "98f4a6110cd8c4b2c1f682ee8b3ae5e78918eee2e2e1baea8ca9d7e4a9366902"
+          },
+          "compliance_alerts": {
+            "n": 75,
+            "sha": "7464874ce0b9e0bc1d92c1004819b28e7e756314f4c7aaa704245760beb69124"
+          },
+          "vehicles": {
+            "n": 3,
+            "sha": "667d0ad454b0a8d1fd450ae2c1fc52bcbb90d38ce01440f39227fa7728e7dad5"
+          },
+          "maintenance_records": {
+            "n": 3,
+            "sha": "96637aa1fe36aa121046f3b6728a6449199ac79f64a7bf880cf070102838b226"
+          },
+          "reports": {
+            "n": 25,
+            "sha": "4d2d638d63e2386ac22c3691b030e3b1fc0efd6e12144ae28532633c736bb643"
+          },
+          "report_columns": {
+            "n": 78,
+            "sha": "ab749d125eb5bed783e3c01c3b55f06db392b61fb045d61f0f4acb790b4dd9ca"
+          },
+          "report_filters": {
+            "n": 14,
+            "sha": "a169ac52cec15b8c0a24cc7d117d90e13b70ba7d60849dd0167b3ba6c955e6e8"
+          },
+          "report_sorting": {
+            "n": 5,
+            "sha": "f3e514ed0ff578fee8fa864e8dad0bf358ac784dca989b27af27ae523f92456d"
+          },
+          "report_shares": {
+            "n": 4,
+            "sha": "28ad1158d3525fc215d9a0859d639f2048bb231abb1ed6b2609ef30c9c79f1dd"
+          },
+          "employee_agency_access": {
+            "n": 25,
+            "sha": "17e8add507cd7b81d0636ca6c3196f633d3b8d9e5d18715c2c57b5e78a769ad7"
+          },
+          "tenant_memberships": {
+            "n": 148,
+            "sha": "14afeb920a7535994ae4bfe56b9af63fc200f1b90c775a83dee0f16ffb54421c"
+          },
+          "membership_roles": {
+            "n": 9,
+            "sha": "ade0978ddcdcc12acb52c971276e8f22ae992c417d5c22574da6f96358185575"
+          },
+          "platform_admins": {
+            "n": 9,
+            "sha": "00d4025af426c04b02c783fe94138c9a7b50d52b9be611cf827b9388b3e63488"
+          },
+          "roles": {
+            "n": 12,
+            "sha": "cc5552e4d46d08bfc32d4accd01298536c38ffa70637afc702a378eabbceff4b"
+          },
+          "role_permissions": {
+            "n": 270,
+            "sha": "6398049bf201f4a1268b4299c45905f3ecf6981d19013dbb451347b98d163185"
+          },
+          "permissions": {
+            "n": 108,
+            "sha": "2add9cea00d7f2ec83cda5fcadd7c9460ca8c577e9b40cfc1032f6cff935c5fe"
+          },
+          "agency_permission_overrides": {
+            "n": 0,
+            "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "users": {
+            "n": 173,
+            "sha": "d9fb9fa1877f9c112e3b7c1b8432495909e2a55e3c0bb332b172c56deac45c5b"
+          },
+          "document_types": {
+            "n": 42,
+            "sha": "1e78dd4e5f445272272854fc9e207cf764d057bfe07b1717c86c40f5419fe46e"
+          },
+          "employment_contracts": {
+            "n": 18,
+            "sha": "bba812ed8973ed01ee68f5768df31bf8940f25585ca5724f5229b7ae3a8bcb7b"
+          },
+          "candidate_workflow_assignments": {
+            "n": 59,
+            "sha": "5c8f1e32a3ac9100b80857f7800b44adea1b6248faf4f91de5d2de47b89b3582"
+          },
+          "employee_workflow_assignments": {
+            "n": 7,
+            "sha": "96f6724a1b3f340696c33a736ffc75ba788274229cae6ddb3a9b3f429e0981f3"
+          }
+        },
+        "schema": {
+          "sha": "32e8eae6a9fe2e31edc57c3e04529a40820923222b7cbc30029fdb9baecfd083",
+          "n": 2538
+        }
+      }
+    },
+    "security-suite-profileB": {
+      "manifest": {
+        "declared": 98,
+        "executed": 98,
+        "missing": [],
+        "unexpected": [],
+        "duplicates": []
+      },
+      "counts": {
+        "PASS": 98,
+        "XFAIL": 0,
+        "FAIL": 0,
+        "XPASS": 0,
+        "SETUP_ERROR": 0,
+        "INFRA_ERROR": 0,
+        "OBSERVED": 0,
+        "BLOCKED": 0
+      },
+      "nodeTestExit": 0,
+      "runnerExit": 0,
+      "nodeTestTimedOut": false,
+      "problems": []
+    },
+    "browser": [
+      {
+        "phase": "2",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      },
+      {
+        "phase": "3",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 33,
+        "fail": 0
+      },
+      {
+        "phase": "4",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 19,
+        "fail": 0
+      },
+      {
+        "phase": "5",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      },
+      {
+        "phase": "6",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 17,
+        "fail": 0
+      },
+      {
+        "phase": "7a",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 5,
+        "fail": 0
+      },
+      {
+        "phase": "7a-rbac",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 20,
+        "fail": 0
+      },
+      {
+        "phase": "2b",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      }
+    ],
+    "dependencyAuditTotals": {
+      "frontend-full": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "frontend-runtime": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "backend-full": {
+        "info": 0,
+        "low": 3,
+        "moderate": 22,
+        "high": 2,
+        "critical": 0,
+        "total": 27
+      },
+      "backend-runtime": {
+        "info": 0,
+        "low": 0,
+        "moderate": 15,
+        "high": 1,
+        "critical": 0,
+        "total": 16
+      }
+    },
+    "legacyHarnessesPassed": 22,
+    "restore": {
+      "checks": 11,
+      "pass": 11,
+      "fail": 0,
+      "error": false,
+      "controlDetectsRR01": true
+    },
+    "static": 28,
+    "server": "16.15",
+    "navRerun": [
+      {
+        "phase": "7a-rbac",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 20,
+        "fail": 0
+      }
+    ],
+    "finalBrowserPass": 136
+  },
+  "18": {
+    "steps": [
+      "01-install exit=0 seconds=24",
+      "02-backend-tsc exit=0 seconds=27",
+      "03-backend-build exit=0 seconds=36",
+      "04-frontend-tsc exit=0 seconds=42",
+      "05-frontend-build exit=0 seconds=31",
+      "06-static-checks exit=0 seconds=13",
+      "07-mutation-body exit=0 seconds=1",
+      "08-selftests exit=0 seconds=19",
+      "09-security-suite exit=1 seconds=858",
+      "09-security-suite exit=0 seconds=671",
+      "09b-security-suite-profile-b exit=0 seconds=85",
+      "10-legacy-harnesses exit=1 seconds=0",
+      "10-legacy-harnesses exit=0 seconds=240",
+      "11-migrations exit=0 seconds=122",
+      "13-backup-restore exit=0 seconds=57",
+      "14-private-storage exit=0 seconds=1",
+      "15-dependency-audit exit=0 seconds=49",
+      "16-evidence exit=0 seconds=0"
+    ],
+    "profileA-first": {
+      "manifest": {
+        "declared": 953,
+        "executed": 953,
+        "missing": [],
+        "unexpected": [],
+        "duplicates": []
+      },
+      "counts": {
+        "PASS": 949,
+        "XFAIL": 0,
+        "FAIL": 0,
+        "XPASS": 0,
+        "SETUP_ERROR": 1,
+        "INFRA_ERROR": 0,
+        "OBSERVED": 3,
+        "BLOCKED": 0
+      },
+      "nodeTestExit": 1,
+      "runnerExit": 1,
+      "nodeTestTimedOut": false,
+      "problems": [
+        {
+          "code": "NODE_EXIT",
+          "msg": "node --test exit status 1"
+        },
+        {
+          "code": "NODE_FAILED_TESTS",
+          "msg": "1 node test(s) failed"
+        },
+        {
+          "code": "OUTCOME_SETUP_ERROR",
+          "msg": "P6-INAPP-OWNERSHIP-01: SETUP_ERROR — the reminder claim did not park on the document lock"
+        }
+      ]
+    },
+    "security-suite-profileA": {
+      "manifest": {
+        "declared": 953,
+        "executed": 953,
+        "missing": [],
+        "unexpected": [],
+        "duplicates": []
+      },
+      "counts": {
+        "PASS": 950,
+        "XFAIL": 0,
+        "FAIL": 0,
+        "XPASS": 0,
+        "SETUP_ERROR": 0,
+        "INFRA_ERROR": 0,
+        "OBSERVED": 3,
+        "BLOCKED": 0
+      },
+      "nodeTestExit": 0,
+      "runnerExit": 0,
+      "nodeTestTimedOut": false,
+      "problems": []
+    },
+    "observations": [
+      "BD09-DOC-MISMATCH",
+      "BD09-DOC-NULL-TENANT",
+      "BD09-WF-ASSIGNMENT-MISMATCH"
+    ],
+    "reportAndNotificationOutcomes": {
+      "D104-RPD1-PAGES-DEFAULT-01": "PASS",
+      "D104-RPD1-PAGES-SORTED-01": "PASS",
+      "D104-RPD2-JOIN-TOTAL-01": "PASS",
+      "D104-RPD3-AGGREGATE-ONLY-01": "PASS",
+      "D104-RPD3-GROUPED-DEFAULT-01": "PASS",
+      "D104-RPD3-GROUPED-SORTED-AGG-01": "PASS",
+      "D104-RPD3-INVALID-DEFINITION-01": "PASS",
+      "D104-RPD3-STORED-INVALID-01": "PASS",
+      "D104-RPD4-EXPORT-COMPLETE-01": "PASS",
+      "D104-RPD4-EXPORT-TRUNCATED-01": "PASS",
+      "D104-RPD5-COMPOSER-ALL-SOURCES-01": "PASS",
+      "D104-RPD5-SAFE-DEFAULT-ORDER-01": "PASS",
+      "D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01": "PASS",
+      "D104-RPD5-SAFE-JOIN-TOTAL-01": "PASS",
+      "D104-RPD5-SAFE-SAVED-SORTS-01": "PASS",
+      "D104-RPD6-SAFE-GROUPED-01": "PASS",
+      "D104-RPD7-SERVICE-DELEGATES-01": "PASS",
+      "D104-RPD8-ONE-SNAPSHOT-01": "PASS",
+      "D104-RPD8-WRITE-BETWEEN-STATEMENTS-01": "PASS",
+      "D104-RPD9-SAFE-FILTER-REFUSED-01": "PASS",
+      "D104-RPD9-SAFE-STORED-FILTERS-01": "PASS",
+      "D105-PARITY-SOURCES-01": "PASS",
+      "D105-PR01-SOFT-DELETED-AGENCY-01": "PASS",
+      "D105-PR02-BUILDER-NEVER-WIDER-01": "PASS",
+      "D105-PR02-NEVER-WIDER-01": "PASS",
+      "D105-PR02-NULL-STAMPED-JOINED-ROW-01": "PASS",
+      "D105-PR02-NULL-STAMPED-ROW-01": "PASS",
+      "D105-PR03-AGENCY-SCOPE-01": "PASS",
+      "D105-PR03-LIST-PARITY-01": "PASS",
+      "D105-PR04-UNKNOWN-COLUMN-01": "PASS",
+      "D105-PR05-COLUMN-HEADINGS-01": "PASS",
+      "D105-PR06-COLUMN-TYPES-01": "PASS",
+      "D105-PR06-DECIMAL-PRECISION-01": "PASS",
+      "D105-PR06-EXPORT-COMPAT-01": "PASS",
+      "D105-PR07-DEFAULT-ORDER-01": "PASS",
+      "P2A-A01-HISTORICAL-68": "PASS",
+      "P2A-A02-DEFAULT-PLATFORM-68": "PASS",
+      "P2A-A03-DEFAULT-TENANT-52": "PASS",
+      "P2A-A04-CONFLICTS-EXCLUDED": "PASS",
+      "P2A-A05-OTHER-TENANT-EXCLUDED": "PASS",
+      "P2A-A06-DELETED-PARENT": "PASS",
+      "P2A-A07-ROLE-NAME-NOT-PLATFORM": "PASS",
+      "P2A-A08-PLATFORM-KEEPS-SOURCE-GATE": "PASS",
+      "P2A-A09-PRIVATE-FINANCE": "PASS",
+      "P2A-A10-RUN-EXPORT-PARITY": "PASS",
+      "P2A-A11-SAFE-ENGINE-FINANCE": "PASS",
+      "P2A-A11-SAFE-VS-HISTORICAL-PLATFORM": "PASS",
+      "P2A-B01-EXACT-DECIMALS": "PASS",
+      "P2A-B02-TOTALS-BY-CURRENCY": "PASS",
+      "P2A-B03-EXPORT-FORMAT": "PASS",
+      "P2A-B04-PAGINATION-TOTALS": "PASS",
+      "P2A-C01-EMPLOYEE-DOCUMENTS": "PASS",
+      "P2A-C02-APPLICANT-DOCUMENTS": "PASS",
+      "P2A-C03-DOCUMENTS-WITH-TYPE": "PASS",
+      "P2A-C04-JOINED-FILTER-PARITY": "PASS",
+      "P2A-C05-BD10-SHARING": "PASS",
+      "P2A-D01-UNSTAMPED-PRIVATE": "PASS",
+      "P2A-D02-CROSS-TENANT-SHARE-LISTING": "PASS",
+      "P2A-D02-SHARED-REPORT": "PASS",
+      "P2A-D03-DEFINITIONS-AND-ORDER": "PASS",
+      "P2A-E01-ATTENDANCE-ORPHANS": "PASS",
+      "P2A-E02-ORPHAN-EXPORT-AND-HTTP": "PASS",
+      "P2A-F01-PERSONA-MATRIX": "PASS",
+      "P2A-F02-SORT-FILTER-PAGE-ISOLATION": "PASS",
+      "P2A-F03-PR03-LIST-PARITY": "PASS",
+      "P2A-F04-DEFAULT-AGENCY-SCOPE": "PASS",
+      "P2A-G01-NO-DATA-OR-SCHEMA-CHANGE": "PASS",
+      "P2A-INVENTORY-01": "PASS",
+      "P2A-INVENTORY-REPORTS-01": "PASS",
+      "P2B-A01-REVIEW-ACCESS-MATRIX": "PASS",
+      "P2B-A02-REVOCATION-BETWEEN-REQUESTS": "PASS",
+      "P2B-A03-INVALID-PARAMETERS": "PASS",
+      "P2B-B01-POPULATION-AND-CLASSES": "PASS",
+      "P2B-B02-CONFLICTS-ONLY": "PASS",
+      "P2B-B03-TENANT-FILTER-AND-EXACT-TOTALS": "PASS",
+      "P2B-B04-PAGING-STABLE": "PASS",
+      "P2B-B05-UNRESOLVED-NEVER-GUESSED": "PASS",
+      "P2B-C01-AUDIT-FAIL-CLOSED-REVIEW": "PASS",
+      "P2B-C02-UNSCOPED-PLATFORM-FINANCE-REPORT-AUDITED": "PASS",
+      "P2B-C03-AUDIT-ACCOUNTING": "PASS",
+      "P2B-D01-TENANT-OVERRIDE-VALIDATED": "PASS",
+      "P2B-D02-NO-TENANT-NEVER-VALIDATES-SHARE": "PASS",
+      "P2B-G01-NO-DATA-OR-SCHEMA-CHANGE": "PASS",
+      "P2C-01-SOURCES": "PASS",
+      "P2C-02-PAGES": "PASS",
+      "P2C-03-EMPTY": "PASS",
+      "P2C-04-REFUSALS": "PASS",
+      "P2C-05-SHARE-LEVELS": "PASS",
+      "P6-INAPP-OWNERSHIP-01": "PASS",
+      "P7A-LEGACY-DEFERRAL-01": "PASS"
+    },
+    "integrity": {
+      "equal": true,
+      "tables": 28,
+      "ledger": {
+        "existing": 43,
+        "newEntries": 46,
+        "byAction": {
+          "PLATFORM_FINANCIAL_REVIEW_READ/ALLOWED": 34,
+          "PLATFORM_FINANCIAL_REVIEW_READ/DENIED": 9,
+          "PLATFORM_FINANCE_REPORT_RUN/ALLOWED": 1,
+          "PLATFORM_FINANCE_REPORT_EXPORT/ALLOWED": 1,
+          "PLATFORM_FINANCE_REPORT_PREVIEW/ALLOWED": 1
+        }
+      },
+      "fingerprints": {
+        "tables": {
+          "tenants": {
+            "n": 20,
+            "sha": "7d5cb4612e58a6e5ab7b512309670140fa3e098f19f73927501a76bbbb090d45"
+          },
+          "agencies": {
+            "n": 28,
+            "sha": "eed1c526e42b6f885af82cff08b04e0d1b7b9eb662c670317c13df9f70ca74cf"
+          },
+          "employees": {
+            "n": 212,
+            "sha": "ea5d6ca8252f4ca21353d678aadf0cc40de49ffbc6db7f8ae0001c81266a2fb7"
+          },
+          "applicants": {
+            "n": 283,
+            "sha": "94cdfb8cf267338123791b9c209b59231ab359bcf098ccf980b773035bc9da1a"
+          },
+          "documents": {
+            "n": 12458,
+            "sha": "c79d144583072fcc89786c7911c26ad398085207d5ddd66ab0a300108220699e"
+          },
+          "financial_records": {
+            "n": 107,
+            "sha": "dbb9d66bc352af03c91b44b96458634e4ecb77d33d56160a1e62860e6f732296"
+          },
+          "attendance_records": {
+            "n": 4960,
+            "sha": "7277d2c2428aae119a9fed3e5c089eff5b7ae7707bfadeeadfb4871d56e3c858"
+          },
+          "compliance_alerts": {
+            "n": 77,
+            "sha": "00ebb755ba92fdfb2998cdbec5bf2beb08b6b3b216aa226b5abeaaadf05b309b"
+          },
+          "vehicles": {
+            "n": 3,
+            "sha": "97424a98a54abfb4753f48f0c5dc63937f1352e5575c3b7701b9ec70bf6f787d"
+          },
+          "maintenance_records": {
+            "n": 3,
+            "sha": "8676c2412bd0033dfbbf8ed4600a6cda7df0f810bdfdd4bdd6206c7fd877036e"
+          },
+          "reports": {
+            "n": 25,
+            "sha": "d2e140192dc25d344c0a48a78351ab03fe751e09f792bf9f84e2aa1014ecb716"
+          },
+          "report_columns": {
+            "n": 78,
+            "sha": "6009bfbe03fb503ebe33cb1a93cc769f330ec1fd0440c500b36143ac4ccfc12e"
+          },
+          "report_filters": {
+            "n": 14,
+            "sha": "7482c7edfd3c484f53db07786e23d0455e6e48b7ab08e04cf2390b245273a6ef"
+          },
+          "report_sorting": {
+            "n": 5,
+            "sha": "56146d98426ee733f2fcbf712ede7ae713220e036d6f9c1394f67f48ee01535d"
+          },
+          "report_shares": {
+            "n": 4,
+            "sha": "0fe41e436b086d85a6980891d8dad8c15757bdbf5a23f779a9ff96ed6b5e5a01"
+          },
+          "employee_agency_access": {
+            "n": 25,
+            "sha": "5cdc42229ff5f4bc4510a3789f0749bd49d4ea0342152a07299f52aebdc53f86"
+          },
+          "tenant_memberships": {
+            "n": 148,
+            "sha": "17321c27d7bbc820d53c67562d77248044159a85b29c0fc5927865ee88763b34"
+          },
+          "membership_roles": {
+            "n": 9,
+            "sha": "a69edfa4cd52c7f6a78030cf24096a41c9cb2674efe298699fd46b8d6923fa36"
+          },
+          "platform_admins": {
+            "n": 9,
+            "sha": "56adb3c20f203d33d08c05e07a81a9e073fea5d4c6faa3b176c901a6a2792375"
+          },
+          "roles": {
+            "n": 12,
+            "sha": "22ca4b93cd021a2fbd40ee52a276ee7a6f9dc598266567ed483882d99e20281d"
+          },
+          "role_permissions": {
+            "n": 270,
+            "sha": "98196dced0a739675fb540c61c4ed6cdde41b880ee6665833524b5004231a685"
+          },
+          "permissions": {
+            "n": 108,
+            "sha": "87928e694bb8e16d043d30de2dc02b95864e03714d54784ab06c8b7083bdfb2b"
+          },
+          "agency_permission_overrides": {
+            "n": 0,
+            "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "users": {
+            "n": 173,
+            "sha": "24f984aaf62c937fa9eb5fd11ceda12111fc0121073856cd372e0ebe5ad63e31"
+          },
+          "document_types": {
+            "n": 42,
+            "sha": "e9118dead3111bc7ba58913d6e96d3967bc2434c05a2e2f6d35f80d02cfd6f8a"
+          },
+          "employment_contracts": {
+            "n": 18,
+            "sha": "2f2adc7397b68fe4e0bf0947952dae870218239d982a5e4b44f6bd602ff6aebd"
+          },
+          "candidate_workflow_assignments": {
+            "n": 59,
+            "sha": "fe279c2bf77123c1931812917085a4a564d1697af37f5f66769ed1386f25daca"
+          },
+          "employee_workflow_assignments": {
+            "n": 7,
+            "sha": "c698df9cad0f5f1ee88b6cc70f014a96abd79f3dac7d8533d399d78bd0902ccc"
+          }
+        },
+        "schema": {
+          "sha": "d1fb6675c7d34c8702a69865918c75c44ab2e55d7879e771dc111fe0e3c28944",
+          "n": 3227
+        }
+      }
+    },
+    "security-suite-profileB": {
+      "manifest": {
+        "declared": 98,
+        "executed": 98,
+        "missing": [],
+        "unexpected": [],
+        "duplicates": []
+      },
+      "counts": {
+        "PASS": 98,
+        "XFAIL": 0,
+        "FAIL": 0,
+        "XPASS": 0,
+        "SETUP_ERROR": 0,
+        "INFRA_ERROR": 0,
+        "OBSERVED": 0,
+        "BLOCKED": 0
+      },
+      "nodeTestExit": 0,
+      "runnerExit": 0,
+      "nodeTestTimedOut": false,
+      "problems": []
+    },
+    "browser": [
+      {
+        "phase": "2",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      },
+      {
+        "phase": "3",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 33,
+        "fail": 0
+      },
+      {
+        "phase": "4",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 19,
+        "fail": 0
+      },
+      {
+        "phase": "5",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      },
+      {
+        "phase": "6",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 17,
+        "fail": 0
+      },
+      {
+        "phase": "7a",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 5,
+        "fail": 0
+      },
+      {
+        "phase": "7a-rbac",
+        "ok": false,
+        "exit": 1,
+        "signal": null,
+        "pass": 19,
+        "fail": 1
+      },
+      {
+        "phase": "2b",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 14,
+        "fail": 0
+      }
+    ],
+    "dependencyAuditTotals": {
+      "frontend-full": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "frontend-runtime": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "backend-full": {
+        "info": 0,
+        "low": 3,
+        "moderate": 22,
+        "high": 2,
+        "critical": 0,
+        "total": 27
+      },
+      "backend-runtime": {
+        "info": 0,
+        "low": 0,
+        "moderate": 15,
+        "high": 1,
+        "critical": 0,
+        "total": 16
+      }
+    },
+    "legacyHarnessesPassed": 22,
+    "restore": {
+      "checks": 11,
+      "pass": 11,
+      "fail": 0,
+      "error": false,
+      "controlDetectsRR01": true
+    },
+    "static": 28,
+    "server": "18.3",
+    "navRerun": [
+      {
+        "phase": "7a-rbac",
+        "ok": true,
+        "exit": 0,
+        "signal": null,
+        "pass": 20,
+        "fail": 0
+      }
+    ],
+    "finalBrowserPass": 136
+  },
+  "timezoneRetry": {
+    "manifest": {
+      "declared": 9,
+      "executed": 9,
+      "missing": [],
+      "unexpected": [],
+      "duplicates": []
+    },
+    "counts": {
+      "PASS": 9,
+      "XFAIL": 0,
+      "FAIL": 0,
+      "XPASS": 0,
+      "SETUP_ERROR": 0,
+      "INFRA_ERROR": 0,
+      "OBSERVED": 0,
+      "BLOCKED": 0
+    },
+    "nodeTestExit": 0,
+    "runnerExit": 0,
+    "nodeTestTimedOut": false,
+    "problems": []
+  },
+  "browserReview": [
+    {
+      "id": "P2BBR-01-NAVIGATION",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-02-DIRECT-ACCESS-DENIED",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-03-PLATFORM-VIEW",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-03b-READ-ONLY",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-04-CONFLICTS-ONLY",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-05-TENANT-FILTER",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-06-PAGING",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-07-ARABIC-RTL",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-08-REVOCATION",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-09-AUDIT-FAILURE",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-10-SIGN-OUT",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2BBR-11-TENANT-SWITCH",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2CBR-01-EMPTY-RESET",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2CBR-02-STALE",
+      "outcome": "PASS"
+    }
+  ],
+  "staleResponseMutation": [
+    {
+      "id": "P2CBR-01-EMPTY-RESET",
+      "outcome": "PASS"
+    },
+    {
+      "id": "P2CBR-02-STALE",
+      "outcome": "FAIL"
+    }
+  ],
+  "initialCI": {
+    "commit": "ed2f52202857da9ea017a8e724d8533bb5f9d53a",
+    "push": {
+      "run": 50503515264,
+      "result": "success"
+    },
+    "pull_request": {
+      "run": 50503520558,
+      "result": "success"
+    }
+  },
+  "notes": [
+    "The first PG18 A run could not establish a reminder lock wait within 30 seconds. The full retry kept the timeout and the assertions.",
+    "Temporary legacy server startup could not bind Unix sockets in this sandbox. A scratch-only adapter edit was refused by the release-integrity check before migrations. Unmodified repository scripts were restored. The isolated PostgreSQL launcher adds an empty socket directory setting to loopback-only startup.",
+    "Browser suites ran separately from the other release steps with Playwright 1.63 and Chromium 158. The stale-response mutation is intentionally expected to fail.",
+    "See document 109 for the non-UTC first attempt and paired benchmark setup correction.",
+    "The first PG18 browser role run read an empty sidebar for HR. The rerun waits for the first desktop link before taking the full list. The permission assertions are unchanged. The rerun replaces that one sub-suite in the total."
+  ]
+}

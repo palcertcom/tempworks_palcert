@@ -1,0 +1,4 @@
+# NC-83 (doc 105): negative control for D105-PARITY-SOURCES-01
+CAUGHT     NC-83 (report engine parity: tenant scope) caughtBy=[D105-PARITY-SOURCES-01:FAIL:ASSERTION] counts={"FAIL":1,"OBSERVED":8}
+UNMUTATED  GREEN {"PASS":1,"OBSERVED":8}
+authoritative dist unchanged (c06ab2f5eb7deb38… → c06ab2f5eb7deb38…); copies disposed: true

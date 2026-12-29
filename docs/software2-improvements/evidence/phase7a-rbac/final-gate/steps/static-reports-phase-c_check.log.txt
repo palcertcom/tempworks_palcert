@@ -1,0 +1,35 @@
+✓ api: reportsApi.setVisibility declared
+✓ api: reportsApi.share declared
+✓ api: reportsApi.revokeShare declared
+✓ component: ShareReportDialog exported
+✓ component: dialog calls reportsApi.setVisibility
+✓ component: dialog calls reportsApi.share
+✓ component: dialog calls reportsApi.revokeShare
+✓ component: dialog renders all three visibility options
+✓ component: dialog renders all four share-permission options
+✓ component: dialog uses i18n for share success toast
+✓ component: dialog uses i18n for visibility toast
+✓ ui: ReportsDashboard imports ShareReportDialog
+✓ ui: visibility-key resolution branches
+✓ ui: why-can-I-see-it badge uses reports.access.* keys
+✓ ui: createdBy label rendered from report.createdBy
+✓ ui: shared-with-N count rendered from report.shares
+✓ ui: derives isOwner from current user vs createdById
+✓ ui: derives canRun from share rank (>= RUN)
+✓ ui: derives canEditReport from share rank (>= EDIT)
+✓ ui: derives canShareReport from share rank (>= SHARE) or owner
+✓ ui: derives canDeleteReport as owner-only (matches backend)
+✓ ui: Share button opens the modal for the row
+✓ ui: ShareReportDialog is mounted
+✓ ui: Phase A — Preview still calls reportsApi.preview (no save)
+✓ ui: Phase A — Select All handler still present
+✓ ui: Phase A — Deselect All handler still present
+✓ ui: Phase A — preview-hint copy still present
+✓ i18n en: all 15 sharing keys present
+✓ i18n ar: all 15 sharing keys present
+✓ i18n de: all 15 sharing keys present
+✓ i18n ru: all 15 sharing keys present
+✓ i18n sk: all 15 sharing keys present
+✓ i18n tr: all 15 sharing keys present
+
+All reports-phase-c checks passed.

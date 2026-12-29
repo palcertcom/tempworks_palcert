@@ -1,0 +1,21 @@
+# Doc 105 behavioural differential: test 77 (77-doc105-engine-parity.test.mjs) on a fresh synthetic fixture
+# 2026-12-17T17:26Z, build 4738f2e + uncommitted test file; in-process, both engines, tenant A
+node --test exit 0
+RESULT D105-PARITY-SOURCES-01 PASS 
+NOTES D105-PARITY-SOURCES-01 totals legacy/safe: employees 13/12, applicants 17/17, agencies 3/4, documents 36/35, compliance_alerts 2/2, work_permits 0/0 | totals legacy/safe: visas 0/0, employees_documents 38/37, employees_work_permits 13/12, employees_compliance 14/13, applicants_documents 17/17, applicants_compliance 17/17 | totals legacy/safe: employees_visas 13/12, applicants_visas 17/17, employees_agencies 13/12, documents_with_type 36/35, employees_documents_type 38/37, vehicles 1/1 | totals legacy/safe: workshops 0/0, attendance 2/2, finance 1/1, workflows 5/5, job_ads 0/0, maintenance_records 0/0
+RESULT D105-PARITY-SOFT-DELETED-AGENCY OBSERVED 
+OBSERVED D105-PARITY-SOFT-DELETED-AGENCY {"legacy":["Rps105par RPS105-AG-LIVE"],"safe":["Rps105par RPS105-AG-DELETED","Rps105par RPS105-AG-LIVE"]}
+RESULT D105-PARITY-NULL-STAMPED-ROW OBSERVED 
+OBSERVED D105-PARITY-NULL-STAMPED-ROW {"legacy":["PA1","PA2","PGRANT","PNULL"],"safe":["PA1","PA2","PGRANT"]}
+RESULT D105-PARITY-NULL-STAMPED-JOINED-ROW OBSERVED 
+OBSERVED D105-PARITY-NULL-STAMPED-JOINED-ROW {"legacy":["Rps105par null-stamped document"],"safe":[null]}
+RESULT D105-PARITY-AGENCY-SCOPE OBSERVED 
+OBSERVED D105-PARITY-AGENCY-SCOPE {"legacy":["PA1","PA2","PGRANT","PNULL"],"safeWithAgencyA2":["PA2"],"safeWithAgencyA1":["PA1","PGRANT"],"safeWithoutUserContext":["PA1","PA2","PGRANT"]}
+RESULT D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE OBSERVED 
+OBSERVED D105-PARITY-AGENCIES-SOURCE-AGENCY-SCOPE {"legacy":3,"safeWithAgencyA1":1}
+RESULT D105-PARITY-COLUMN-UNKNOWN-TO-SAFE OBSERVED 
+OBSERVED D105-PARITY-COLUMN-UNKNOWN-TO-SAFE {"contactPerson":{"legacy":{"columns":["name","contactPerson"]},"safe":{"status":500,"code":null,"message":"unknown column: \"contactPerson\""}},"unknownToBoth":{"legacy":{"columns":["firstName"]},"safe":{"status":500,"code":null,"message":"unknown column: \"noSuchColumn\""}}}
+RESULT D105-PARITY-COLUMN-LABELS OBSERVED 
+OBSERVED D105-PARITY-COLUMN-LABELS {"legacy":["Given name (custom)"],"safe":["First Name"]}
+RESULT D105-PARITY-EMPTY-COLUMNS OBSERVED 
+OBSERVED D105-PARITY-EMPTY-COLUMNS {"legacyCount":17,"safeCount":17,"onlyLegacy":["id:string"],"onlySafe":["id:uuid"]}

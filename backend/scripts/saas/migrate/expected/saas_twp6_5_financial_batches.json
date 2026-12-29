@@ -1,0 +1,166 @@
+{
+  "columns": {
+    "financial_records.batchId": {
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {
+    "financial_batches": {
+      "columns": [
+        {
+          "column_name": "actorId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "amountPerEmployee",
+          "data_type": "numeric",
+          "udt_name": "numeric",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 10
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "currency",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "description",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "employeeCount",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "idempotencyKey",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "requestHash",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "totalAmount",
+          "data_type": "numeric",
+          "udt_name": "numeric",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 14
+        },
+        {
+          "column_name": "transactionDate",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "transactionType",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "financial_batches_idempotency_key": "CREATE UNIQUE INDEX financial_batches_idempotency_key ON financial_batches USING btree (\"actorId\", \"idempotencyKey\")",
+        "financial_batches_pkey": "CREATE UNIQUE INDEX financial_batches_pkey ON financial_batches USING btree (id)",
+        "financial_batches_tenantId_createdAt_idx": "CREATE INDEX \"financial_batches_tenantId_createdAt_idx\" ON financial_batches USING btree (\"tenantId\", \"createdAt\")"
+      },
+      "constraints": {
+        "financial_batches_actorId_fkey": "f:FOREIGN KEY (\"actorId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "financial_batches_chk": "c:CHECK ((((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)) AND (\"requestHash\" ~ '^[0-9a-f]{64}$'::text) AND ((length(\"transactionType\") >= 1) AND (length(\"transactionType\") <= 200)) AND (currency ~ '^[A-Z]{3}$'::text) AND (\"amountPerEmployee\" > (0)::numeric) AND (\"employeeCount\" >= 1) AND (\"totalAmount\" = (\"amountPerEmployee\" * (\"employeeCount\")::numeric)) AND ((description IS NULL) OR (length(description) <= 500))))",
+        "financial_batches_pkey": "p:PRIMARY KEY (id)",
+        "financial_batches_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+      }
+    }
+  },
+  "indexes": {
+    "financial_batches_idempotency_key": "financial_batches:CREATE UNIQUE INDEX financial_batches_idempotency_key ON financial_batches USING btree (\"actorId\", \"idempotencyKey\")",
+    "financial_batches_tenantId_createdAt_idx": "financial_batches:CREATE INDEX \"financial_batches_tenantId_createdAt_idx\" ON financial_batches USING btree (\"tenantId\", \"createdAt\")",
+    "financial_records_batchId_idx": "financial_records:CREATE INDEX \"financial_records_batchId_idx\" ON financial_records USING btree (\"batchId\")"
+  },
+  "constraints": {
+    "financial_batches.financial_batches_chk": [
+      "financial_batches:c:CHECK ((((length(\"idempotencyKey\") >= 8) AND (length(\"idempotencyKey\") <= 100)) AND (\"requestHash\" ~ '^[0-9a-f]{64}$'::text) AND ((length(\"transactionType\") >= 1) AND (length(\"transactionType\") <= 200)) AND (currency ~ '^[A-Z]{3}$'::text) AND (\"amountPerEmployee\" > (0)::numeric) AND (\"employeeCount\" >= 1) AND (\"totalAmount\" = (\"amountPerEmployee\" * (\"employeeCount\")::numeric)) AND ((description IS NULL) OR (length(description) <= 500))))"
+    ],
+    "financial_batches.financial_batches_tenantId_fkey": [
+      "financial_batches:f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "financial_batches.financial_batches_actorId_fkey": [
+      "financial_batches:f:FOREIGN KEY (\"actorId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "financial_records.financial_records_batchId_fkey": [
+      "financial_records:f:FOREIGN KEY (\"batchId\") REFERENCES financial_batches(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ]
+  },
+  "enums": {}
+}

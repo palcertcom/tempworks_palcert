@@ -37,6 +37,7 @@ import {
   withRequestContext,
   newRequestId,
 } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -100,7 +101,7 @@ async function main(): Promise<void> {
     try {
       const all = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findAll({ page: 1, limit: 50 } as any);
+        return svc.findAll({ page: 1, limit: 50 } as any, harnessDocumentCaller());
       });
       const ids = (all as any).data.map((d: any) => d.id);
       const noB = !ids.includes(TENANT_B_DOC_ID)
@@ -115,7 +116,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.findOne(TENANT_B_DOC_ID);
+          await svc.findOne(TENANT_B_DOC_ID, harnessDocumentCaller());
         });
         leaked = true;
       } catch { leaked = false; }
@@ -136,7 +137,7 @@ async function main(): Promise<void> {
     try {
       const r = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findByEntity('EMPLOYEE', TENANT_B_EMP_ID, { page: 1, limit: 50 } as any);
+        return svc.findByEntity('EMPLOYEE', TENANT_B_EMP_ID, { page: 1, limit: 50 } as any, harnessDocumentCaller());
       });
       out.push({
         name: 'pilot ON, tenant A: findByEntity on tenant B employee returns 0 documents',
@@ -155,7 +156,7 @@ async function main(): Promise<void> {
     try {
       const r = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getExpiringDocuments(365);
+        return svc.getExpiringDocuments(365, harnessDocumentCaller());
       });
       const ids = r.map((d: any) => d.id);
       out.push({
@@ -179,7 +180,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.readDocumentBytes(TENANT_B_DOC_ID);
+          await svc.readDocumentBytes(TENANT_B_DOC_ID, harnessDocumentCaller());
         });
         leaked = true;
       } catch (e) {
@@ -229,13 +230,13 @@ async function main(): Promise<void> {
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 5));
-          const r = await svc.findAll({ page: 1, limit: 50 } as any);
+          const r = await svc.findAll({ page: 1, limit: 50 } as any, harnessDocumentCaller());
           seen.push({ t: tA, ids: (r as any).data.map((x: any) => x.id) });
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tB, slug: 'b', name: 'B', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 1));
-          const r = await svc.findAll({ page: 1, limit: 50 } as any);
+          const r = await svc.findAll({ page: 1, limit: 50 } as any, harnessDocumentCaller());
           seen.push({ t: tB, ids: (r as any).data.map((x: any) => x.id) });
         }),
       ]);
@@ -258,7 +259,7 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, flags), flags);
     const svc = makeService(prisma, pilot);
     try {
-      const all = await svc.findAll({ page: 1, limit: 50 } as any);
+      const all = await svc.findAll({ page: 1, limit: 50 } as any, harnessDocumentCaller());
       const ids = (all as any).data.map((d: any) => d.id);
       out.push({
         name: 'pilot OFF: legacy reads include both tenant A and tenant B documents',

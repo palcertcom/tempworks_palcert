@@ -1,0 +1,338 @@
+{
+  "columns": {},
+  "tables": {
+    "profile_note_reminders": {
+      "columns": [
+        {
+          "column_name": "assigneeId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelReason",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelledAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "cancelledById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "completedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "completedById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "deliveredAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "dispatchedVersion",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "localDate",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "localTime",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "noteId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "remindAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "status",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'SCHEDULED'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "suppressedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "suppressedReason",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "timeZone",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'Europe/Bratislava'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "version",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": "1",
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        }
+      ],
+      "indexes": {
+        "profile_note_reminders_assigneeId_status_idx": "CREATE INDEX \"profile_note_reminders_assigneeId_status_idx\" ON profile_note_reminders USING btree (\"assigneeId\", status)",
+        "profile_note_reminders_noteId_idx": "CREATE INDEX \"profile_note_reminders_noteId_idx\" ON profile_note_reminders USING btree (\"noteId\")",
+        "profile_note_reminders_pkey": "CREATE UNIQUE INDEX profile_note_reminders_pkey ON profile_note_reminders USING btree (id)",
+        "profile_note_reminders_status_remindAt_idx": "CREATE INDEX \"profile_note_reminders_status_remindAt_idx\" ON profile_note_reminders USING btree (status, \"remindAt\")",
+        "profile_note_reminders_tenantId_idx": "CREATE INDEX \"profile_note_reminders_tenantId_idx\" ON profile_note_reminders USING btree (\"tenantId\")"
+      },
+      "constraints": {
+        "profile_note_reminders_assigneeId_fkey": "f:FOREIGN KEY (\"assigneeId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "profile_note_reminders_chk": "c:CHECK (((status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((\"dispatchedVersion\" IS NULL) OR ((\"dispatchedVersion\" >= 1) AND (\"dispatchedVersion\" <= version))) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND ((\"suppressedAt\" IS NULL) = (\"suppressedReason\" IS NULL)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text)))",
+        "profile_note_reminders_createdById_fkey": "f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "profile_note_reminders_noteId_fkey": "f:FOREIGN KEY (\"noteId\") REFERENCES profile_notes(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "profile_note_reminders_pkey": "p:PRIMARY KEY (id)",
+        "profile_note_reminders_tenantId_fkey": "f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+      }
+    },
+    "profile_note_reminder_events": {
+      "columns": [
+        {
+          "column_name": "action",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "actorId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "details",
+          "data_type": "jsonb",
+          "udt_name": "jsonb",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "reminderId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "version",
+          "data_type": "integer",
+          "udt_name": "int4",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": 32
+        }
+      ],
+      "indexes": {
+        "profile_note_reminder_events_pkey": "CREATE UNIQUE INDEX profile_note_reminder_events_pkey ON profile_note_reminder_events USING btree (id)",
+        "profile_note_reminder_events_reminderId_createdAt_idx": "CREATE INDEX \"profile_note_reminder_events_reminderId_createdAt_idx\" ON profile_note_reminder_events USING btree (\"reminderId\", \"createdAt\")"
+      },
+      "constraints": {
+        "profile_note_reminder_events_chk": "c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'DISPATCHED'::text, 'SUPPRESSED'::text])) AND (version >= 1)))",
+        "profile_note_reminder_events_pkey": "p:PRIMARY KEY (id)",
+        "profile_note_reminder_events_reminderId_fkey": "f:FOREIGN KEY (\"reminderId\") REFERENCES profile_note_reminders(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+      }
+    }
+  },
+  "indexes": {
+    "profile_note_reminders_status_remindAt_idx": "profile_note_reminders:CREATE INDEX \"profile_note_reminders_status_remindAt_idx\" ON profile_note_reminders USING btree (status, \"remindAt\")",
+    "profile_note_reminders_noteId_idx": "profile_note_reminders:CREATE INDEX \"profile_note_reminders_noteId_idx\" ON profile_note_reminders USING btree (\"noteId\")",
+    "profile_note_reminders_assigneeId_status_idx": "profile_note_reminders:CREATE INDEX \"profile_note_reminders_assigneeId_status_idx\" ON profile_note_reminders USING btree (\"assigneeId\", status)",
+    "profile_note_reminders_tenantId_idx": "profile_note_reminders:CREATE INDEX \"profile_note_reminders_tenantId_idx\" ON profile_note_reminders USING btree (\"tenantId\")",
+    "profile_note_reminder_events_reminderId_createdAt_idx": "profile_note_reminder_events:CREATE INDEX \"profile_note_reminder_events_reminderId_createdAt_idx\" ON profile_note_reminder_events USING btree (\"reminderId\", \"createdAt\")"
+  },
+  "constraints": {
+    "profile_note_reminders.profile_note_reminders_chk": [
+      "profile_note_reminders:c:CHECK (((status = ANY (ARRAY['SCHEDULED'::text, 'COMPLETED'::text, 'CANCELLED'::text])) AND (version >= 1) AND ((\"dispatchedVersion\" IS NULL) OR ((\"dispatchedVersion\" >= 1) AND (\"dispatchedVersion\" <= version))) AND ((status = 'COMPLETED'::text) = ((\"completedAt\" IS NOT NULL) AND (\"completedById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) = ((\"cancelledAt\" IS NOT NULL) AND (\"cancelledById\" IS NOT NULL))) AND ((status = 'CANCELLED'::text) OR (\"cancelReason\" IS NULL)) AND ((\"cancelReason\" IS NULL) OR (length(\"cancelReason\") <= 500)) AND ((\"suppressedAt\" IS NULL) = (\"suppressedReason\" IS NULL)) AND (\"localDate\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text) AND (\"localTime\" ~ '^[0-9]{2}:[0-9]{2}$'::text) AND (\"timeZone\" = 'Europe/Bratislava'::text)))"
+    ],
+    "profile_note_reminders.profile_note_reminders_noteId_fkey": [
+      "profile_note_reminders:f:FOREIGN KEY (\"noteId\") REFERENCES profile_notes(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "profile_note_reminders.profile_note_reminders_tenantId_fkey": [
+      "profile_note_reminders:f:FOREIGN KEY (\"tenantId\") REFERENCES tenants(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "profile_note_reminders.profile_note_reminders_assigneeId_fkey": [
+      "profile_note_reminders:f:FOREIGN KEY (\"assigneeId\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "profile_note_reminders.profile_note_reminders_createdById_fkey": [
+      "profile_note_reminders:f:FOREIGN KEY (\"createdById\") REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "profile_note_reminder_events.profile_note_reminder_events_chk": [
+      "profile_note_reminder_events:c:CHECK (((action = ANY (ARRAY['CREATED'::text, 'RESCHEDULED'::text, 'REASSIGNED'::text, 'COMPLETED'::text, 'CANCELLED'::text, 'DISPATCHED'::text, 'SUPPRESSED'::text])) AND (version >= 1)))"
+    ],
+    "profile_note_reminder_events.profile_note_reminder_events_reminderId_fkey": [
+      "profile_note_reminder_events:f:FOREIGN KEY (\"reminderId\") REFERENCES profile_note_reminders(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ]
+  },
+  "enums": {}
+}

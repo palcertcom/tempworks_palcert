@@ -1,0 +1,165 @@
+{
+  "startedAt": "2026-12-06T06:52:42.375Z",
+  "artifact": {
+    "path": "dist",
+    "treeSha256Before": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+    "files": 1554,
+    "mainSha256": "6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2",
+    "treeSha256After": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+    "unchanged": true
+  },
+  "controls": [
+    {
+      "id": "NC-03B",
+      "priority": "private-note visibility",
+      "gate": "the board latest-3 / View All reader applies privacy before the limit (BD-30)",
+      "mutation": "privacy clauses removed from the unified notes reader SQL",
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-BOARD-LATEST3-01:FAIL:ASSERTION",
+        "P4-NOTE-VIEWALL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-NOTE-BOARD-LATEST3-01:ASSERTION, P4-NOTE-VIEWALL-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 5,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVACY_BEFORE_LIMIT] non-author does not get the three latest shared notes"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_LEGACY_HIDDEN] a private historical note reached a non-author"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-03B/dist/src/main.js",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-03B",
+        "copyBaseSha256": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "mutations": [
+          {
+            "file": "dist/src/profile-notes/unified-notes.reader.js",
+            "originalSha256": "c1ef11cdf81d0d83f5f6df53a465225b9c40674afb937796e3a54c64dbedf626",
+            "mutatedSha256": "ee3fc1faa5f1f34f4f430755768fa0d81142b109ab44abfcba001096fbed98ea"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "authoritativeTreeSha256After": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 34
+    },
+    {
+      "id": "NC-04",
+      "priority": "note preservation during conversion",
+      "gate": "candidate notes move to the employee inside the conversion transaction (BD-33)",
+      "mutation": "note re-ownership statement matches no row",
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-NOTES-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-CONVERT-NOTES-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ALL_REOWNED] a note was not re-owned by the employee"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-04/dist/src/main.js",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-04",
+        "copyBaseSha256": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicants.service.js",
+            "originalSha256": "2aeb2525a56b2c641a5e724ef0c0b6ab8d558192e9919bb1a865433936556106",
+            "mutatedSha256": "32af7b1ebb6c49eef39c3cd7ac5b20a55138ead22c68318f49abe38cecb31764"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "authoritativeTreeSha256After": "b9c193f0879d55064ea9573fe5514d2abddfc13ce493aabc008df3c454c0493e",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 33
+    }
+  ],
+  "restored": {
+    "note": "run on the authoritative, never-mutated dist",
+    "testFiles": [
+      "42-phase4-unified-notes.test.mjs",
+      "43-phase4-conversion.test.mjs"
+    ],
+    "counts": {
+      "PASS": 12
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-06T06:54:24.973Z",
+  "finishReason": "end of run",
+  "copiesDisposed": true
+}

@@ -1,0 +1,23 @@
+Financial export formatting (doc 105 §12) — spreadsheet recalculation check
+Generated 2026-12-18T14:13Z from the synthetic sample files of this folder.
+
+Method: a copy of each Financial-Report-Sample.xlsx gets formulas below the data
+(SUM, AVERAGE, COUNT, MIN over rows 6-19 of the three amount columns F, G, H),
+then LibreOffice Calc (headless) recalculates it and writes CSV. The sample files
+themselves are not changed. Columns: label, Company Disbursed, Employee/Agency Paid, Deduction Amount.
+
+== before (rows 22-25 of the CSV)
+SUM,0,0,0
+AVERAGE,#DIV/0!,#DIV/0!,#DIV/0!
+COUNT (numeric cells),0,0,0
+MIN,0,0,0
+
+== after (rows 22-25 of the CSV)
+SUM,112345791.05,6125,299999963.87
+AVERAGE,8024699.36071429,437.5,29999996.387
+COUNT (numeric cells),14,14,10
+MIN,-1250.5,0,-12.3
+
+Before: every amount cell is text ("0.1" with quotes), so SUM is 0, COUNT 0 and AVERAGE #DIV/0!.
+After: the cells are numbers; SUM of Company Disbursed = 112345791.05, the exact sum of the 14 synthetic values;
+COUNT of Deduction Amount = 10 because the 4 NULL deductions are empty cells (not zero).

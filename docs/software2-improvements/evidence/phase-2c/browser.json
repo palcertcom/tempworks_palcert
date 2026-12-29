@@ -1,0 +1,58 @@
+[
+  {
+    "id": "P2BBR-01-NAVIGATION",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-02-DIRECT-ACCESS-DENIED",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-03-PLATFORM-VIEW",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-03b-READ-ONLY",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-04-CONFLICTS-ONLY",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-05-TENANT-FILTER",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-06-PAGING",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-07-ARABIC-RTL",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-08-REVOCATION",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-09-AUDIT-FAILURE",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-10-SIGN-OUT",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2BBR-11-TENANT-SWITCH",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2CBR-01-EMPTY-RESET",
+    "outcome": "PASS"
+  },
+  {
+    "id": "P2CBR-02-STALE",
+    "outcome": "PASS"
+  }
+]

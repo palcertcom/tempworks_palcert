@@ -1,0 +1,459 @@
+{
+ "generatedAt": "2026-12-05T05:27:38.014Z",
+ "fromRev": "3802023",
+ "passed": 99,
+ "total": 99,
+ "cleanChain": {
+  "exit": 1,
+  "firstFailedMigration": "profile_notes",
+  "appliedCount": 0
+ },
+ "recordedGaps": {
+  "X3": {
+   "migrationResult": {
+    "ok": true
+   },
+   "catalogChanged": true
+  },
+  "X6": {
+   "migrationResult": {
+    "ok": true
+   },
+   "catalogChanged": true
+  },
+  "X7": {
+   "migrationResult": {
+    "ok": true
+   },
+   "catalogChanged": true
+  }
+ },
+ "scenarios": {
+  "U1": [
+   {
+    "name": "preflight before migration: no blockers",
+    "ok": true
+   },
+   {
+    "name": "three migrations applied in order",
+    "ok": true
+   },
+   {
+    "name": "pre-existing rows unchanged (count + content hash of every pre-existing column, 8 tables)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 objects present (column, unique index, FK SET NULL, CHECK)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 objects present (10 note columns, 2 attachment columns, 3 indexes, 3 CHECKs)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 objects present (table, 11 columns, enum in order, unique, FK RESTRICT, owner CHECK)",
+    "ok": true
+   },
+   {
+    "name": "DocumentStatus unchanged",
+    "ok": true
+   },
+   {
+    "name": "preflight on the migrated database: no blockers (catalog matches the expected definitions)",
+    "ok": true
+   },
+   {
+    "name": "no historical contract linked automatically (all terminationDocumentId NULL)",
+    "ok": true
+   },
+   {
+    "name": "existing notes: isPrivate=false, sourceType=PROFILE, no provenance, nothing marked deleted",
+    "ok": true
+   },
+   {
+    "name": "no procurement rows written (no backfill)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 CHECK: termination document = contract document refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 unique: one termination document per contract (23505)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 FK: unknown document refused (23503)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: unknown sourceType refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: stage note without progress refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: half-set original owner refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 unique (ownerType, ownerId, documentTypeId) (23505)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 owner CHECK: AGENCY owner refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 FK RESTRICT: precondition \u2014 an unreferenced document type can be deleted",
+    "ok": true
+   },
+   {
+    "name": "TW-005 FK RESTRICT: a document type used by a procurement row cannot be deleted (23503, procurement FK)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 enum: a state outside the five refused (22P02)",
+    "ok": true
+   },
+   {
+    "name": "TW-005: DocumentStatus does not accept a procurement state (22P02)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 FK SET NULL: purging the document clears the link and keeps the contract",
+    "ok": true
+   }
+  ],
+  "U2": [
+   {
+    "name": "preflight before migration: no blockers",
+    "ok": true
+   },
+   {
+    "name": "three migrations applied in order",
+    "ok": true
+   },
+   {
+    "name": "pre-existing rows unchanged (count + content hash of every pre-existing column, 8 tables)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 objects present (column, unique index, FK SET NULL, CHECK)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 objects present (10 note columns, 2 attachment columns, 3 indexes, 3 CHECKs)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 objects present (table, 11 columns, enum in order, unique, FK RESTRICT, owner CHECK)",
+    "ok": true
+   },
+   {
+    "name": "DocumentStatus unchanged",
+    "ok": true
+   },
+   {
+    "name": "preflight on the migrated database: no blockers (catalog matches the expected definitions)",
+    "ok": true
+   },
+   {
+    "name": "no historical contract linked automatically (all terminationDocumentId NULL)",
+    "ok": true
+   },
+   {
+    "name": "existing notes: isPrivate=false, sourceType=PROFILE, no provenance, nothing marked deleted",
+    "ok": true
+   },
+   {
+    "name": "no procurement rows written (no backfill)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 CHECK: termination document = contract document refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 unique: one termination document per contract (23505)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 FK: unknown document refused (23503)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: unknown sourceType refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: stage note without progress refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "BD-32 CHECK: half-set original owner refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 unique (ownerType, ownerId, documentTypeId) (23505)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 owner CHECK: AGENCY owner refused (23514)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 FK RESTRICT: precondition \u2014 an unreferenced document type can be deleted",
+    "ok": true
+   },
+   {
+    "name": "TW-005 FK RESTRICT: a document type used by a procurement row cannot be deleted (23503, procurement FK)",
+    "ok": true
+   },
+   {
+    "name": "TW-005 enum: a state outside the five refused (22P02)",
+    "ok": true
+   },
+   {
+    "name": "TW-005: DocumentStatus does not accept a procurement state (22P02)",
+    "ok": true
+   },
+   {
+    "name": "TW-006 FK SET NULL: purging the document clears the link and keeps the contract",
+    "ok": true
+   },
+   {
+    "name": "catalog of the touched tables identical to the migrations shape (U1)",
+    "ok": true
+   }
+  ],
+  "I1": [
+   {
+    "name": "second run of all three succeeds and changes nothing (catalog + rows)",
+    "ok": true
+   }
+  ],
+  "R1": [
+   {
+    "name": "three recovery scripts run (reverse order)",
+    "ok": true
+   },
+   {
+    "name": "catalog back to the pre-migration state (columns, indexes, constraints, enums)",
+    "ok": true
+   },
+   {
+    "name": "recovery leaves every pre-existing row unchanged",
+    "ok": true
+   },
+   {
+    "name": "preflight after recovery: no blockers (re-application possible)",
+    "ok": true
+   },
+   {
+    "name": "re-apply after recovery gives the migrated catalog again",
+    "ok": true
+   }
+  ],
+  "X1": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw006_contract_termination_document with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+    "ok": true
+   },
+   {
+    "name": "saas_tw006_contract_termination_document refuses by itself (42804)",
+    "ok": true
+   },
+   {
+    "name": "rolled back: catalog and rows unchanged",
+    "ok": true
+   }
+  ],
+  "X2": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw006_contract_termination_document with INDEX_NAME_TAKEN_WITH_OTHER_DEFINITION",
+    "ok": true
+   },
+   {
+    "name": "saas_tw006_contract_termination_document refuses by itself (unexpected definition)",
+    "ok": true
+   },
+   {
+    "name": "rolled back: catalog and rows unchanged",
+    "ok": true
+   }
+  ],
+  "X3": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw006_contract_termination_document with CONSTRAINT_NAME_TAKEN_WITH_OTHER_DEFINITION",
+    "ok": true
+   },
+   {
+    "name": "saas_tw006_contract_termination_document does NOT detect this by itself (recorded; preflight is the gate)",
+    "ok": true
+   }
+  ],
+  "X4": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_bd32_unified_profile_notes with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+    "ok": true
+   },
+   {
+    "name": "saas_bd32_unified_profile_notes refuses by itself (P0001)",
+    "ok": true
+   },
+   {
+    "name": "rolled back: catalog and rows unchanged",
+    "ok": true
+   }
+  ],
+  "X5": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_bd32_unified_profile_notes with DUPLICATE_STAGE_NOTE_PROVENANCE",
+    "ok": true
+   },
+   {
+    "name": "saas_bd32_unified_profile_notes refuses by itself (23505)",
+    "ok": true
+   },
+   {
+    "name": "rolled back: catalog and rows unchanged",
+    "ok": true
+   }
+  ],
+  "X6": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw005_document_procurement with ENUM_EXISTS_WITH_OTHER_VALUES",
+    "ok": true
+   },
+   {
+    "name": "saas_tw005_document_procurement does NOT detect this by itself (recorded; preflight is the gate)",
+    "ok": true
+   }
+  ],
+  "X7": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw005_document_procurement with COLUMN_EXISTS_WITH_OTHER_SHAPE",
+    "ok": true
+   },
+   {
+    "name": "saas_tw005_document_procurement does NOT detect this by itself (recorded; preflight is the gate)",
+    "ok": true
+   }
+  ],
+  "X8": [
+   {
+    "name": "preflight itself wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "preflight blocks saas_tw005_document_procurement with DOCUMENT_STATUS_CHANGED",
+    "ok": true
+   },
+   {
+    "name": "saas_tw005_document_procurement refuses by itself (DocumentStatus changed)",
+    "ok": true
+   },
+   {
+    "name": "rolled back: catalog and rows unchanged",
+    "ok": true
+   }
+  ],
+  "C1": [
+   {
+    "name": "8 concurrent procurement rows for one owner/type: exactly one wins, 7 unique violations",
+    "ok": true
+   },
+   {
+    "name": "two contracts linking one termination document concurrently: exactly one wins",
+    "ok": true
+   }
+  ],
+  "B1": [
+   {
+    "name": "dry run: exit 0, reports 3 to migrate (1 to an employee) and 1 not migratable (no author)",
+    "ok": true
+   },
+   {
+    "name": "dry run wrote nothing",
+    "ok": true
+   },
+   {
+    "name": "apply: 3 notes inserted, source unchanged, no duplicate provenance",
+    "ok": true
+   },
+   {
+    "name": "content, author, createdAt, updatedAt, deletedAt and privacy preserved for every copied note",
+    "ok": true
+   },
+   {
+    "name": "soft-deleted stage note copied as deleted (never resurrected); private stays private",
+    "ok": true
+   },
+   {
+    "name": "provenance and tenant: WORKFLOW_STAGE, assignment/progress/stage ids, stage name, assignment tenant",
+    "ok": true
+   },
+   {
+    "name": "converted candidate: note owned by the employee, candidate kept as original owner (BD-33)",
+    "ok": true
+   },
+   {
+    "name": "unconverted candidate: note owned by the candidate, no original owner",
+    "ok": true
+   },
+   {
+    "name": "author-less stage note not copied (no author invented), stays in the legacy table",
+    "ok": true
+   },
+   {
+    "name": "re-run inserts nothing (idempotent), counts unchanged",
+    "ok": true
+   },
+   {
+    "name": "preflight after backfill: no blockers (no duplicate provenance)",
+    "ok": true
+   },
+   {
+    "name": "backfill refuses a non-loopback database (exit 2, before connecting)",
+    "ok": true
+   }
+  ],
+  "K1": [
+   {
+    "name": "clean chain result recorded (not a pass/fail gate: pre-existing chain)",
+    "ok": true
+   }
+  ]
+ }
+}

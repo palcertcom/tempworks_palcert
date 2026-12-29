@@ -51,6 +51,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -701,23 +702,17 @@ export function AttendanceList() {
                         {/* Driver column */}
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            {emp.photoUrl ? (
-                              <img
-                                src={
-                                  emp.photoUrl.startsWith('http')
-                                    ? emp.photoUrl
-                                    : `${(
-                                        import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
-                                      ).replace('/api/v1', '')}${emp.photoUrl}`
-                                }
-                                alt={fullName}
-                                className="w-9 h-9 rounded-full object-cover flex-shrink-0"
-                              />
-                            ) : (
-                              <div className="w-9 h-9 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
-                                {initials || '?'}
-                              </div>
-                            )}
+                            <ProtectedImage
+                              imageRef={emp.id ? { kind: 'employee', id: emp.id } : null}
+                              has={!!(emp.hasPhoto ?? emp.photoUrl)}
+                              alt={fullName}
+                              className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                              fallback={(
+                                <div className="w-9 h-9 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-sm font-semibold flex-shrink-0">
+                                  {initials || '?'}
+                                </div>
+                              )}
+                            />
                             <div>
                               <div className="font-medium text-[#0F172A] text-sm">{fullName}</div>
                               <div className="text-xs text-muted-foreground">{emp.email}</div>

@@ -1,0 +1,25 @@
+{
+ "outcome": "REFUSED",
+ "refusal": {
+  "code": "RELEASE_MIGRATIONS_ALREADY_APPLIED",
+  "detail": {
+   "applied": [
+    "saas_p7a_1_startup_schema_consolidation",
+    "saas_sec35_attendance_lock_isolation",
+    "saas_tw006_contract_termination_document",
+    "saas_bd32_unified_profile_notes",
+    "saas_tw005_document_procurement",
+    "saas_tw023_document_notification_mute",
+    "saas_tw022_expiry_reminder_intervals",
+    "saas_tw021_notification_delivery_controls",
+    "saas_twp6_1_notification_reliability",
+    "saas_twp6_2_document_requirement_refs",
+    "saas_twp6_3_note_reminders",
+    "saas_twp6_4_appointments",
+    "saas_twp6_5_financial_batches",
+    "saas_p7a_rbac_1_role_permission_history"
+   ],
+   "note": "reconciliation precedes release-migrate upgrade"
+  }
+ }
+}

@@ -24,6 +24,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
+import { harnessAuthConfig, harnessSessionPayload } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -148,15 +149,21 @@ async function main(): Promise<void> {
   const prisma = new PrismaService();
   try {
     const counting = new CountingAccess(prisma);
-    const strategy = new JwtStrategy(prisma, counting);
+    const strategy = new JwtStrategy(prisma, counting, harnessAuthConfig());
+    // One synthetic session per user, opened before timing (Phase 1.1-B):
+    // only validate() itself is measured.
+    const payloads: Record<string, any> = {
+      [ID.uLegacy]: await harnessSessionPayload(prisma, ID.uLegacy),
+      [ID.uNewOnly]: await harnessSessionPayload(prisma, ID.uNewOnly),
+    };
     // Warm up.
-    await strategy.validate({ sub: ID.uLegacy });
+    await strategy.validate(payloads[ID.uLegacy]);
     counting.calls = 0;
     timings = [];
     for (let i = 0; i < N_PROBES; i++) {
       const id = i % 2 === 0 ? ID.uLegacy : ID.uNewOnly;
       const t0 = process.hrtime.bigint();
-      const r = await strategy.validate({ sub: id });
+      const r = await strategy.validate(payloads[id]);
       const t1 = process.hrtime.bigint();
       timings.push(Number(t1 - t0) / 1000); // microseconds
       if (i === 0) shapeKeys = Object.keys(r).sort();

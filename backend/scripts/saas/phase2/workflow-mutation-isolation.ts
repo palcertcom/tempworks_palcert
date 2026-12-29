@@ -1,6 +1,10 @@
 /**
  * Phase 2.27 — workflow mutation isolation harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   setup (fixture), case 10 (BD-05), case 11 (obsolete source patterns replaced).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1. updateEmployeeWorkflowStage(tenantB-employee) raises 404
  *   2. setEmployeeCurrentStage(tenantB-employee) raises 404
  *   3. createWorkPermit({ employeeId: tenantB }) raises 404; no row inserted
@@ -28,6 +32,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { WorkflowService } from '../../../src/workflow/workflow.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, setupLegacyWorkflowFixture } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -66,13 +71,11 @@ async function main(): Promise<void> {
     console.error(`[workflow-mutation-isolation] refusing on classification=${env.classification}`);
     process.exit(3);
   }
-  const c = new Client({ connectionString: url, ssl: /127\.0\.0\.1|localhost/.test(url) ? false : { rejectUnauthorized: false } });
-  await c.connect();
-  const ts = await c.query<{ id: string }>(
-    `SELECT t.id FROM tenants t WHERE EXISTS (SELECT 1 FROM employees e WHERE e."tenantId" = t.id::text) ORDER BY t.name`);
-  const tA = ts.rows[0]?.id; const tB = ts.rows[1]?.id;
-  await c.end();
-  if (!tA || !tB) { console.error('need two tenants'); process.exit(3); }
+  // Phase 1.3 REV-043 (fixture error): apply the fixture extensions whose ids
+  // this harness hard-codes (employees eeeeeeea/eeeeeeeb, permit wp101, visa
+  // vs101, stage st01, actor us01) and use THEIR tenants A/B (was: the first
+  // two tenants by name, unrelated tenants on a seeded database).
+  const { tA, tB } = await setupLegacyWorkflowFixture(url);
 
   const out: CaseResult[] = [];
   const createdIds: { permits: string[]; visas: string[] } = { permits: [], visas: [] };
@@ -175,7 +178,14 @@ async function main(): Promise<void> {
     } finally { await prisma.$disconnect(); }
   });
 
-  // 10 — pilot OFF: legacy still mutates tenant B
+  // 10 — pilot OFF
+  // Phase 1.3 REV-043 (BD-05): was "pilot OFF (no principal) ⇒ legacy update
+  // on tenant B's permit still succeeds (gate disengages)". The policy no
+  // longer depends on the pilot flag. Stronger check: with the pilot OFF the
+  // gate still engages —
+  //   (a) no principal ⇒ refused (fail closed), permit unchanged;
+  //   (b) tenant-A principal ⇒ refused (cross-tenant), permit unchanged.
+  const principalA = await tenantPrincipal(url, tA);
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'false' }, async () => {
     const prisma = new PrismaService();
     const ff = new FeatureFlagsService();
@@ -183,29 +193,47 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot);
     try {
       const before: any = await (prisma as any).workPermit.findUnique({ where: { id: TENANT_B_PERMIT } });
-      let mutated = false;
-      try {
-        const u = await svc.updateWorkPermit(TENANT_B_PERMIT, { permitType: 'legacy-no-tenant-gate' } as any, SYS_USER);
-        mutated = (u as any).permitType === 'legacy-no-tenant-gate';
-      } catch { mutated = false; }
-      if (mutated && before) {
+      let noneErr = 'no-error', aErr = 'no-error';
+      try { await svc.updateWorkPermit(TENANT_B_PERMIT, { permitType: 'legacy-no-tenant-gate' } as any, SYS_USER); }
+      catch (e) { noneErr = (e as Error).constructor.name; }
+      try { await asWorkflowPrincipal(principalA, () => svc.updateWorkPermit(TENANT_B_PERMIT, { permitType: 'legacy-A-trying-B' } as any, SYS_USER)); }
+      catch (e) { aErr = (e as Error).constructor.name; }
+      const after: any = await (prisma as any).workPermit.findUnique({ where: { id: TENANT_B_PERMIT } });
+      if (before && after && after.permitType !== before.permitType) {
         await (prisma as any).workPermit.update({ where: { id: TENANT_B_PERMIT }, data: { permitType: before.permitType } });
       }
-      out.push({ name: 'pilot OFF: legacy update on tenant B permit still succeeds (gate disengages)', ok: mutated, detail: mutated ? 'mutated' : 'UNEXPECTED' });
+      const unchanged = !!before && after?.permitType === before.permitType;
+      out.push({ name: 'pilot OFF: update on tenant B permit refused without a principal and for tenant A (gate stays engaged); row unchanged',
+        ok: noneErr === 'NotFoundException' && aErr === 'NotFoundException' && unchanged,
+        detail: `noPrincipal=${noneErr} tenantA=${aErr} before=${before?.permitType} after=${after?.permitType}` });
     } finally { await prisma.$disconnect(); }
   });
 
   // 11 — source-level meta-assertion
   const src = await fs.readFile(SRC_FILE, 'utf8');
+  // Phase 1.3 REV-043 (obsolete source checks, replaced — `28` §2/§3, BD-05):
+  // the parent gates no longer spread the pilot's `...t`; they AND the
+  // policy's `personWhere(this.tid())`, and the permit / visa pre-checks use
+  // `stampedViaEmployeeWhere()` / `visaWhere()` (own stamp, else the owner's
+  // tenant). Each obsolete pattern is replaced by the equivalent pattern of
+  // the current mechanism (none removed); the policy wiring is checked too.
   const expected: Array<[string, RegExp]> = [
-    ['findEmployeeOrFail tenant-scoped', /private async findEmployeeOrFail\([\s\S]*?this\.prisma\.employee\.findFirst\([\s\S]{0,200}\.\.\.t/],
-    ['findApplicantOrFail tenant-scoped', /private async findApplicantOrFail\([\s\S]*?this\.prisma\.applicant\.findFirst\([\s\S]{0,200}\.\.\.t/],
+    // was: findFirst(… ...t
+    ['findEmployeeOrFail tenant-scoped (AND: [personWhere(this.tid())])', /private async findEmployeeOrFail\([\s\S]*?this\.prisma\.employee\.findFirst\([\s\S]{0,200}AND: \[personWhere\(this\.tid\(\)\)\]/],
+    // was: findFirst(… ...t
+    ['findApplicantOrFail tenant-scoped (AND: [personWhere(this.tid())])', /private async findApplicantOrFail\([\s\S]*?this\.prisma\.applicant\.findFirst\([\s\S]{0,200}AND: \[personWhere\(this\.tid\(\)\)\]/],
     ['updateEmployeeWorkflowStage uses findEmployeeOrFail', /async updateEmployeeWorkflowStage\([\s\S]*?await this\.findEmployeeOrFail/],
     ['setEmployeeCurrentStage uses findEmployeeOrFail', /async setEmployeeCurrentStage\([\s\S]*?await this\.findEmployeeOrFail/],
     ['createWorkPermit uses findEmployeeOrFail + tenantData', /async createWorkPermit\([\s\S]*?await this\.findEmployeeOrFail[\s\S]*?\.\.\.tdata/],
-    ['updateWorkPermit pre-check via this.prisma.findFirst', /async updateWorkPermit\([\s\S]*?this\.prisma\.workPermit\.findFirst\([\s\S]{0,200}\.\.\.t/],
+    // was: findFirst(… ...t
+    ['updateWorkPermit pre-check via this.prisma.findFirst (stampedViaEmployeeWhere)', /async updateWorkPermit\([\s\S]*?this\.prisma\.workPermit\.findFirst\([\s\S]{0,200}AND: \[this\.stampedViaEmployeeWhere\(\)\]/],
     ['createVisa uses parent gate + tenantData', /async createVisa\([\s\S]*?await this\.findEmployeeOrFail[\s\S]*?\.\.\.tdata/],
-    ['updateVisa pre-check via this.prisma.findFirst', /async updateVisa\([\s\S]*?this\.prisma\.visa\.findFirst\([\s\S]{0,200}\.\.\.t/],
+    // was: findFirst(… ...t
+    ['updateVisa pre-check via this.prisma.findFirst (visaWhere)', /async updateVisa\([\s\S]*?this\.prisma\.visa\.findFirst\([\s\S]{0,200}AND: \[await this\.visaWhere\(\)\]/],
+    // new: the creates fall back to the OWNER's tenant (never NULL, BD-03)
+    ['createWorkPermit / createVisa stamp the owner tenant when the scope has none', /async createWorkPermit\([\s\S]*?if \(!tdata\.tenantId\) \{ const pt = personTenantOf\(emp\)[\s\S]*?async createVisa\([\s\S]*?if \(!tdata\.tenantId\) \{ const pt = personTenantOf\(owner\)/],
+    // new: the scope comes from the WorkflowAccessPolicy (pilot-independent)
+    ['scope() comes from the WorkflowAccessPolicy (pilot-independent)', /private scope\(\)[\s\S]{0,200}asPilotScope\(resolveWorkflowScope\(getPilotScope\(this\.pilot, 'workflow'\)\)\)/],
   ];
   const failed: string[] = [];
   expected.forEach(([n, re]) => { if (!re.test(src)) failed.push(n); });

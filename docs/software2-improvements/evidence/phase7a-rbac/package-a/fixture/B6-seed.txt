@@ -1,0 +1,15 @@
+$ node_modules/.bin/ts-node --transpile-only prisma/seed.ts
+# exit 0
+Starting database seed...
+Permission definitions: 95 registered, 1 already present (no grant changed)
+Fresh installation (P1, PRE_RBAC_DEFAULTS): System Admin=95, HR Manager=44, Compliance Officer=20, Recruiter=23, Agency Manager=13, Agency User=6, Finance=17, Read Only=19
+Owner agency: TempWorks (Slovakia) — 850280a4-45e8-4c46-8d57-5ee902b32c71
+Admin user: platform.admin@secfix.test → TempWorks (Slovakia), platform level SUPER
+Upserted 4 agencies (including TempWorks Slovakia)
+Upserted 15 document types
+Upserted 10 job types
+Upserted 11 system settings
+Created notification rules
+Created 3 sample employees
+Created 2 sample applicants
+Seed completed successfully!

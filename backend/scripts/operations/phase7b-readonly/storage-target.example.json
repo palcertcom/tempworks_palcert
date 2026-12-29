@@ -1,0 +1,18 @@
+{
+  "kind": "tempworks-phase7b-storage",
+  "version": 1,
+  "environment": "production",
+  "provider": "digitalocean-spaces",
+  "endpoint": "https://<region>.digitaloceanspaces.com",
+  "region": "<region>",
+  "bucket": "<application-bucket-name>",
+  "prefix": "",
+  "backupBucket": "<backup-bucket-name or the same bucket>",
+  "backupPrefix": "<backup prefix, e.g. backups/>",
+  "maxObjects": 200000,
+  "maxAclChecks": 20000,
+  "_notes": [
+    "No key or secret here: the launcher asks for a READ-ONLY key with a hidden prompt.",
+    "The key needs list + read-ACL + read-policy rights only. Object content is never read."
+  ]
+}

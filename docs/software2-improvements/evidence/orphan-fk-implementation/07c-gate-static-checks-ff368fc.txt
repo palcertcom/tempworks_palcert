@@ -1,0 +1,33 @@
+::group::06-static-checks
+PASS i18n:check-keys
+PASS i18n:check-literals
+PASS i18n:check-backend
+PASS rbac:check
+PASS tenant:check
+PASS ui:error-check
+PASS parent-deref:check
+PASS superuser:check
+PASS date:check
+PASS phone:check
+PASS doc:name-check
+PASS doc:meta-check
+PASS doc:license-autofill-check
+PASS candidate-conversion:check
+PASS agency-tenant:check
+PASS attendance-calc:check
+PASS attendance-calc:unit
+PASS dashboard-counter:check
+PASS dto-tenant:check
+PASS reports-phase-a:check
+PASS reports-phase-b:check
+PASS reports-phase-c:check
+PASS reports-phase-d:check
+PASS reports-phase-e:check
+PASS tenant-filter:check
+PASS applicant-tenant:check
+PASS phase1:check
+PASS api-error-localization
+static checks run: 28
+::endgroup::
+06-static-checks exit=0 seconds=21
+release gate: all requested steps passed (static-checks)

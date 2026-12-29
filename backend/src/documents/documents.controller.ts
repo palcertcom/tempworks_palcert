@@ -1,7 +1,9 @@
+import { PlatformAction } from '../auth/tenant-authority';
+import { TenantAggregateRead } from '../auth/tenant-authority';
 import {
   Controller, Get, Post, Body, Patch, Param, Delete,
   Query, UseGuards, HttpCode, HttpStatus, UseInterceptors,
-  UploadedFile, BadRequestException, Res,
+  UploadedFile, BadRequestException, ForbiddenException, Res, Req, ParseUUIDPipe,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -10,11 +12,14 @@ import {
   ApiTags, ApiOperation, ApiResponse, ApiBearerAuth,
   ApiParam, ApiConsumes, ApiBody,
 } from '@nestjs/swagger';
+import { applyPrivateFileHeaders, sendStoredFile } from '../common/storage/file-response';
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto } from './dto/verify-document.dto';
+import { RevertVerificationDto } from './dto/revert-verification.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
+import { MuteDocumentNotificationsDto } from './dto/mute-document-notifications.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -22,6 +27,31 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { documentPrincipal } from './document-access.policy';
+import { verifyPublicUploadToken } from '../applicants/public-application-capability';
+import {
+  BulkDownloadDto, DOCUMENT_EDITABLE_FIELDS, DocTypePermissionDto, UpdateDocumentMetadataDto,
+} from './dto/update-document-metadata.dto';
+
+/**
+ * Phase 1.1-B (SEC-02) — PATCH /documents/:id accepts ONLY the allow-listed
+ * metadata fields. The global ValidationPipe strips unknown keys silently;
+ * for this route an attempt to set a protected field (owner, tenant,
+ * status, verification, file, archive, deletion or audit fields) is
+ * rejected explicitly so it can never look like it succeeded.
+ */
+function rejectProtectedDocumentFields(rawBody: unknown): void {
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) return;
+  const allowed = new Set<string>(DOCUMENT_EDITABLE_FIELDS);
+  const refused = Object.keys(rawBody as Record<string, unknown>).filter((k) => !allowed.has(k));
+  if (refused.length) {
+    throw new BadRequestException({
+      code: 'DOCUMENT.FIELD_NOT_EDITABLE',
+      message: `These fields cannot be changed here: ${refused.join(', ')}`,
+      params: { fields: refused.join(', ') },
+    });
+  }
+}
 
 const fileInterceptor = (_optional = false) =>
   FileInterceptor('file', memoryUpload({
@@ -38,28 +68,43 @@ export class DocumentsController {
 
   // ── List ───────────────────────────────────────────────────────────────────
 
+  @TenantAggregateRead()
   @Get()
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'Get all documents (filterable, sortable, paginated)' })
   findAll(@Query() filter: FilterDocumentsDto, @CurrentUser() user: any) {
-    return this.documentsService.findAll(filter, user);
+    return this.documentsService.findAll(filter, documentPrincipal(user));
   }
 
   @Get('expiring')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Read Only')
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'Get documents expiring within N days' })
-  getExpiring(@Query('days') days?: number) {
-    return this.documentsService.getExpiringDocuments(days || 30);
+  getExpiring(@Query('days') days: number | undefined, @CurrentUser() user: any) {
+    return this.documentsService.getExpiringDocuments(days || 30, documentPrincipal(user));
   }
 
+  @TenantAggregateRead()
   @Get('kpis')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')
   @ApiOperation({ summary: 'KPI counters (valid / expiringSoon / expired / pending) for the same scope as findAll' })
   getKpis(@Query() filter: FilterDocumentsDto, @CurrentUser() user: any) {
-    return this.documentsService.getKpis(filter, user);
+    return this.documentsService.getKpis(filter, documentPrincipal(user));
+  }
+
+  // Phase 3 (TW-007, approved decision 1.1): the dashboard's document
+  // counters. Same roles / permission and the same aggregate read scope as
+  // the list and KPIs (RolesGuard evaluates documents:read per tenant for
+  // ?tenantScope=all), so the dashboard permission alone grants nothing here.
+  @TenantAggregateRead()
+  @Get('counters')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
+  @RequirePermission('documents:read')
+  @ApiOperation({ summary: 'Dashboard document counters with their tenant scope (same scope and rules as the list)' })
+  getCounters(@Query() filter: FilterDocumentsDto, @Query('tenantScope') tenantScope: string | undefined, @CurrentUser() user: any) {
+    return this.documentsService.dashboardCounters(filter, documentPrincipal(user), { scopeAll: String(tenantScope ?? '').trim().toLowerCase() === 'all' });
   }
 
   @Get('entity/:entityType/:entityId')
@@ -75,7 +120,7 @@ export class DocumentsController {
     @Query('archived') archived: string | undefined,
     @CurrentUser() user: any,
   ) {
-    return this.documentsService.findByEntity(entityType, entityId, { ...pagination, archived } as any, user);
+    return this.documentsService.findByEntity(entityType, entityId, { ...pagination, archived } as any, documentPrincipal(user));
   }
 
   @Get(':id')
@@ -85,7 +130,7 @@ export class DocumentsController {
   @RequirePermission('documents:read', 'attendance:read')
   @ApiOperation({ summary: 'Get document by internal UUID' })
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.findOne(id, user);
+    return this.documentsService.findOne(id, documentPrincipal(user));
   }
 
   // ── File proxy ─────────────────────────────────────────────────────────────
@@ -100,28 +145,51 @@ export class DocumentsController {
   // file; the service restricts such callers to ATTENDANCE-linked docs.
   @RequirePermission('documents:read', 'attendance:read')
   @ApiOperation({ summary: 'Stream the document file bytes (CORS-safe proxy)' })
-  async streamFile(@Param('id') id: string, @Res() res: Response, @CurrentUser() user: any) {
-    const { buffer, mimeType, name } = await this.documentsService.readDocumentBytes(id, user);
-    res.setHeader('Content-Type', mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);
-    res.setHeader('Content-Length', buffer.length);
-    res.end(buffer);
+  async streamFile(
+    @Param('id') id: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+    @CurrentUser() user: any,
+  ) {
+    // Phase 1.1-C (REV-026): the only read path for a confidential document's
+    // bytes. Authorised per request by the central policy; private,
+    // non-cacheable response (common/storage/file-response.ts).
+    const file = await this.documentsService.readDocumentBytes(id, documentPrincipal(user));
+    sendStoredFile(res, file, download === '1' || download === 'true' ? 'attachment' : 'inline');
   }
 
   // ── Bulk download ──────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): a bulk download only reads, although it is a POST; every document is still authorised individually.
+  @PlatformAction('SUPPORT')
   @Post('bulk-download')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
-  @RequirePermission('documents:create')
+  // Phase 7A-RBAC (D-02 class 4): a read-only ZIP of documents the caller may
+  // read — documents:read, not documents:create. Every document is still
+  // authorised individually (tenant, private storage, BD-10, limits); Finance
+  // holds no default documents:read (R-09).
+  @RequirePermission('documents:read')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Download multiple documents as a structured ZIP archive' })
-  async bulkDownload(@Body() dto: { ids: string[] }, @Res() res: Response, @CurrentUser() user: any) {
-    if (!dto.ids?.length) { res.status(400).json({ message: 'No document IDs provided' }); return; }
-    const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, user);
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
-    res.setHeader('Content-Length', buffer.length);
-    res.end(buffer);
+  async bulkDownload(@Body() dto: BulkDownloadDto, @Res() res: Response, @CurrentUser() user: any) {
+    // Phase 1.1-C (REV-031): a client that disconnects cancels the build
+    // between files (bounded limits: DocumentsService.bulkLimits()).
+    const ac = new AbortController();
+    // `res` 'close' before end() = the client went away (req 'close' also
+    // fires once the body has been read, so it is not used).
+    const onClose = () => { if (!res.writableEnded) ac.abort(); };
+    res.on('close', onClose);
+    try {
+      const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, documentPrincipal(user), ac.signal);
+      if (ac.signal.aborted) return;
+      applyPrivateFileHeaders(res);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
+      res.setHeader('Content-Length', buffer.length);
+      res.end(buffer);
+    } finally {
+      res.off('close', onClose);
+    }
   }
 
   // ── Public upload (no auth) ────────────────────────────────────────────────
@@ -144,6 +212,7 @@ export class DocumentsController {
         entityId:         { type: 'string' },
         name:             { type: 'string' },
         documentTypeName: { type: 'string' },
+        uploadToken:      { type: 'string', description: 'Returned by POST /applicants/public/submit; bound to entityId' },
       },
     },
   })
@@ -153,9 +222,17 @@ export class DocumentsController {
     @Body('name') name: string,
     @Body('documentTypeName') documentTypeName: string,
     @Body('sectionKey') sectionKey: string | undefined,
+    @Body('uploadToken') uploadToken: string | undefined,
   ) {
     if (!file)     throw new BadRequestException({ code: 'GENERIC.FILE_REQUIRED', message: 'File is required' });
     if (!entityId) throw new BadRequestException({ code: 'DOCUMENT.ENTITY_ID_REQUIRED', message: 'entityId is required' });
+    // Phase 1.1-C (SEC-15): the upload must carry the capability the submit
+    // response issued for THIS applicant. Checked before any database or
+    // storage work; one generic 403 for missing, malformed, expired or
+    // foreign tokens.
+    if (!verifyPublicUploadToken(uploadToken, entityId)) {
+      throw new ForbiddenException({ code: 'DOCUMENT.PUBLIC_UPLOAD_NOT_AUTHORIZED', message: 'Upload not authorized for this application' });
+    }
     return this.documentsService.publicCreate(file, entityId, name || file.originalname, documentTypeName || 'Other', sectionKey);
   }
 
@@ -191,7 +268,7 @@ export class DocumentsController {
     @CurrentUser() user: any,
   ) {
     if (!file) throw new BadRequestException({ code: 'GENERIC.FILE_REQUIRED', message: 'File is required' });
-    return this.documentsService.create(dto, file, user.id, user?.tenantId);
+    return this.documentsService.create(dto, file, documentPrincipal(user));
   }
 
   // ── Renew ──────────────────────────────────────────────────────────────────
@@ -211,7 +288,7 @@ export class DocumentsController {
     @Body() dto: RenewDocumentDto,
     @CurrentUser() user: any,
   ) {
-    return this.documentsService.renew(id, dto, file, user.id);
+    return this.documentsService.renew(id, dto, file, documentPrincipal(user));
   }
 
   // ── Verify / reject ────────────────────────────────────────────────────────
@@ -227,7 +304,22 @@ export class DocumentsController {
   @RequirePermission('documents:update')
   @ApiOperation({ summary: 'Verify (approve) or reject a document' })
   verify(@Param('id') id: string, @Body() dto: VerifyDocumentDto, @CurrentUser() user: any) {
-    return this.documentsService.verify(id, dto, user.id);
+    return this.documentsService.verify(id, dto, documentPrincipal(user));
+  }
+
+  // Phase 2 (BD-24): withdraw a verification decision (VERIFIED / REJECTED →
+  // PENDING) with a mandatory reason. Its own permission; metadata updates
+  // can never change the verification status.
+  // Phase 7A (BD-07 with BD-24): BD-24 defines this capability by its own
+  // permission alone ("authorized users"); under BD-07 a role list would make
+  // an explicit grant to any other role ineffective, so the route is
+  // permission-only — System Admin needs the grant like everyone else.
+  @Post(':id/revert-verification')
+  @RequirePermission('documents:revert-verification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Return a verified or rejected document to pending (reason required)' })
+  revertVerification(@Param('id') id: string, @Body() dto: RevertVerificationDto, @CurrentUser() user: any) {
+    return this.documentsService.revertVerification(id, dto, documentPrincipal(user));
   }
 
   // ── Update metadata ────────────────────────────────────────────────────────
@@ -236,8 +328,9 @@ export class DocumentsController {
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('documents:update')
   @ApiOperation({ summary: 'Update document metadata' })
-  update(@Param('id') id: string, @Body() dto: Partial<CreateDocumentDto>, @CurrentUser() user: any) {
-    return this.documentsService.update(id, dto, user?.id);
+  update(@Param('id') id: string, @Body() dto: UpdateDocumentMetadataDto, @Req() req: any, @CurrentUser() user: any) {
+    rejectProtectedDocumentFields(req?.body);
+    return this.documentsService.update(id, dto, documentPrincipal(user));
   }
 
   // ── Archive (manual "No longer valid") ─────────────────────────────────────
@@ -248,7 +341,27 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Archive a document ("No longer valid") — keeps it in history, hides it from active views' })
   archive(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.archive(id, user?.id);
+    return this.documentsService.archive(id, documentPrincipal(user));
+  }
+
+  // ── Phase 5 (TW-023): per-document notification mute ──────────────────────
+
+  @Post(':id/notifications/mute')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer')
+  @RequirePermission('documents:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mute the expiry reminders of one document (reason required, audited)' })
+  muteNotifications(@Param('id') id: string, @Body() dto: MuteDocumentNotificationsDto, @CurrentUser() user: any) {
+    return this.documentsService.muteNotifications(id, dto.reason, documentPrincipal(user));
+  }
+
+  @Delete(':id/notifications/mute')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer')
+  @RequirePermission('documents:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Lift the notification mute of one document (audited)' })
+  unmuteNotifications(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.documentsService.unmuteNotifications(id, documentPrincipal(user));
   }
 
   @Post(':id/unarchive')
@@ -257,7 +370,7 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restore an archived document to the active set' })
   unarchive(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.unarchive(id, user?.id);
+    return this.documentsService.unarchive(id, documentPrincipal(user));
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
@@ -268,7 +381,7 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Soft-delete a document (System Admin only)' })
   remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.remove(id, user?.id);
+    return this.documentsService.remove(id, documentPrincipal(user));
   }
 
   // ── Document-type permission matrix ───────────────────────────────────────
@@ -286,9 +399,9 @@ export class DocumentsController {
   @RequirePermission('documents:create')
   @ApiOperation({ summary: 'Set permissions for a role on a specific document type' })
   upsertDocTypePermission(
-    @Param('documentTypeId') documentTypeId: string,
-    @Param('roleId') roleId: string,
-    @Body() body: { canUpload?: boolean; canView?: boolean; canEdit?: boolean; canDelete?: boolean; canRenew?: boolean },
+    @Param('documentTypeId', new ParseUUIDPipe()) documentTypeId: string,
+    @Param('roleId', new ParseUUIDPipe()) roleId: string,
+    @Body() body: DocTypePermissionDto,
   ) {
     return this.documentsService.upsertDocTypePermission(documentTypeId, roleId, body);
   }

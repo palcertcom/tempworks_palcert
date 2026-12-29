@@ -1,0 +1,37 @@
+Financial export formatting (doc 105 §12) — text of the sample PDFs (pdftotext -layout), synthetic data
+
+== before/Financial-Report-Sample.pdf
+#    Payroll Reference   Transaction Date   Transaction Type          Currency                 Company Disbursed   Employee/Agency Paid   Deduction Amount
+1    000101              01.12.2026         ADVANCE                   EUR                      "0"                 "0"
+2    000102              02.12.2026         DEDUCTION                 EUR                      "0"                 "25"                   "0.2"
+3    000103              03.12.2026         ADVANCE                   EUR                      "0.01"              "1500"                 "-12.3"
+4    000104              04.12.2026         DEDUCTION                 EUR                      "0.1"               "0"                    "99999999.99"
+5    000105              05.12.2026         ADVANCE                   EUR                      "0.2"               "25"
+6    000106              06.12.2026         DEDUCTION                 EUR                      "0.3"               "1500"                 "0.2"
+7    000107              07.12.2026         ADVANCE                   EUR                      "1.05"              "0"                    "-12.3"
+8    000108              08.12.2026         DEDUCTION                 EUR                      "10.5"              "25"                   "99999999.99"
+9    000109              09.12.2026         ADVANCE                   EUR                      "100"               "1500"
+10   000110              10.12.2026         DEDUCTION                 EUR                      "1250.5"            "0"                    "0.2"
+11   000111              11.12.2026         ADVANCE                   EUR                      "12345678.91"       "25"                   "-12.3"
+12   000112              12.12.2026         DEDUCTION                 EUR                      "99999999.99"       "1500"                 "99999999.99"
+13   000113              13.12.2026         ADVANCE                   EUR                      "-0.01"             "0"
+14   000114              14.12.2026         DEDUCTION                 EUR                      "-1250.5"           "25"                   "0.2"
+TempWorks — Financial Report Sample
+
+== after/Financial-Report-Sample.pdf
+#    Payroll Reference   Transaction Date   Transaction Type          Currency                 Company Disbursed             Employee/Agency Paid           Deduction Amount
+1    000101              01.12.2026         ADVANCE                   EUR                                             0.00                           0.00
+2    000102              02.12.2026         DEDUCTION                 EUR                                             0.00                          25.00                        0.20
+3    000103              03.12.2026         ADVANCE                   EUR                                             0.01                     1500.00                         -12.30
+4    000104              04.12.2026         DEDUCTION                 EUR                                             0.10                           0.00                 99999999.99
+5    000105              05.12.2026         ADVANCE                   EUR                                             0.20                          25.00
+6    000106              06.12.2026         DEDUCTION                 EUR                                             0.30                     1500.00                           0.20
+7    000107              07.12.2026         ADVANCE                   EUR                                             1.05                           0.00                      -12.30
+8    000108              08.12.2026         DEDUCTION                 EUR                                            10.50                          25.00                 99999999.99
+9    000109              09.12.2026         ADVANCE                   EUR                                           100.00                     1500.00
+10   000110              10.12.2026         DEDUCTION                 EUR                                          1250.50                           0.00                        0.20
+11   000111              11.12.2026         ADVANCE                   EUR                                   12345678.91                             25.00                      -12.30
+12   000112              12.12.2026         DEDUCTION                 EUR                                   99999999.99                        1500.00                    99999999.99
+13   000113              13.12.2026         ADVANCE                   EUR                                            -0.01                           0.00
+14   000114              14.12.2026         DEDUCTION                 EUR                                      -1250.50                             25.00                        0.20
+TempWorks — Financial Report Sample

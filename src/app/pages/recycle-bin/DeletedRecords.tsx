@@ -13,7 +13,7 @@ import { Badge } from '../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Label } from '../../components/ui/label';
-import { recycleBinApi } from '../../services/api';
+import { recycleBinApi, getCurrentUser } from '../../services/api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'sonner';
 import { formatDateTime } from '../../../i18n/formatters';
@@ -115,7 +115,13 @@ function SortableHead<F extends string>({ label, field, sortField, sortOrder, on
 export function DeletedRecords() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
-  const { canView } = usePermissions();
+  const { canView, can } = usePermissions();
+  // Phase 7A-RBAC (R-05, approved 2026-12-06): restore is a System Admin
+  // operation that needs recycle-bin:restore (the server also requires the
+  // permission of the original record and platform authority for global
+  // catalogs). HR Manager and Compliance Officer may still list deleted
+  // records, but the restore actions are hidden for them.
+  const canRestoreRecords = getCurrentUser()?.role === 'System Admin' && can('recycle-bin', 'restore');
 
   if (!canView('recycle-bin')) {
     return (
@@ -462,12 +468,12 @@ export function DeletedRecords() {
                             <Eye className="w-4 h-4" />
                           </Button>
                         )}
-                        {rec.canRestore && (
+                        {canRestoreRecords && rec.canRestore && (
                           <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={() => openRestore(rec, false)} title={t('recycleBin.list.restoreTooltip')}>
                             <RotateCcw className="w-4 h-4" />
                           </Button>
                         )}
-                        {rec.canRestoreWithRelated && rec.relatedDeletedCount > 0 && (
+                        {canRestoreRecords && rec.canRestoreWithRelated && rec.relatedDeletedCount > 0 && (
                           <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => openRestore(rec, true)} title={t('recycleBin.list.restoreWithRelatedTooltip')}>
                             <RotateCcw className="w-4 h-4 me-1" />
                             <span className="text-xs">{t('recycleBin.list.related')}</span>
@@ -541,7 +547,7 @@ export function DeletedRecords() {
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRelatedDialog(false)}>{t('recycleBin.list.close')}</Button>
-            {selectedRecord?.canRestoreWithRelated && (
+            {canRestoreRecords && selectedRecord?.canRestoreWithRelated && (
               <Button onClick={() => { setShowRelatedDialog(false); openRestore(selectedRecord!, true); }}>
                 <RotateCcw className="w-4 h-4 me-2" />
                 {t('recycleBin.list.restoreWithRelatedBtn')}

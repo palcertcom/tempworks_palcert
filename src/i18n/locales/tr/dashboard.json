@@ -96,5 +96,15 @@
     "minutesAgo": "{{count}}d önce",
     "hoursAgo": "{{count}}s önce",
     "daysAgo": "{{count}}g önce"
+  },
+  "scope": {
+    "documentsActive": "Belge sayaçları: {{name}} (etkin kiracı)",
+    "documentsSelected": "Belge sayaçları: {{name}} (seçili kiracı)",
+    "documentsAll": "Belge sayaçları: yetkili tüm kiracılar ({{count}}: {{names}})",
+    "documentsPlatformAll": "Belge sayaçları: tüm kiracılar (platform)",
+    "otherActive": "Çalışan, aday ve iş akışı rakamları: {{name}} (etkin kiracı)",
+    "otherPlatformAll": "Çalışan, aday ve iş akışı rakamları: tüm kiracılar (platform)",
+    "documentScopeLabel": "Belge sayacı kapsamı",
+    "allAuthorizedOption": "Yetkili tüm kiracılar"
   }
 }

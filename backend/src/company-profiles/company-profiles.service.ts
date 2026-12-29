@@ -47,15 +47,25 @@ export class CompanyProfilesService {
     });
   }
 
-  async get(id: string) {
+  /**
+   * Phase 1.3 — by-id access follows the list scope: a SUPER platform admin
+   * reaches any profile; everyone else only the profiles of the SESSION
+   * tenant (a foreign or tenant-less profile is the same 404 as a missing
+   * one). Before Phase 1.3 get / update / remove had no tenant check.
+   */
+  async get(id: string, callerTenantId?: string | null, actorId?: string) {
     const profile = await (this.prisma as any).companyExportProfile.findUnique({ where: { id } });
     if (!profile || profile.deletedAt) {
+      throw new NotFoundException('Company profile not found');
+    }
+    if (!(await isSuperPlatformAdmin(this.prisma, actorId)) && (!callerTenantId || profile.tenantId !== callerTenantId)) {
       throw new NotFoundException('Company profile not found');
     }
     return profile;
   }
 
-  async create(dto: CompanyProfileInput, callerTenantId?: string | null, actorId?: string) {
+  async create(rawDto: CompanyProfileInput, callerTenantId?: string | null, actorId?: string) {
+    const dto = pickProfileFields(rawDto, true) as CompanyProfileInput; // Phase 1.3 (SEC-21): allowlist
     // Tenant policy:
     //   • SUPER may pick any existing tenant via dto.tenantId; absent →
     //     the caller's active tenant.
@@ -82,8 +92,9 @@ export class CompanyProfilesService {
     });
   }
 
-  async update(id: string, dto: Partial<CompanyProfileInput>, actorId?: string) {
-    const existing = await this.get(id);
+  async update(id: string, rawDto: Partial<CompanyProfileInput>, actorId?: string, callerTenantId?: string | null) {
+    const existing = await this.get(id, callerTenantId, actorId);
+    const dto = pickProfileFields(rawDto, false); // Phase 1.3 (SEC-21): allowlist
     const { tenantId: requestedTenantId, ...rest } = dto;
     // SUPER-only tenant reassignment; non-SUPER attempts are stripped.
     let nextTenantId: string | null | undefined;
@@ -107,8 +118,8 @@ export class CompanyProfilesService {
     });
   }
 
-  async remove(id: string) {
-    await this.get(id);
+  async remove(id: string, callerTenantId?: string | null, actorId?: string) {
+    await this.get(id, callerTenantId, actorId);
     return (this.prisma as any).companyExportProfile.update({
       where: { id },
       data: { deletedAt: new Date() },
@@ -121,4 +132,30 @@ export class CompanyProfilesService {
       data: { isDefault: false },
     });
   }
+}
+
+/**
+ * Phase 1.3 (SEC-21 inventory) — the writable profile fields. id, deletedAt,
+ * timestamps and any other key are dropped; tenantId is passed on only to
+ * the SUPER-only reassignment logic above. Values must be strings (or
+ * null), isDefault a boolean; name is required on create.
+ */
+const PROFILE_STRING_FIELDS = ['name', 'legalName', 'addressLine1', 'addressLine2', 'city', 'postalCode', 'country', 'phone', 'email', 'vatNumber', 'registrationNumber', 'logoUrl', 'footer'] as const;
+function pickProfileFields(raw: any, creating: boolean): Partial<CompanyProfileInput> {
+  const bad = (field: string) => new BadRequestException({ code: 'COMPANY_PROFILE.INVALID_FIELD', message: 'Invalid company profile field', params: { field } });
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('(body)');
+  const out: any = {};
+  for (const k of PROFILE_STRING_FIELDS) {
+    if (!(k in raw) || raw[k] === undefined) continue;
+    if (raw[k] !== null && typeof raw[k] !== 'string') throw bad(k);
+    out[k] = raw[k];
+  }
+  if ('isDefault' in raw && raw.isDefault !== undefined) {
+    if (typeof raw.isDefault !== 'boolean') throw bad('isDefault');
+    out.isDefault = raw.isDefault;
+  }
+  if ('tenantId' in raw) out.tenantId = raw.tenantId;
+  if (creating && (typeof out.name !== 'string' || !out.name.trim())) throw bad('name');
+  if ('name' in out && out.name === null) throw bad('name');
+  return out;
 }

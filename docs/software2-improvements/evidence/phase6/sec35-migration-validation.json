@@ -1,0 +1,589 @@
+{
+  "generatedAt": "2026-12-05T13:33:04.404Z",
+  "fromRev": "fe23b08",
+  "scenarios": {
+    "U1": [
+      {
+        "name": "pre-migration shape has the old cross-tenant uniques",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_global_year_month_uq",
+            "attendance_locked_periods_tenant_year_month_key",
+            "attendance_locked_periods_year_month_key"
+          ]
+        }
+      },
+      {
+        "name": "preflight: no blockers, migration would succeed",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "duplicateEmployeeMonth": 0,
+            "duplicateTenantMonth": 0,
+            "duplicateLegacyGlobalMonth": 0
+          },
+          "attention": {
+            "missingEmployee": 1,
+            "deletedEmployee": 1,
+            "nonConsistentAttributionRows": 4,
+            "tenantWideUnknownTenant": 1,
+            "legacyGlobal": 1
+          },
+          "attribution": [
+            {
+              "attribution": "CONFLICTING_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "CONSISTENT",
+              "locks": "2"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_CONFLICT",
+              "locks": "1"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_UNKNOWN",
+              "locks": "1"
+            },
+            {
+              "attribution": "LEGACY_NULL_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "MISSING_EMPLOYEE",
+              "locks": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "migration applied",
+        "ok": true,
+        "detail": {
+          "ok": true
+        }
+      },
+      {
+        "name": "uniques after migration are exactly the three SEC-35 partial indexes",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_employee_month_uq",
+            "attendance_locked_periods_legacy_global_month_uq",
+            "attendance_locked_periods_tenant_month_uq"
+          ]
+        }
+      },
+      {
+        "name": "no old unique constraint survives",
+        "ok": true,
+        "detail": {
+          "constraints": [
+            "attendance_locked_periods_lockedById_fkey:f",
+            "attendance_locked_periods_pkey:p"
+          ]
+        }
+      },
+      {
+        "name": "rows unchanged (count and content hash)",
+        "ok": true,
+        "detail": {
+          "before": {
+            "count": 10,
+            "sha256": "473df8330c695ea8c89ba3a812e7c6336889bc8abb87e6f09557a13de7802708"
+          },
+          "after": {
+            "count": 10,
+            "sha256": "473df8330c695ea8c89ba3a812e7c6336889bc8abb87e6f09557a13de7802708"
+          }
+        }
+      },
+      {
+        "name": "attribution classes unchanged by the migration (no re-stamping)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "multiple employee locks per tenant and month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "tenant-wide lock coexists with employee locks in the same month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "another tenant locks the same month independently",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (same stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (NULL stamp vs own stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (foreign stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate tenant-wide lock refused",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate legacy global month refused",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "U2": [
+      {
+        "name": "pre-migration shape has the old cross-tenant uniques",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_global_year_month_uq",
+            "attendance_locked_periods_tenant_year_month_key",
+            "attendance_locked_periods_year_month_key"
+          ]
+        }
+      },
+      {
+        "name": "preflight: no blockers, migration would succeed",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "duplicateEmployeeMonth": 0,
+            "duplicateTenantMonth": 0,
+            "duplicateLegacyGlobalMonth": 0
+          },
+          "attention": {
+            "missingEmployee": 1,
+            "deletedEmployee": 1,
+            "nonConsistentAttributionRows": 4,
+            "tenantWideUnknownTenant": 1,
+            "legacyGlobal": 1
+          },
+          "attribution": [
+            {
+              "attribution": "CONFLICTING_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "CONSISTENT",
+              "locks": "2"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_CONFLICT",
+              "locks": "1"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_UNKNOWN",
+              "locks": "1"
+            },
+            {
+              "attribution": "LEGACY_NULL_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "MISSING_EMPLOYEE",
+              "locks": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "migration applied",
+        "ok": true,
+        "detail": {
+          "ok": true
+        }
+      },
+      {
+        "name": "uniques after migration are exactly the three SEC-35 partial indexes",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_employee_month_uq",
+            "attendance_locked_periods_legacy_global_month_uq",
+            "attendance_locked_periods_tenant_month_uq"
+          ]
+        }
+      },
+      {
+        "name": "no old unique constraint survives",
+        "ok": true,
+        "detail": {
+          "constraints": [
+            "attendance_locked_periods_lockedById_fkey:f",
+            "attendance_locked_periods_pkey:p"
+          ]
+        }
+      },
+      {
+        "name": "rows unchanged (count and content hash)",
+        "ok": true,
+        "detail": {
+          "before": {
+            "count": 10,
+            "sha256": "88fe5f46d107f4b2630c0a2d93634a64bde8be6333b5a3a3533974158ed6beff"
+          },
+          "after": {
+            "count": 10,
+            "sha256": "88fe5f46d107f4b2630c0a2d93634a64bde8be6333b5a3a3533974158ed6beff"
+          }
+        }
+      },
+      {
+        "name": "attribution classes unchanged by the migration (no re-stamping)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "multiple employee locks per tenant and month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "tenant-wide lock coexists with employee locks in the same month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "another tenant locks the same month independently",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (same stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (NULL stamp vs own stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (foreign stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate tenant-wide lock refused",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate legacy global month refused",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "U3": [
+      {
+        "name": "pre-migration shape has the old cross-tenant uniques",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_global_year_month_uq",
+            "attendance_locked_periods_tenant_year_month_key"
+          ]
+        }
+      },
+      {
+        "name": "preflight: no blockers, migration would succeed",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "duplicateEmployeeMonth": 0,
+            "duplicateTenantMonth": 0,
+            "duplicateLegacyGlobalMonth": 0
+          },
+          "attention": {
+            "missingEmployee": 1,
+            "deletedEmployee": 1,
+            "nonConsistentAttributionRows": 4,
+            "tenantWideUnknownTenant": 1,
+            "legacyGlobal": 1
+          },
+          "attribution": [
+            {
+              "attribution": "CONFLICTING_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "CONSISTENT",
+              "locks": "4"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_CONFLICT",
+              "locks": "1"
+            },
+            {
+              "attribution": "EMPLOYEE_OWNER_UNKNOWN",
+              "locks": "1"
+            },
+            {
+              "attribution": "LEGACY_NULL_STAMP",
+              "locks": "1"
+            },
+            {
+              "attribution": "MISSING_EMPLOYEE",
+              "locks": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "migration applied",
+        "ok": true,
+        "detail": {
+          "ok": true
+        }
+      },
+      {
+        "name": "uniques after migration are exactly the three SEC-35 partial indexes",
+        "ok": true,
+        "detail": {
+          "uniques": [
+            "attendance_locked_periods_employee_month_uq",
+            "attendance_locked_periods_legacy_global_month_uq",
+            "attendance_locked_periods_tenant_month_uq"
+          ]
+        }
+      },
+      {
+        "name": "no old unique constraint survives",
+        "ok": true,
+        "detail": {
+          "constraints": [
+            "attendance_locked_periods_lockedById_fkey:f",
+            "attendance_locked_periods_pkey:p"
+          ]
+        }
+      },
+      {
+        "name": "rows unchanged (count and content hash)",
+        "ok": true,
+        "detail": {
+          "before": {
+            "count": 14,
+            "sha256": "87091c4391e2e9ebf086895de5b9a77cfa02f42ff524ed82fa6556962b2fd595"
+          },
+          "after": {
+            "count": 14,
+            "sha256": "87091c4391e2e9ebf086895de5b9a77cfa02f42ff524ed82fa6556962b2fd595"
+          }
+        }
+      },
+      {
+        "name": "attribution classes unchanged by the migration (no re-stamping)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "multiple employee locks per tenant and month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "tenant-wide lock coexists with employee locks in the same month",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "another tenant locks the same month independently",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (same stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (NULL stamp vs own stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate employee-month refused (foreign stamp)",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate tenant-wide lock refused",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "duplicate legacy global month refused",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "D1": [
+      {
+        "name": "preflight reports the three duplicate groups as blockers",
+        "ok": true,
+        "detail": {
+          "blockers": {
+            "duplicateEmployeeMonth": 1,
+            "duplicateTenantMonth": 1,
+            "duplicateLegacyGlobalMonth": 1
+          },
+          "groups": {
+            "S2": 1,
+            "S3": 1,
+            "S4": 1
+          }
+        }
+      },
+      {
+        "name": "migration refused with unique_violation before any change",
+        "ok": true,
+        "detail": {
+          "code": "23505"
+        }
+      },
+      {
+        "name": "catalog unchanged after the refused migration",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "rows unchanged after the refused migration",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "preflight itself wrote nothing",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "W1": [
+      {
+        "name": "migration refused when an index name exists with another definition",
+        "ok": true,
+        "detail": {
+          "code": "P0001"
+        }
+      },
+      {
+        "name": "rolled back: the old uniques are still in place, nothing half-applied",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "I1": [
+      {
+        "name": "second run succeeds and changes nothing",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "R1": [
+      {
+        "name": "recovery script runs",
+        "ok": true,
+        "detail": {
+          "ok": true
+        }
+      },
+      {
+        "name": "recovery drops only the three SEC-35 uniques",
+        "ok": true,
+        "detail": {
+          "indexes": [
+            "attendance_locked_periods_employeeId_idx",
+            "attendance_locked_periods_pkey",
+            "attendance_locked_periods_tenantId_idx",
+            "attendance_locked_periods_tenant_year_month_idx",
+            "attendance_locked_periods_year_month_idx"
+          ]
+        }
+      },
+      {
+        "name": "recovery never restores a cross-tenant unique",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "recovery leaves rows unchanged",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "migration re-applies after recovery",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "C1": [
+      {
+        "name": "8 concurrent inserts of one employee-month: exactly one wins, 7 unique violations",
+        "ok": true,
+        "detail": {
+          "won": 1,
+          "dup": 7
+        }
+      },
+      {
+        "name": "6 concurrent locks of different employees of one tenant-month all succeed",
+        "ok": true,
+        "detail": {}
+      },
+      {
+        "name": "concurrent tenant-wide locks: one per tenant",
+        "ok": true,
+        "detail": {}
+      }
+    ],
+    "K1": [
+      {
+        "name": "clean chain result recorded (not a pass/fail gate: pre-existing chain)",
+        "ok": true,
+        "detail": {
+          "exit": 1,
+          "firstFailedMigration": "profile_notes",
+          "applied": [],
+          "tail": [
+            "Error: P3018",
+            "A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve",
+            "Database error code: 42P01",
+            "Database error:",
+            "ERROR: relation \"users\" does not exist",
+            "DbError { severity: \"ERROR\", parsed_severity: Some(Error), code: SqlState(E42P01), message: \"relation \\\"users\\\" does not exist\", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some(\"namespace.c\"), line: Some(434), routine: Some(\"RangeVarGetRelidExtended\") }"
+          ]
+        }
+      }
+    ]
+  },
+  "cleanChain": {
+    "exit": 1,
+    "firstFailedMigration": "profile_notes",
+    "applied": [],
+    "tail": [
+      "Error: P3018",
+      "A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve",
+      "Database error code: 42P01",
+      "Database error:",
+      "ERROR: relation \"users\" does not exist",
+      "DbError { severity: \"ERROR\", parsed_severity: Some(Error), code: SqlState(E42P01), message: \"relation \\\"users\\\" does not exist\", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some(\"namespace.c\"), line: Some(434), routine: Some(\"RangeVarGetRelidExtended\") }"
+    ]
+  },
+  "passed": 62,
+  "total": 62
+}

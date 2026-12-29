@@ -6,9 +6,12 @@
 //   download <destDir>    mirror every object in the app bucket into destDir,
 //                         printing uploads.manifest.json (key/size/sha256/etag)
 //                         to stdout. Used by backup.sh when driver=spaces.
-//   upload   <srcDir>     push every file under srcDir back to the app bucket,
-//                         preserving keys + inferred content type. Used by
-//                         restore.sh when driver=spaces.
+//   upload   <srcDir> [--manifest <uploads.manifest.json>] [--report <file>]
+//                         push every file under srcDir back to the app bucket,
+//                         preserving keys, bytes and content metadata, with the
+//                         ACL of the object's STORAGE CLASS (Phase 7A, RR-01):
+//                         see `upload` below. Used by restore.sh when
+//                         driver=spaces.
 //   offsite-put <file>    upload a DR package/tarball to the OFFSITE backup
 //                         bucket (private). Used by backup.sh --offsite.
 //
@@ -19,12 +22,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand,
+  HeadObjectCommand, GetObjectAclCommand,
 } from '@aws-sdk/client-s3';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, stat, lstat } from 'node:fs/promises';
 import { readdir } from 'node:fs/promises';
-import { join, dirname, relative, extname } from 'node:path';
+import { join, dirname, relative, extname, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const die = (m) => { console.error(`[spaces-sync] ${m}`); process.exit(1); };
 
@@ -108,7 +114,15 @@ async function download(destDir) {
       await streamToFile(got.Body, dest);
       // Token = ETag of the bytes we actually fetched (GetObject), compared by
       // refcheck with the pre-snapshot listing to detect overwrites.
-      files.push({ key: o.Key, size: Number((await stat(dest)).size), sha256: await sha256File(dest), etag: (got.ETag || o.ETag || '').replace(/"/g, '') });
+      // Phase 7A: content metadata needed for a faithful restore. The object
+      // ACL is deliberately NOT recorded: a restore derives it from the key's
+      // storage class (RR-01), never from a historical (possibly public) ACL.
+      const metadata = {};
+      for (const [k, v] of Object.entries(got.Metadata || {})) if (/^tw-[a-z0-9-]{1,40}$/.test(k)) metadata[k] = String(v).slice(0, 200);
+      files.push({
+        key: o.Key, size: Number((await stat(dest)).size), sha256: await sha256File(dest), etag: (got.ETag || o.ETag || '').replace(/"/g, ''),
+        ...(got.ContentType ? { contentType: got.ContentType } : {}), ...(Object.keys(metadata).length ? { metadata } : {}),
+      });
     }
     token = out.IsTruncated ? out.NextContinuationToken : undefined;
   } while (token);
@@ -116,32 +130,154 @@ async function download(destDir) {
   console.error(`[spaces-sync] downloaded ${files.length} object(s) from ${bucket}${vanished.length ? `; ${vanished.length} vanished during capture (left to refcheck)` : ''}`);
 }
 
-async function upload(srcDir) {
-  const { client, bucket } = appClient();
-  let n = 0;
-  for await (const p of walk(srcDir)) {
-    const key = relative(srcDir, p).split('\\').join('/');
-    const body = await readFile(p);
-    const ct = CT[extname(p).toLowerCase()] || 'application/octet-stream';
-    await client.send(new PutObjectCommand({
-      Bucket: bucket, Key: key, Body: body, ContentType: ct,
-      ContentDisposition: ct.startsWith('image/') || ct === 'application/pdf' ? 'inline' : 'attachment',
-      ACL: 'public-read',
-    }));
-    n++;
+// ── Phase 7A (RR-01): class-correct restore ACLs ────────────────────────────
+// The restore path used to re-upload EVERY object `public-read`, which would
+// re-expose every confidential document and personal image on a DR restore.
+// The ACL is now derived from the object key by the application's own
+// storage policy (src/common/storage/storage-asset-policy.ts, compiled to
+// dist/ — the same module StorageService.uploadFile uses), never from the
+// backup, the file extension, the MIME type or any recorded historical ACL:
+//   confidential, personal image, unknown key  → private
+//   approved public asset (logos, branding)    → public-read
+// The policy module is loaded from a FIXED path; if it is missing the
+// restore refuses to run (there is no built-in fallback that could drift).
+const POLICY_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../dist/src/common/storage/storage-asset-policy.js');
+function storagePolicy() {
+  let m;
+  try { m = createRequire(import.meta.url)(POLICY_PATH); } catch (e) {
+    die(`storage asset policy not available (${POLICY_PATH}): build the backend first (npm run build). Refusing to restore objects without it.`);
   }
-  console.error(`[spaces-sync] uploaded ${n} object(s) to ${bucket}`);
+  if (typeof m.classifyStorageKey !== 'function' || typeof m.aclForClass !== 'function') die('storage asset policy module is incomplete');
+  return m;
+}
+
+const ALL_USERS = 'http://acs.amazonaws.com/groups/global/AllUsers';
+const AUTH_USERS = 'http://acs.amazonaws.com/groups/global/AuthenticatedUsers';
+/** 'public' when any grant gives a group (anyone / any account) access. */
+function aclVisibility(grants = []) {
+  return grants.some((g) => [ALL_USERS, AUTH_USERS].includes(g?.Grantee?.URI)) ? 'public' : 'private';
+}
+
+const isLoopbackEndpoint = (ep) => {
+  try { const h = new URL(ep).hostname.replace(/^\[|\]$/g, ''); return h === 'localhost' || h === '::1' || /^127\./.test(h); } catch { return false; }
+};
+
+/**
+ * The restore target must be named explicitly: DR_RESTORE_TARGET_BUCKET must
+ * equal DO_SPACES_BUCKET (restore.sh sets it from --storage-target-bucket).
+ * With DR_LOCAL_ONLY=1 (the local drill), the endpoint must be loopback, so a
+ * local test run can never write to a provider bucket.
+ */
+function assertRestoreTarget(bucket) {
+  const confirm = process.env.DR_RESTORE_TARGET_BUCKET || '';
+  if (!confirm) die('restore target not confirmed: set DR_RESTORE_TARGET_BUCKET (restore.sh --storage-target-bucket) to the recovery bucket name');
+  if (confirm !== bucket) die(`restore target mismatch: DR_RESTORE_TARGET_BUCKET='${confirm}' but DO_SPACES_BUCKET='${bucket}'`);
+  if (process.env.DR_LOCAL_ONLY === '1' && !isLoopbackEndpoint(process.env.DO_SPACES_ENDPOINT || '')) die('DR_LOCAL_ONLY=1 but DO_SPACES_ENDPOINT is not a loopback address; refusing');
+}
+
+const SAFE_CT = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}(;\s*charset=[a-z0-9_-]{1,40})?$/i;
+
+function parseFlags(argv) {
+  const f = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--manifest') f.manifest = argv[++i];
+    else if (argv[i] === '--report') f.report = argv[++i];
+    else die(`unknown flag ${argv[i]}`);
+  }
+  return f;
+}
+
+async function collectFiles(srcDir) {
+  const out = [];
+  async function rec(dir) {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      const st = await lstat(p);
+      if (st.isSymbolicLink()) throw new Error(`refusing symbolic link in restore source: ${relative(srcDir, p)}`);
+      if (st.isDirectory()) await rec(p);
+      else if (st.isFile()) out.push(p);
+      else throw new Error(`refusing non-regular file in restore source: ${relative(srcDir, p)}`);
+    }
+  }
+  await rec(srcDir);
+  return out.sort();
+}
+
+async function upload(srcDir, flags = {}) {
+  const policy = storagePolicy();
+  const { client, bucket } = appClient();
+  assertRestoreTarget(bucket);
+  const report = { bucket, total: 0, uploaded: 0, verified: 0, byClass: { confidential: 0, 'personal-image': 0, 'public-asset': 0 }, failures: [], complete: false };
+  const writeReport = async () => { if (flags.report) await writeFile(flags.report, JSON.stringify(report, null, 2), { mode: 0o600 }); };
+  let manifest = null;
+  if (flags.manifest) {
+    const m = JSON.parse(await readFile(flags.manifest, 'utf8'));
+    manifest = new Map((m.files || []).map((f) => [f.key, f]));
+  }
+  const files = await collectFiles(srcDir);
+  const keys = files.map((p) => relative(srcDir, p).split('\\').join('/'));
+  report.total = keys.length;
+  if (manifest) {
+    const onDisk = new Set(keys);
+    const missing = [...manifest.keys()].filter((k) => !onDisk.has(k));
+    const extra = keys.filter((k) => !manifest.has(k));
+    if (missing.length || extra.length) {
+      report.failures.push({ stage: 'manifest', missing: missing.slice(0, 20), extra: extra.slice(0, 20), missingCount: missing.length, extraCount: extra.length });
+      await writeReport();
+      die(`restore source does not match the backup manifest (${missing.length} missing, ${extra.length} unexpected)`);
+    }
+  }
+  for (let i = 0; i < files.length; i++) {
+    const p = files[i]; const key = keys[i];
+    try {
+      const body = await readFile(p);
+      const sha = createHash('sha256').update(body).digest('hex');
+      const rec = manifest?.get(key);
+      if (rec && rec.sha256 && rec.sha256 !== sha) throw new Error('checksum differs from the backup manifest');
+      const cls = policy.classifyStorageKey(key);
+      const acl = policy.aclForClass(cls);
+      const ct = (rec?.contentType && SAFE_CT.test(rec.contentType)) ? rec.contentType : (CT[extname(p).toLowerCase()] || 'application/octet-stream');
+      // Same rule as StorageService.uploadFile: private objects are always
+      // downloaded as attachments; public assets may render inline.
+      const disposition = acl === 'private' ? 'attachment' : (ct.startsWith('image/') || ct === 'application/pdf' ? 'inline' : 'attachment');
+      const meta = { 'tw-sha256': sha };
+      for (const [k, v] of Object.entries(rec?.metadata || {})) if (/^tw-[a-z0-9-]{1,40}$/.test(k) && typeof v === 'string' && k !== 'tw-sha256') meta[k] = v.slice(0, 200);
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: ct, ContentDisposition: disposition, ACL: acl, Metadata: meta }));
+      report.uploaded++; report.byClass[cls]++;
+      // Post-write verification: size, recorded checksum and effective ACL.
+      const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      if (Number(head.ContentLength) !== body.length) throw new Error(`size after upload ${head.ContentLength} != ${body.length}`);
+      if ((head.Metadata || {})['tw-sha256'] !== sha) throw new Error('checksum metadata missing after upload');
+      const got = await client.send(new GetObjectAclCommand({ Bucket: bucket, Key: key }));
+      const vis = aclVisibility(got.Grants);
+      const want = acl === 'public-read' ? 'public' : 'private';
+      if (vis !== want) throw new Error(`effective ACL is ${vis}, expected ${want} for class ${cls}`);
+      report.verified++;
+    } catch (e) {
+      report.failures.push({ key, error: String(e?.message || e).slice(0, 300) });
+      await writeReport();
+      // Stop at the first failure: nothing after it was written. Re-running
+      // the restore is idempotent (same key, same bytes, same ACL).
+      die(`object restore FAILED at ${i + 1}/${files.length} (${key}): ${e?.message || e}. ${report.verified} object(s) restored and verified before it; re-run the restore after fixing the cause.`);
+    }
+  }
+  report.complete = report.verified === report.total;
+  await writeReport();
+  process.stdout.write(JSON.stringify(report));
+  console.error(`[spaces-sync] restored ${report.verified}/${report.total} object(s) to ${bucket} with class ACLs (confidential ${report.byClass.confidential}, personal-image ${report.byClass['personal-image']}, public-asset ${report.byClass['public-asset']})`);
+  if (!report.complete) die('not every object was verified');
 }
 
 async function offsitePut(file) {
   const { client, bucket, prefix } = offsiteClient();
   const body = await readFile(file);
   const key = prefix + file.split('/').pop();
-  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: 'application/gzip' }));
+  // Phase 7A (RR-01): a backup archive is always PRIVATE, whatever the bucket default.
+  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: 'application/gzip', ACL: 'private' }));
   // Store the checksum sidecar alongside, if present.
   try {
     const sc = await readFile(`${file}.sha256`);
-    await client.send(new PutObjectCommand({ Bucket: bucket, Key: `${key}.sha256`, Body: sc, ContentType: 'text/plain' }));
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: `${key}.sha256`, Body: sc, ContentType: 'text/plain', ACL: 'private' }));
   } catch { /* no sidecar */ }
   // Emit the object location so callers can record it.
   process.stdout.write(JSON.stringify({ bucket, key, location: `s3://${bucket}/${key}` }));
@@ -180,8 +316,10 @@ async function offsiteVerify(localArtifact) {
     const sc = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${key}.sha256` }));
     sidecar = (await streamToBuffer(sc.Body)).toString().trim().split(/\s+/)[0];
   } catch { /* no sidecar */ }
-  const ok = remoteSha === localSha && (!sidecar || sidecar === remoteSha);
-  process.stdout.write(JSON.stringify({ bucket, key, localSha, remoteSha, sidecar, verified: ok, bytes: buf.length }));
+  // Phase 7A (RR-01): the offsite archive must not be publicly readable.
+  const acl = aclVisibility((await client.send(new GetObjectAclCommand({ Bucket: bucket, Key: key }))).Grants);
+  const ok = remoteSha === localSha && (!sidecar || sidecar === remoteSha) && acl === 'private';
+  process.stdout.write(JSON.stringify({ bucket, key, localSha, remoteSha, sidecar, acl, verified: ok, bytes: buf.length }));
   console.error(`[spaces-sync] offsite verify s3://${bucket}/${key}: ${ok ? 'OK' : 'MISMATCH'}`);
   if (!ok) process.exit(3);
 }
@@ -199,10 +337,10 @@ async function listTokens() {
   process.stdout.write(JSON.stringify(tokens));
 }
 
-const [cmd, arg, arg2] = process.argv.slice(2);
+const [cmd, arg, arg2, ...rest] = process.argv.slice(2);
 try {
   if (cmd === 'download') await download(arg || die('download needs <destDir>'));
-  else if (cmd === 'upload') await upload(arg || die('upload needs <srcDir>'));
+  else if (cmd === 'upload') await upload(arg || die('upload needs <srcDir>'), parseFlags([arg2, ...rest].filter((x) => x !== undefined)));
   else if (cmd === 'offsite-put') await offsitePut(arg || die('offsite-put needs <file>'));
   else if (cmd === 'offsite-get') await offsiteGet(arg || die('offsite-get needs <key>'), arg2 || die('offsite-get needs <dest>'));
   else if (cmd === 'list-tokens') await listTokens();

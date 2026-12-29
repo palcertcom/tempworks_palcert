@@ -11,8 +11,11 @@ export function useAuth() {
   const login = async (email: string, password: string) => {
     setLoading(true);
     try {
-      const { user: loggedInUser } = await authApi.login(email, password);
-      updateUser(loggedInUser);
+      const result = await authApi.login(email, password);
+      // A 2FA challenge carries no session yet: nothing is stored and the
+      // caller must complete the second factor (the login page handles it).
+      if ('twoFactorRequired' in result) return { success: false, twoFactorRequired: true as const };
+      updateUser(result.user);
       navigate('/dashboard');
       return { success: true };
     } catch (err: any) {

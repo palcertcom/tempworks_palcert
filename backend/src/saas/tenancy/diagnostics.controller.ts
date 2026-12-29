@@ -35,14 +35,6 @@ export class SaasDiagnosticsController {
 
   constructor(private readonly flags: FeatureFlagsService) {}
 
-  @All('*')
-  catchProduction() {
-    // This handler is matched only when none of the specific GET
-    // handlers below match. It exists so an unexpected method doesn't
-    // accidentally leak a stack trace.
-    return { ok: false, error: 'method_not_allowed' };
-  }
-
   @Get('context')
   context() {
     this.assertSafeStaging();
@@ -77,6 +69,14 @@ export class SaasDiagnosticsController {
     this.assertSafeStaging();
     const r = (req as any).__saasTenantResolution ?? null;
     return r ?? { method: 'none', tenantId: null, detail: 'middleware did not run for this request' };
+  }
+
+  // Register the fallback after the named GET handlers. It must also stay
+  // inaccessible outside the enabled staging environment.
+  @All('{*path}')
+  catchProduction() {
+    this.assertSafeStaging();
+    return { ok: false, error: 'method_not_allowed' };
   }
 
   private assertSafeStaging(): void {

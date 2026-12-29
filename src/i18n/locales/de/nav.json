@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Navigation",
+  "expandNavigation": "Seitenleiste öffnen",
+  "closeNavigation": "Seitenleiste schließen",
   "dashboard": "Dashboard",
   "applicants": "Bewerber",
   "candidates": "Kandidaten",
@@ -74,5 +77,7 @@
     "strengthFair": "Mäßig",
     "strengthGood": "Gut",
     "strengthStrong": "Stark"
-  }
+  },
+  "appointments": "Termine",
+  "platformFinancialReview": "Finanzprüfung (Plattform)"
 }

@@ -4,7 +4,8 @@ import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { useTranslation } from 'react-i18next';
-import { workflowApi, usersApi } from '../../services/api';
+import { workflowApi, usersApi, getCurrentUser } from '../../services/api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { toast } from 'sonner';
 import { apiError } from '../../../i18n/apiError';
@@ -31,6 +32,35 @@ import { formatDate } from '../../../i18n/formatters';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/**
+ * Phase 7A-RBAC (D-02 final matrix, D2): workflow templates are administered
+ * by System Admin and HR Manager only (POST/PATCH /pipelines, copy, archive,
+ * access users; DELETE is System Admin only). Recruiter and Compliance
+ * Officer hold workflow:create/update for candidate assignment, stage work
+ * and work-permit/visa cases, never for template administration — the page
+ * mirrors the server's role AND permission rule so those actions are hidden.
+ */
+interface TemplatePerms {
+  create: boolean;
+  configure: boolean;
+  archive: boolean;
+  remove: boolean;
+  manageAccess: boolean;
+}
+
+function useTemplatePerms(): TemplatePerms {
+  const { can } = usePermissions();
+  const role = getCurrentUser()?.role ?? '';
+  const admin = role === 'System Admin' || role === 'HR Manager';
+  return {
+    create: admin && can('workflow', 'create'),
+    configure: admin && can('workflow', 'update'),
+    archive: admin && can('workflow', 'update'),
+    remove: role === 'System Admin' && can('workflow', 'delete'),
+    manageAccess: admin && can('workflow', 'create'),
+  };
+}
+
 function WorkflowCard({
   workflow,
   stats,
@@ -40,7 +70,9 @@ function WorkflowCard({
   onArchive,
   onDelete,
   onManageAccess,
+  perms,
 }: {
+  perms: TemplatePerms;
   workflow: any;
   stats: any;
   onSelect: () => void;
@@ -93,16 +125,16 @@ function WorkflowCard({
         {/* Actions */}
         <div className="flex items-center gap-1 ms-3" onClick={(e) => e.stopPropagation()}>
           {/* Configure button — always visible on hover */}
-          <button
+          {perms.configure && <button
             onClick={onConfigure}
             title={t('pipelines.list.configureStagesTitle')}
             className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"
           >
             <Settings2 className="w-4 h-4" />
-          </button>
+          </button>}
 
           {/* More menu */}
-          <div className="relative">
+          {(perms.configure || perms.create || perms.archive || perms.remove || perms.manageAccess) && <div className="relative">
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"
@@ -111,13 +143,13 @@ function WorkflowCard({
             </button>
             {menuOpen && (
               <div className="absolute end-0 mt-1 w-40 bg-popover border border-border rounded-lg shadow-lg z-10 py-1" onMouseLeave={() => setMenuOpen(false)}>
-                <button
+                {perms.configure && <button
                   onClick={() => { setMenuOpen(false); onConfigure(); }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
                 >
                   <Settings2 className="w-3.5 h-3.5" /> {t('pipelines.list.configure')}
-                </button>
-                {!workflow.isPublic && (
+                </button>}
+                {perms.manageAccess && !workflow.isPublic && (
                   <button
                     onClick={() => { setMenuOpen(false); onManageAccess(); }}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
@@ -125,27 +157,27 @@ function WorkflowCard({
                     <Lock className="w-3.5 h-3.5" /> {t('pipelines.list.manageAccess')}
                   </button>
                 )}
-                <button
+                {perms.create && <button
                   onClick={() => { setMenuOpen(false); onCopy(); }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
                 >
                   <Copy className="w-3.5 h-3.5" /> {t('pipelines.list.duplicate')}
-                </button>
-                <button
+                </button>}
+                {perms.archive && <button
                   onClick={() => { setMenuOpen(false); onArchive(); }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted"
                 >
                   <Archive className="w-3.5 h-3.5" /> {t('pipelines.list.archive')}
-                </button>
-                <button
+                </button>}
+                {perms.remove && <button
                   onClick={() => { setMenuOpen(false); onDelete(); }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> {t('pipelines.list.delete')}
-                </button>
+                </button>}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -285,6 +317,7 @@ export function WorkflowsPage() {
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
   const { t } = useTranslation('pages');
+  const perms = useTemplatePerms();
   const [workflows, setWorkflows] = useState<any[]>([]);
   const [statsMap, setStatsMap] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
@@ -371,12 +404,13 @@ export function WorkflowsPage() {
           <button onClick={load} className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
             <RefreshCw className="w-4 h-4" />
           </button>
-          <button
+          {perms.create && <button
+            data-testid="workflow-template-new"
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" /> {t('pipelines.list.addButton')}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -397,12 +431,12 @@ export function WorkflowsPage() {
           <Layers className="w-16 h-16 text-muted-foreground/30 mb-4" />
           <h3 className="text-lg font-medium text-foreground mb-2">{t('pipelines.list.noWorkflowsTitle')}</h3>
           <p className="text-sm text-muted-foreground mb-6">{t('pipelines.list.noWorkflowsBody')}</p>
-          <button
+          {perms.create && <button
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" /> {t('pipelines.list.createWorkflow')}
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -417,6 +451,7 @@ export function WorkflowsPage() {
               onArchive={() => handleArchive(p.id)}
               onDelete={() => handleDelete(p.id)}
               onManageAccess={() => setAccessWorkflow(p)}
+              perms={perms}
             />
           ))}
         </div>

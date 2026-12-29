@@ -1,0 +1,429 @@
+{
+  "tool": "validate-migration-paths",
+  "releaseSha": "a0ed3290fa8b88ab9d1799b83c0960ed91903fc9",
+  "at": "2026-12-05T16:36:52.693Z",
+  "postgres": "16",
+  "passed": 50,
+  "failed": 0,
+  "checks": [
+    {
+      "env": "E2",
+      "name": "recipe-built original schema equals the committed baseline catalog",
+      "ok": true,
+      "diffs": []
+    },
+    {
+      "env": "E1",
+      "name": "install on an empty database",
+      "ok": true
+    },
+    {
+      "env": "E1",
+      "name": "history: 13 historical rows carry the verified-baseline marker, 13 release rows",
+      "ok": true,
+      "rows": 26
+    },
+    {
+      "env": "E1",
+      "name": "history checksums equal the files",
+      "ok": true
+    },
+    {
+      "env": "E1",
+      "name": "verify: every migration verified and the schema ready",
+      "ok": true,
+      "steps": []
+    },
+    {
+      "env": "E1",
+      "name": "FIX-01: the 12 existing finance transaction types are seeded (no new types or values)",
+      "ok": true,
+      "got": [
+        "Cash Advance",
+        "Visa Fee",
+        "Work Permit Fee",
+        "Accommodation Cost",
+        "Translation Fees",
+        "Other Official Documents Fees",
+        "Insurance Fees",
+        "Medical Report Fees",
+        "Transport Cost",
+        "Fine/Penalty",
+        "Equipment",
+        "Other"
+      ]
+    },
+    {
+      "env": "E1",
+      "name": "work-history event types and the 12 vehicle lookups are seeded",
+      "ok": true,
+      "finance": [
+        {
+          "name": "Cash Advance",
+          "sortOrder": 0
+        },
+        {
+          "name": "Visa Fee",
+          "sortOrder": 10
+        },
+        {
+          "name": "Work Permit Fee",
+          "sortOrder": 20
+        },
+        {
+          "name": "Accommodation Cost",
+          "sortOrder": 30
+        },
+        {
+          "name": "Translation Fees",
+          "sortOrder": 40
+        },
+        {
+          "name": "Other Official Documents Fees",
+          "sortOrder": 50
+        },
+        {
+          "name": "Insurance Fees",
+          "sortOrder": 60
+        },
+        {
+          "name": "Medical Report Fees",
+          "sortOrder": 70
+        },
+        {
+          "name": "Transport Cost",
+          "sortOrder": 80
+        },
+        {
+          "name": "Fine/Penalty",
+          "sortOrder": 90
+        },
+        {
+          "name": "Equipment",
+          "sortOrder": 100
+        },
+        {
+          "name": "Other",
+          "sortOrder": 110
+        }
+      ],
+      "wh": [
+        "NEW_CONTRACT",
+        "PROBATION_START",
+        "PROBATION_END",
+        "END_OF_CONTRACT",
+        "UNPAID_LEAVE_START",
+        "UNPAID_LEAVE_END",
+        "TERMINATED"
+      ],
+      "vehicleKeys": 12
+    },
+    {
+      "env": "E2",
+      "name": "upgrade of the original imported schema",
+      "ok": true
+    },
+    {
+      "env": "E2",
+      "name": "catalog equals the fresh install (E1)",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E3",
+      "name": "upgrade of a production-shaped synthetic database",
+      "ok": true
+    },
+    {
+      "env": "E3",
+      "name": "pre-existing rows unchanged outside the documented conversions",
+      "ok": true,
+      "changed": [
+        "financial_record_deductions",
+        "system_settings",
+        "work_history_event_types"
+      ]
+    },
+    {
+      "env": "E3",
+      "name": "the former start-up \"phantom profile-photo\" DELETE no longer runs (document row preserved)",
+      "ok": true
+    },
+    {
+      "env": "E3",
+      "name": "an existing system setting is never overwritten by a seed",
+      "ok": true,
+      "got": "[\"Custom A\",\"Custom B\"]"
+    },
+    {
+      "env": "E3",
+      "name": "finance types are NOT seeded into a non-empty table",
+      "ok": true,
+      "got": [
+        "Synthetic Existing Type"
+      ]
+    },
+    {
+      "env": "E3",
+      "name": "legacy single deduction backfilled exactly once",
+      "ok": true,
+      "got": [
+        "12.50"
+      ]
+    },
+    {
+      "env": "E3",
+      "name": "vehicle type value unchanged where the former start-up code would not have converted it",
+      "ok": true,
+      "got": "TRUCK"
+    },
+    {
+      "env": "E3",
+      "name": "NULL-tenant historical lock row preserved",
+      "ok": true
+    },
+    {
+      "env": "E3",
+      "name": "applicants.email carries no unique index",
+      "ok": true
+    },
+    {
+      "env": "E3",
+      "name": "catalog equals the fresh install (E1)",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E4",
+      "name": "baseline + first 1 release migration(s), then upgrade",
+      "ok": true
+    },
+    {
+      "env": "E4",
+      "name": "k=1: catalog equals the fresh install",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E4",
+      "name": "baseline + first 2 release migration(s), then upgrade",
+      "ok": true
+    },
+    {
+      "env": "E4",
+      "name": "k=2: catalog equals the fresh install",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E4",
+      "name": "baseline + first 8 release migration(s), then upgrade",
+      "ok": true
+    },
+    {
+      "env": "E4",
+      "name": "k=8: catalog equals the fresh install",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E5",
+      "name": "upgrade of the Phase 6 schema (only the consolidation pending)",
+      "ok": true,
+      "pending": [
+        "saas_p7a_1_startup_schema_consolidation"
+      ]
+    },
+    {
+      "env": "E5",
+      "name": "catalog equals the fresh install (E1)",
+      "ok": true,
+      "diffs": [],
+      "count": 0
+    },
+    {
+      "env": "E6",
+      "name": "conflicting definition refused",
+      "ok": true,
+      "refusal": "APPLY_REFUSED",
+      "inner": "PREFLIGHT_BLOCKED"
+    },
+    {
+      "env": "E6",
+      "name": "migrations before the conflicting one applied, the conflicting one and later ones not recorded",
+      "ok": true
+    },
+    {
+      "env": "E6",
+      "name": "the conflicting object was not changed",
+      "ok": true,
+      "catalogBefore": "5057fe1e1529938162e4a84db7dd921a900e630b90450ff8d9987857ce93262c"
+    },
+    {
+      "env": "E7",
+      "name": "injected failure refuses the run",
+      "ok": true,
+      "refusal": {
+        "code": "APPLY_REFUSED",
+        "detail": {
+          "code": "APPLY_FAILED",
+          "detail": {
+            "name": "saas_tw021_notification_delivery_controls",
+            "message": "injected failure after the body, before verify"
+          }
+        }
+      }
+    },
+    {
+      "env": "E7",
+      "name": "the failed migration left nothing behind and is not recorded",
+      "ok": true,
+      "tw021cols": 0
+    },
+    {
+      "env": "E7",
+      "name": "migrations before it are recorded accurately",
+      "ok": true
+    },
+    {
+      "env": "E7",
+      "name": "re-run after the failure completes",
+      "ok": true
+    },
+    {
+      "env": "E7",
+      "name": "recovered catalog equals the fresh install",
+      "ok": true,
+      "count": 0
+    },
+    {
+      "env": "E8",
+      "name": "repeated upgrade is a no-op",
+      "ok": true
+    },
+    {
+      "env": "E8",
+      "name": "catalog and history unchanged by the repeat",
+      "ok": true
+    },
+    {
+      "env": "E9",
+      "name": "two concurrent upgrades: one runs, the other is refused (RELEASE_LOCKED)",
+      "ok": true,
+      "outcomes": [
+        "OK",
+        "RELEASE_LOCKED"
+      ]
+    },
+    {
+      "env": "E9",
+      "name": "no migration recorded twice",
+      "ok": true
+    },
+    {
+      "env": "E9",
+      "name": "a change between preflight and execution is detected inside the locked transaction (PREFLIGHT_CHANGED)",
+      "ok": true,
+      "refusal": {
+        "code": "APPLY_REFUSED",
+        "detail": {
+          "code": "PREFLIGHT_CHANGED",
+          "detail": {
+            "name": "saas_tw023_document_notification_mute",
+            "reason": "the catalog or the data changed between the preflight and the locked execution",
+            "blockers": []
+          }
+        }
+      }
+    },
+    {
+      "env": "R",
+      "name": "refused: no --local-only",
+      "ok": true,
+      "got": "LOCAL_ONLY_FLAG_MISSING"
+    },
+    {
+      "env": "R",
+      "name": "refused: NODE_ENV=production",
+      "ok": true,
+      "got": "PRODUCTION_ENVIRONMENT"
+    },
+    {
+      "env": "R",
+      "name": "refused: non-loopback host",
+      "ok": true,
+      "got": "NON_LOOPBACK_HOST"
+    },
+    {
+      "env": "R",
+      "name": "refused: production-like database name",
+      "ok": true,
+      "got": "DATABASE_NAME_NOT_LOCAL"
+    },
+    {
+      "env": "R",
+      "name": "refused: wrong release SHA",
+      "ok": true,
+      "got": "RELEASE_SHA_MISMATCH"
+    },
+    {
+      "env": "R",
+      "name": "refused: missing release SHA",
+      "ok": true,
+      "got": "RELEASE_SHA_REQUIRED"
+    },
+    {
+      "env": "R",
+      "name": "refused: install on a non-empty database",
+      "ok": true,
+      "got": "INSTALL_TARGET_NOT_EMPTY"
+    },
+    {
+      "env": "R",
+      "name": "refused: upgrade with unknown base history",
+      "ok": true,
+      "got": "UNKNOWN_BASE_HISTORY"
+    },
+    {
+      "env": "R",
+      "name": "refused: upgrade with a rewritten applied migration",
+      "ok": true,
+      "got": "HISTORY_REFUSED"
+    },
+    {
+      "env": "R",
+      "name": "refused runs changed nothing (target still empty)",
+      "ok": true
+    }
+  ],
+  "results": {
+    "templateB0": {
+      "notRecorded": [],
+      "boot": {
+        "exit": 0,
+        "startupErrors": [
+          "[StartupMigrations] ERROR Startup migration error: null value in column \"updatedAt\" of relation \"finance_transaction_types\" violates not-null constraint "
+        ],
+        "heal": "120/120 statements applied (idempotent)",
+        "healWarnings": 0
+      }
+    },
+    "templateP6": {
+      "notRecorded": [],
+      "boot": {
+        "exit": 0,
+        "startupErrors": [
+          "[StartupMigrations] ERROR Startup migration error: null value in column \"updatedAt\" of relation \"finance_transaction_types\" violates not-null constraint "
+        ],
+        "heal": "120/120 statements applied (idempotent)",
+        "healWarnings": 0
+      }
+    },
+    "e1CatalogSha256": "90c0eb668da9fa00128e7c0d22ccebc509e3a5ddcb2d512780c4650c40a69a64"
+  }
+}

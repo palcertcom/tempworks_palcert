@@ -1,0 +1,30 @@
+[drill] work dir <tmp>/tw-secure-restore-J8VhlW
+[drill] throwaway PostgreSQL on 127.0.0.1:45281
+[drill] fixture instance was stopped: started for the copy (stopped again afterwards)
+[drill] source database = copy of the synthetic security fixture
+[drill] ACL-enforcing S3 simulator on http://127.0.0.1:41821
+[drill] ERROR backup failed (exit 6): r=c
+2026-12-06T08:32:48Z [dr] capturing database prerequisites (required roles, memberships, extensions)…
+2026-12-06T08:32:48Z [dr] prerequisites: required roles ['postgres'] extensions ['plpgsql']
+2026-12-06T08:32:48Z [dr] dumping database 'drill_src' (custom format, owners+ACLs+large objects) [attempt 1/3]…
+pg_dump: last built-in OID is 16383
+pg_dump: identifying extension members
+pg_dump: flagging inherited columns in subtables
+pg_dump: flagging indexes in partitioned tables
+2026-12-06T08:32:49Z [dr] database dump complete (11.32 MB)
+2026-12-06T08:32:49Z [dr] mirroring object-storage bucket into package (driver=spaces)…
+2026-12-06T08:32:50Z [dr] also capturing legacy local uploads from <tmp>/legacy-src …
+2026-12-06T08:33:03Z [dr] checking every storage reference in the dump is present in the capture…
+2026-12-06T08:33:05Z [dr][WARN] consistency: 2 referenced file(s) were already absent from this host's storage before the backup — package will be DEGRADED
+2026-12-06T08:33:05Z [dr] ✓ consistency: no referenced file changed or vanished during the backup (148 referenced)
+2026-12-06T08:33:05Z [dr] uploads captured: 5 object(s), 396 B (driver=spaces), legacy local: 2555
+2026-12-06T08:33:06Z [dr] recoverability: DEGRADED
+2026-12-06T08:33:06Z [dr] capturing config + release identifiers (redacted)…
+2026-12-06T08:33:06Z [dr] computing checksums…
+2026-12-06T08:33:06Z [dr] snapshotting table row counts for verification…
+2026-12-06T08:33:06Z [dr] package published: <tmp>/backups/tempworks-dr_2026-12-06T08-32-47Z_049db7ff
+2026-12-06T08:33:06Z [dr] creating tarball <tmp>/backups/tempworks-dr_2026-12-06T08-32-47Z_049db7ff.tar.gz …
+2026-12-06T08:33:07Z [dr] tarball ready: 11.23 MB sha256=394dbb5210ab9ee49e33f7c15f447a935f8b0b8ea509717f63d109de4ab26ae4
+2026-12-06T08:33:07Z [dr][ERROR] DR backup DEGRADED: consistent, but 2 referenced file(s) are missing — kept as a partial backup, NOT a complete recovery point.
+
+{"checks":0,"pass":0,"fail":0,"error":true,"controlDetectsRR01":null}

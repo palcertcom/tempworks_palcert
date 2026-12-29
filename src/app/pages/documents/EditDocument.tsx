@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { Link, useLocation, useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Eye, EyeOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -16,12 +16,48 @@ import { ErrorBanner } from '../../components/ui/error-banner';
 import { DateInput } from '../../components/ui/date-input';
 import { Checkbox } from '../../components/ui/checkbox';
 import { getRequiredDocumentMetadataFields } from '../../utils/documentMetadataRules';
+import { DocumentFilePreview, type PreviewableDocument } from '../../components/documents/DocumentFilePreview';
+import { useReturnContext } from '../../hooks/useNavigationContext';
+
+/** Phase 2 (BD-19): the side-by-side layout starts at Tailwind's `lg` breakpoint. */
+const DESKTOP_QUERY = '(min-width: 1024px)';
+function useIsDesktop(): boolean {
+  const get = () => typeof window !== 'undefined' && !!window.matchMedia?.(DESKTOP_QUERY).matches;
+  const [desktop, setDesktop] = useState(get);
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESKTOP_QUERY);
+    if (!mq) return;
+    const on = () => setDesktop(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return desktop;
+}
 
 export function EditDocument() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { id } = useParams();
   const navigate = useNavigate();
+  // Phase 2 (TW-003, BD-18): keep the origin context through Edit → Preview.
+  const nav = useReturnContext('');
+  const previewPath = `/dashboard/documents/${id}${nav.suffix}`;
+  // Phase 3 (TW-003, REV-052): Cancel and Save return to where the edit was
+  // opened from — the document page (back in history) or, when the edit was
+  // opened straight from a list / profile, that origin with its view.
+  // Without a valid context: the document page.
+  const location = useLocation();
+  const fromPreview = !!(location.state as any)?.fromPreview;
+  const leave = () => {
+    if (fromPreview && window.history.length > 1) navigate(-1);
+    else if (nav.hasContext) navigate(nav.returnTo, { state: nav.returnState, replace: true });
+    else navigate(previewPath, { replace: true });
+  };
+  // Phase 2 (TW-004, BD-19): the original file next to the form (read-only;
+  // replacing the file stays in the Renew flow). Collapsible below `lg`.
+  const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
+  const isDesktop = useIsDesktop();
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   // When the fetch fails (network, 403, 404) we must NOT fall through to
   // an empty editable form — saving it would wipe the real metadata.
@@ -55,6 +91,7 @@ export function EditDocument() {
   useEffect(() => {
     settingsApi.getDocumentTypes().then((types: any[]) => setDocumentTypes(types)).catch(() => {});
     documentsApi.get(id!).then((doc: any) => {
+      setPreviewDoc({ id: id!, name: doc.name, mimeType: doc.mimeType, hasFile: doc.hasFile ?? !!doc.fileUrl, documentType: doc.documentType ?? null });
       setForm({
         name: doc.name ?? '',
         documentTypeId: doc.documentTypeId ?? doc.documentType?.id ?? '',
@@ -110,7 +147,7 @@ export function EditDocument() {
       };
       await documentsApi.update(id!, payload);
       toast.success(t('documents.edit.updateSuccess'));
-      navigate(`/dashboard/documents/${id}`);
+      leave();
     } catch (err: any) {
       setFromError(err);
       toast.error(apiError(err, t('documents.edit.updateFailed')));
@@ -129,7 +166,7 @@ export function EditDocument() {
       <div className="space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
-            <Link to={`/dashboard/documents/${id}`}><ArrowLeft className="w-5 h-5" /></Link>
+            <Link to={previewPath} aria-label={tc('actions.back')}><ArrowLeft className="w-5 h-5 rtl:rotate-180" /></Link>
           </Button>
           <div>
             <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.edit.title')}</h1>
@@ -147,7 +184,7 @@ export function EditDocument() {
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to={`/dashboard/documents/${id}`}><ArrowLeft className="w-5 h-5" /></Link>
+          <Link to={previewPath} aria-label={tc('actions.back')}><ArrowLeft className="w-5 h-5 rtl:rotate-180" /></Link>
         </Button>
         <div>
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.edit.title')}</h1>
@@ -155,6 +192,23 @@ export function EditDocument() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      {previewDoc && (
+        <div className="space-y-2 lg:sticky lg:top-4">
+          <Button
+            type="button" variant="outline" size="sm" className="lg:hidden w-full"
+            aria-expanded={mobilePreviewOpen} aria-controls="edit-document-preview"
+            onClick={() => setMobilePreviewOpen(o => !o)}
+          >
+            {mobilePreviewOpen ? <EyeOff className="w-4 h-4 me-2" /> : <Eye className="w-4 h-4 me-2" />}
+            {mobilePreviewOpen ? t('documents.edit.hidePreview') : t('documents.edit.showPreview')}
+          </Button>
+          <Card id="edit-document-preview" className={`${mobilePreviewOpen ? 'block' : 'hidden'} lg:block h-[420px] lg:h-[calc(100vh-12rem)] lg:min-h-[480px] overflow-hidden`}>
+            <CardHeader className="py-3"><CardTitle className="text-base">{t('documents.edit.previewTitle')}</CardTitle></CardHeader>
+            <DocumentFilePreview doc={previewDoc} enabled={isDesktop || mobilePreviewOpen} className="h-[calc(100%-3.5rem)]" />
+          </Card>
+        </div>
+      )}
       <form onSubmit={handleSubmit}>
         <div className="max-w-2xl space-y-6">
           <ValidationSummary errors={shownErrs} />
@@ -277,12 +331,13 @@ export function EditDocument() {
               <Save className="w-4 h-4 me-2" />
               {submitting ? t('documents.edit.saving') : t('documents.edit.saveChanges')}
             </Button>
-            <Button type="button" variant="outline" className="flex-1" asChild>
-              <Link to={`/dashboard/documents/${id}`}>{tc('actions.cancel')}</Link>
+            <Button type="button" variant="outline" className="flex-1" onClick={leave} data-testid="edit-document-cancel">
+              {tc('actions.cancel')}
             </Button>
           </div>
         </div>
       </form>
+      </div>
     </div>
   );
 }

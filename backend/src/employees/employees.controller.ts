@@ -1,10 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, Res, Headers } from '@nestjs/common';
+import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { TenantAggregateRead } from '../auth/tenant-authority';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, NotFoundException, Res, Headers } from '@nestjs/common';
 import { Response } from 'express';
 import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, IMAGE_MIME } from '../common/storage/multer.config';
-import { EmployeesService } from './employees.service';
+import { EmployeesService, EmployeeListQuery } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -17,32 +19,59 @@ const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruite
 const WRITE_ROLES = ['System Admin', 'HR Manager'];
 const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 
+import { documentPrincipal } from '../documents/document-access.policy';
+import { canReachTenantRecord, recordTenantOf, requireMutationTenant, sessionTenantRecordWhere } from '../auth/tenant-authority';
+import { StorageService } from '../common/storage/storage.service';
+import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
+import { guardBoolean } from '../common/validation/body-guards';
 @ApiTags('Employees')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('employees')
 export class EmployeesController {
-  constructor(private employeesService: EmployeesService) {}
+  constructor(
+    private employeesService: EmployeesService,
+    private readonly storage: StorageService,
+  ) {}
 
+  /**
+   * Phase 2 (BD-25, TW-010): KPI counters for the applied list filters —
+   * the same predicate (tenant scope / authorized aggregate, agency
+   * visibility, search, status, date range) as GET /employees.
+   */
+  @TenantAggregateRead()
+  @Get('kpis')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('employees:read')
+  @ApiOperation({ summary: 'Employee KPI counters for the applied list filters' })
+  kpis(
+    @Query() query: EmployeeListQuery,
+    @CurrentUser() user: any,
+  ) {
+    return this.employeesService.kpis(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
+  }
+
+  @TenantAggregateRead()
   @Get()
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'List employees with pagination and filters' })
   findAll(
-    @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; tenantId?: string },
+    @Query() query: EmployeeListQuery,
     @CurrentUser() user: any,
   ) {
-    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    return this.employeesService.findAll(query, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants });
   }
 
   // ── XLSX Export ─────────────────────────────────────────────────────────────
   // Declared above the `:id` route so Nest doesn't treat "export" as an id.
+  @TenantAggregateRead()
   @Get('export/xlsx')
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Export employees as an Excel (.xlsx) file. Pass ids=a,b,c to export the selected rows only; otherwise the filter set is used. External tenants are scoped to grants with canView=true.' })
   async exportExcel(
-    @Query() query: PaginationDto & { agencyId?: string; status?: string; nationality?: string; ids?: string },
+    @Query() query: EmployeeListQuery & { ids?: string },
     @CurrentUser() user: any,
     @Res() res: Response,
     @Headers('accept-language') acceptLanguage?: string,
@@ -57,7 +86,10 @@ export class EmployeesController {
     const { ids: _omit, ...cleanQuery } = (query ?? {}) as any;
     const buffer = await this.employeesService.exportExcel(
       cleanQuery,
-      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem },
+      // Phase 1.3 (REV-038): the export follows the same tenant scope as the
+      // list (selected tenant, or the authorized aggregate set) — it used to
+      // receive no tenant at all.
+      { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId, readTenants: user?.readTenants },
       idList,
       resolveAcceptLanguage(acceptLanguage),
     );
@@ -73,8 +105,33 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee by ID' })
-  findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+  async findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    const emp: any = await this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    // Phase 1.2 (BD-05): the detail follows the same session-tenant rule as
+    // the list — a record of another tenant is indistinguishable from a
+    // missing one.
+    if (sessionTenantRecordWhere(user) && recordTenantOf(emp) !== (user?.tenantId ?? null)) {
+      throw new NotFoundException('Employee not found');
+    }
+    return emp;
+  }
+
+  // Phase 1.2 (BD-46): the employee photo is private. Same authorisation as
+  // viewing the employee (employees:read, tenant scope, agency grants), then
+  // the image-only safe reader. 404 IMAGE.NOT_FOUND → the SPA placeholder.
+  @Get(':id/photo')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('employees:read')
+  @ApiOperation({ summary: 'Employee photo (private image bytes)' })
+  async photo(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
+    let emp: any;
+    try {
+      emp = await this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
+    } catch {
+      throw imageNotFound();
+    }
+    if (!canReachTenantRecord(user, emp?.tenantId ?? null)) throw imageNotFound();
+    await sendPersonalImage(res, this.storage, emp?.photoUrl ?? null, 'employee photo');
   }
 
   // ── Per-employee agency access grants (admin only) ──────────────────────────
@@ -132,8 +189,8 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee documents (active by default; ?archived=archived|all for history)' })
-  getDocuments(@Param('id') id: string, @Query('archived') archived?: string) {
-    return this.employeesService.getDocuments(id, archived);
+  getDocuments(@Param('id') id: string, @Query('archived') archived: string | undefined, @CurrentUser() user: any) {
+    return this.employeesService.getDocuments(id, archived, user, documentPrincipal(user));
   }
 
   @Get(':id/workflow')
@@ -146,13 +203,17 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee compliance status' })
-  getCompliance(@Param('id') id: string) { return this.employeesService.getCompliance(id); }
+  getCompliance(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.employeesService.getCompliance(id, user, documentPrincipal(user));
+  }
 
   @Get(':id/certifications')
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee certifications' })
-  getCertifications(@Param('id') id: string) { return this.employeesService.getCertifications(id); }
+  getCertifications(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.employeesService.getCertifications(id, user, documentPrincipal(user));
+  }
 
   @Get(':id/training')
   @Roles(...ALL_ROLES)
@@ -177,6 +238,8 @@ export class EmployeesController {
   @RequirePermission('employees:create')
   @ApiOperation({ summary: 'Create new employee' })
   create(@Body() dto: CreateEmployeeDto, @CurrentUser() user: any) {
+    // Phase 1.2 (BD-05): the new record belongs to the caller's selected tenant; none selected → 403.
+    requireMutationTenant(user);
     return this.employeesService.create(dto, user?.id, {
       role: user?.role,
       agencyId: user?.agencyId,
@@ -189,7 +252,11 @@ export class EmployeesController {
   @Roles(...WRITE_ROLES)
   @RequirePermission('employees:update')
   @ApiOperation({ summary: 'Update employee' })
-  update(@Param('id') id: string, @Body() dto: Partial<CreateEmployeeDto>, @CurrentUser() user: any) {
+  // Phase 1.3 (SEC-21): a validated DTO (class) so the global ValidationPipe
+  // whitelist applies — only the documented employee fields are writable;
+  // id, deletedAt / audit metadata, ownership and server-owned fields are
+  // stripped. tenantId stays SUPER-only (applySuperTenantReassignment).
+  update(@Param('id') id: string, @Body() dto: UpdateEmployeeDto, @CurrentUser() user: any) {
     return this.employeesService.update(id, dto, user?.id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId });
   }
 
@@ -223,10 +290,13 @@ export class EmployeesController {
   @ApiOperation({ summary: 'Lock or unlock an employee\'s self-edit access' })
   setProfileLock(
     @Param('id') id: string,
-    @Body() body: { locked: boolean },
+    @Body() body: { locked?: unknown },
     @CurrentUser() user: any,
   ) {
-    return this.employeesService.setProfileLock(id, !!body?.locked, user?.id, {
+    // Phase 7A (E3): a boolean is required — the string "false" used to LOCK
+    // the profile (!!"false" === true).
+    const locked = guardBoolean(body?.locked, 'locked') as boolean;
+    return this.employeesService.setProfileLock(id, locked, user?.id, {
       role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem,
     });
   }

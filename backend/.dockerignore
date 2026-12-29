@@ -11,3 +11,6 @@ reports
 *.log
 *.tsbuildinfo
 .git
+# Local test / validation state (disposable clusters, generated test credentials).
+test/security/.work
+.release-work

@@ -1,0 +1,7 @@
+PASS P7ABR-01-GLOBAL-READONLY — no create / edit / (de)activate control on either global list for the tenant System Admin; the list itself is shown; the server refuses the write (403) and nothing is stored ({"tx":{"add":0,"edit":0,"toggle":0},"wh":{"add":0,"edit":0},"listed":33,"post":403,"created":0})
+PASS P7ABR-02-GLOBAL-OPERATOR — the OPERATOR sees the create and edit controls (positive control) ({"add":1,"edit":12})
+PASS P7ABR-03-CONTRACT-MAP — every mapping checkbox is disabled for the tenant System Admin and a click changes nothing; the OPERATOR has enabled checkboxes ({"n":15,"disabled":15,"unchanged":true,"operatorEnabled":15,"operatorTotal":15})
+PASS P7ABR-04-BULK-PERMISSION-SCOPE — without finance:bulk-create the System Admin has no bulk action; with the explicit grant the dialog opens and shows the approved payroll scope (bonuses excluded); nothing committed ({"without":0,"withBtn":1,"text":"Every employee transaction counts toward payroll and is checked against locked payroll periods. Employee bonuses are not part of bulk transactions."})
+PASS P7ABR-05-ARABIC — dir=rtl on phone and desktop; the scope statement is the Arabic text and the dialog fits 390 px; the settings page renders RTL with Arabic navigation; CONTRACT.TERMINATION_DOCUMENT_CONFLICT has a distinct text in all six languages (Arabic script in ar) ({"dir":"rtl","sdir":"rtl","fits":true,"heading":"Secfix Tenant A","headingArabic":false,"scope":"تُحتسب كل معاملة للموظف ضمن الرواتب وتُف"})
+
+5 / 5 PASS

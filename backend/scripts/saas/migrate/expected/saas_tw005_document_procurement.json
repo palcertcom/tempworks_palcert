@@ -1,0 +1,139 @@
+{
+  "columns": {},
+  "tables": {
+    "document_procurements": {
+      "columns": [
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "documentTypeId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "note",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "ownerId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "ownerType",
+          "data_type": "USER-DEFINED",
+          "udt_name": "EntityType",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "status",
+          "data_type": "USER-DEFINED",
+          "udt_name": "DocumentProcurementStatus",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "tenantId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "updatedById",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "document_procurements_ownerType_ownerId_documentTypeId_key": "CREATE UNIQUE INDEX \"document_procurements_ownerType_ownerId_documentTypeId_key\" ON document_procurements USING btree (\"ownerType\", \"ownerId\", \"documentTypeId\")",
+        "document_procurements_pkey": "CREATE UNIQUE INDEX document_procurements_pkey ON document_procurements USING btree (id)",
+        "document_procurements_tenantId_idx": "CREATE INDEX \"document_procurements_tenantId_idx\" ON document_procurements USING btree (\"tenantId\")"
+      },
+      "constraints": {
+        "document_procurements_documentTypeId_fkey": "f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "document_procurements_owner_type_chk": "c:CHECK ((\"ownerType\" = ANY (ARRAY['APPLICANT'::\"EntityType\", 'EMPLOYEE'::\"EntityType\"])))",
+        "document_procurements_pkey": "p:PRIMARY KEY (id)"
+      }
+    }
+  },
+  "indexes": {
+    "document_procurements_ownerType_ownerId_documentTypeId_key": "document_procurements:CREATE UNIQUE INDEX \"document_procurements_ownerType_ownerId_documentTypeId_key\" ON document_procurements USING btree (\"ownerType\", \"ownerId\", \"documentTypeId\")",
+    "document_procurements_tenantId_idx": "document_procurements:CREATE INDEX \"document_procurements_tenantId_idx\" ON document_procurements USING btree (\"tenantId\")"
+  },
+  "constraints": {
+    "document_procurements.document_procurements_documentTypeId_fkey": [
+      "document_procurements:f:FOREIGN KEY (\"documentTypeId\") REFERENCES document_types(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+    ],
+    "document_procurements.document_procurements_owner_type_chk": [
+      "document_procurements:c:CHECK ((\"ownerType\" = ANY (ARRAY['APPLICANT'::\"EntityType\", 'EMPLOYEE'::\"EntityType\"])))"
+    ]
+  },
+  "enums": {
+    "DocumentProcurementStatus": [
+      "REQUESTED",
+      "APPLIED",
+      "IN_PROGRESS",
+      "RECEIVED",
+      "CANCELLED"
+    ]
+  }
+}

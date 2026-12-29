@@ -38,6 +38,7 @@ import {
   withRequestContext,
   newRequestId,
 } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -98,22 +99,22 @@ async function snapshotForFlags(
     const svc = makeService(prisma, pilot);
 
     const run = async (): Promise<Snapshot> => {
-      const all = await svc.findAll({ page: 1, limit: 50 } as any);
+      const all = await svc.findAll({ page: 1, limit: 50 } as any, harnessDocumentCaller());
       let findOneAId: string | null = null;
-      try { findOneAId = (await svc.findOne(TENANT_A_DOC_ID)).id; } catch { findOneAId = null; }
+      try { findOneAId = (await svc.findOne(TENANT_A_DOC_ID, harnessDocumentCaller())).id; } catch { findOneAId = null; }
 
       let errorOnMissing = 'no-error';
-      try { await svc.findOne('00000000-0000-0000-0000-deaddeaddead'); }
+      try { await svc.findOne('00000000-0000-0000-0000-deaddeaddead', harnessDocumentCaller()); }
       catch (e) { errorOnMissing = (e as Error).constructor.name; }
 
-      const byEntity = await svc.findByEntity('EMPLOYEE', TENANT_A_EMP_ID, { page: 1, limit: 50 } as any);
-      const expiring = await svc.getExpiringDocuments(365);
+      const byEntity = await svc.findByEntity('EMPLOYEE', TENANT_A_EMP_ID, { page: 1, limit: 50 } as any, harnessDocumentCaller());
+      const expiring = await svc.getExpiringDocuments(365, harnessDocumentCaller());
 
       let bytesMetaOk = false;
       try {
         // Use a non-existent URL to avoid actually fetching bytes —
         // we only verify the metadata lookup behaviour.
-        await svc.readDocumentBytes(TENANT_A_DOC_ID);
+        await svc.readDocumentBytes(TENANT_A_DOC_ID, harnessDocumentCaller());
       } catch (e) {
         // Either succeeds with bytes (HTTP fetch may fail in staging),
         // or fails with HTTP error AFTER metadata succeeded — both
@@ -125,7 +126,7 @@ async function snapshotForFlags(
       // If we reach here without exception, treat as success
       // (bytesMetaOk computed above when exception thrown)
       // Re-evaluate: if call returned, set true:
-      try { await svc.readDocumentBytes(TENANT_A_DOC_ID); bytesMetaOk = true; } catch (e) {
+      try { await svc.readDocumentBytes(TENANT_A_DOC_ID, harnessDocumentCaller()); bytesMetaOk = true; } catch (e) {
         const msg = (e as Error).message ?? '';
         // bytesMetaOk true unless the error is DOCUMENT.NOT_FOUND
         bytesMetaOk = bytesMetaOk || !/DOCUMENT\.NOT_FOUND/.test(msg);

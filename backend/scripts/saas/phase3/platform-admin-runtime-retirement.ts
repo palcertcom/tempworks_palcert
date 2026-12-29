@@ -33,6 +33,7 @@ import { autoLoadEnv, formatDatabaseUrlMissingMessage } from './../phase1/reconc
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { PlatformAdminAccessService } from '../../../src/saas/platform-admin/platform-admin-access.service';
 import { JwtStrategy } from '../../../src/auth/strategies/jwt.strategy';
+import { harnessAuthConfig, harnessSessionPayload } from './harness-auth-config';
 
 autoLoadEnv(__filename);
 
@@ -116,13 +117,13 @@ async function main(): Promise<void> {
   try {
     // Default (no flags): PlatformAdmin only.
     const defaultAccess = new PlatformAdminAccessService(prisma);
-    const defaultStrategy = new JwtStrategy(prisma, defaultAccess);
+    const defaultStrategy = new JwtStrategy(prisma, defaultAccess, harnessAuthConfig());
 
-    const r1 = await defaultStrategy.validate({ sub: ID.uNewOnly });
+    const r1 = await defaultStrategy.validate(await harnessSessionPayload(prisma, ID.uNewOnly));
     out.push({ name: '1. PlatformAdmin user stamps agencyIsSystem=true',
       ok: r1.agencyIsSystem === true, detail: `agencyIsSystem=${r1.agencyIsSystem}` });
 
-    const r2 = await defaultStrategy.validate({ sub: ID.uLegacy });
+    const r2 = await defaultStrategy.validate(await harnessSessionPayload(prisma, ID.uLegacy));
     out.push({ name: '2. legacy Agency.isSystem-only user stamps false (default)',
       ok: r2.agencyIsSystem === false, detail: `agencyIsSystem=${r2.agencyIsSystem}` });
 
@@ -130,13 +131,13 @@ async function main(): Promise<void> {
     // Setting it has no effect; legacy-only user still stamps false.
     process.env.PLATFORM_ADMIN_LEGACY_AGENCY_FALLBACK = 'true';
     const fallbackAccess = new PlatformAdminAccessService(prisma);
-    const fallbackStrategy = new JwtStrategy(prisma, fallbackAccess);
+    const fallbackStrategy = new JwtStrategy(prisma, fallbackAccess, harnessAuthConfig());
     delete process.env.PLATFORM_ADMIN_LEGACY_AGENCY_FALLBACK;
-    const r3 = await fallbackStrategy.validate({ sub: ID.uLegacy });
+    const r3 = await fallbackStrategy.validate(await harnessSessionPayload(prisma, ID.uLegacy));
     out.push({ name: '3. PLATFORM_ADMIN_LEGACY_AGENCY_FALLBACK is inert under Phase 3.9 (column dropped)',
       ok: r3.agencyIsSystem === false, detail: `agencyIsSystem=${r3.agencyIsSystem}` });
 
-    const r4 = await defaultStrategy.validate({ sub: ID.uNeither });
+    const r4 = await defaultStrategy.validate(await harnessSessionPayload(prisma, ID.uNeither));
     out.push({ name: '4. user with neither signal stamps false',
       ok: r4.agencyIsSystem === false, detail: `agencyIsSystem=${r4.agencyIsSystem}` });
 

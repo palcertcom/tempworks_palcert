@@ -1,0 +1,2305 @@
+{
+ "summary": {
+  "gaps": 252,
+  "routePairsByClass": {
+   "1": 68,
+   "2": 24,
+   "3": 71,
+   "4": 11,
+   "5": 78
+  },
+  "rolePermissionGroupsByClass": {
+   "1": 21,
+   "2": 14,
+   "3": 18,
+   "4": 11,
+   "5": 25
+  },
+  "uniquePermissionsByClass": {
+   "1": 13,
+   "2": 3,
+   "3": 14,
+   "4": 5,
+   "5": 21
+  },
+  "functionsByClass": {
+   "1": 18,
+   "2": 1,
+   "3": 13,
+   "4": 4,
+   "5": 17
+  },
+  "uniqueRoutes": 164,
+  "uniquePermissions": 42
+ },
+ "gaps": [
+  {
+   "role": "Compliance Officer",
+   "route": "GET /agencies",
+   "missing": "agencies:read",
+   "cls": 1,
+   "fn": "Agencies: read",
+   "reason": "compliance checks agency documents and staff; read only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /agencies/:id",
+   "missing": "agencies:read",
+   "cls": 1,
+   "fn": "Agencies: read",
+   "reason": "compliance checks agency documents and staff; read only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /agencies/:id/users",
+   "missing": "agencies:read",
+   "cls": 1,
+   "fn": "Agencies: read",
+   "reason": "compliance checks agency documents and staff; read only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /agencies/:id/employees",
+   "missing": "agencies:read",
+   "cls": 1,
+   "fn": "Agencies: read",
+   "reason": "compliance checks agency documents and staff; read only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /agencies/:id/stats",
+   "missing": "agencies:read",
+   "cls": 1,
+   "fn": "Agencies: read",
+   "reason": "compliance checks agency documents and staff; read only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /agencies",
+   "missing": "agencies:create",
+   "cls": 5,
+   "fn": "Agencies: create",
+   "reason": "R-01: may HR create partner agencies, or only the tenant System Admin? Recommendation: System Admin only",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /agencies/:id/permission-overrides",
+   "missing": "agencies:manage-permissions",
+   "cls": 3,
+   "fn": "Agencies: permission overrides",
+   "reason": "agency permission overrides change what an agency can do: tenant administrator function",
+   "file": "src/agencies/agencies.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /applicants/:id/stage",
+   "missing": "applicants:update",
+   "cls": 3,
+   "fn": "Applicants: stage and owner",
+   "reason": "moving or reassigning applicants is recruitment work",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /applicants/:id/owner",
+   "missing": "applicants:update",
+   "cls": 3,
+   "fn": "Applicants: stage and owner",
+   "reason": "moving or reassigning applicants is recruitment work",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /applicants/:id/financial",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /applicants/:id/financial",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /applicants/:id/financial",
+   "missing": "finance:update",
+   "cls": 5,
+   "fn": "Finance: update",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /applicants/export/csv",
+   "missing": "applicants:export",
+   "cls": 3,
+   "fn": "Applicants: export",
+   "reason": "bulk personal-data export, least privilege",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /applicants/export/csv",
+   "missing": "applicants:export",
+   "cls": 3,
+   "fn": "Applicants: export",
+   "reason": "bulk personal-data export, least privilege",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /applicants/export/xlsx",
+   "missing": "applicants:export",
+   "cls": 3,
+   "fn": "Applicants: export",
+   "reason": "bulk personal-data export, least privilege",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /applicants/export/xlsx",
+   "missing": "applicants:export",
+   "cls": 3,
+   "fn": "Applicants: export",
+   "reason": "bulk personal-data export, least privilege",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /applicants/:id",
+   "missing": "applicants:delete",
+   "cls": 1,
+   "fn": "Applicants: delete and deletion requests",
+   "reason": "HR decides the agencies' deletion requests and deletes applicants (DELETE /applicants/:id, delete-requests)",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /applicants/delete-requests",
+   "missing": "applicants:delete",
+   "cls": 1,
+   "fn": "Applicants: delete and deletion requests",
+   "reason": "HR decides the agencies' deletion requests and deletes applicants (DELETE /applicants/:id, delete-requests)",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /applicants/delete-requests/:requestId",
+   "missing": "applicants:delete",
+   "cls": 1,
+   "fn": "Applicants: delete and deletion requests",
+   "reason": "HR decides the agencies' deletion requests and deletes applicants (DELETE /applicants/:id, delete-requests)",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Agency Manager",
+   "route": "POST /applicants/:id/delete-request",
+   "missing": "applicants:delete",
+   "cls": 1,
+   "fn": "Applicants: request deletion",
+   "reason": "only creates a deletion REQUEST that HR decides; the route lists the agency roles explicitly",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "POST /applicants/:id/delete-request",
+   "missing": "applicants:delete",
+   "cls": 5,
+   "fn": "Applicants: request deletion",
+   "reason": "R-10: may an agency user (not only the manager) request deletion? Recommendation: yes, it is only a request",
+   "file": "src/applicants/applicants.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /attendance",
+   "missing": "attendance:create",
+   "cls": 1,
+   "fn": "Attendance: record and bulk entry",
+   "reason": "HR records attendance (POST /attendance, /bulk, /bulk-apply); the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /attendance",
+   "missing": "attendance:create",
+   "cls": 5,
+   "fn": "Attendance: record",
+   "reason": "R-07: do recruiters record attendance? Recommendation: no (HR)",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /attendance/bulk",
+   "missing": "attendance:create",
+   "cls": 1,
+   "fn": "Attendance: record and bulk entry",
+   "reason": "HR records attendance (POST /attendance, /bulk, /bulk-apply); the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /attendance/bulk",
+   "missing": "attendance:create",
+   "cls": 5,
+   "fn": "Attendance: record",
+   "reason": "R-07: do recruiters record attendance? Recommendation: no (HR)",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /attendance/bulk-apply",
+   "missing": "attendance:create",
+   "cls": 1,
+   "fn": "Attendance: record and bulk entry",
+   "reason": "HR records attendance (POST /attendance, /bulk, /bulk-apply); the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /attendance/bulk-apply",
+   "missing": "attendance:create",
+   "cls": 5,
+   "fn": "Attendance: record",
+   "reason": "R-07: do recruiters record attendance? Recommendation: no (HR)",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /attendance/locked-periods",
+   "missing": "attendance:create",
+   "cls": 1,
+   "fn": "Payroll locks: lock a period",
+   "reason": "Finance closes payroll periods (route lists Finance; Phase 3 – 4 design)",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /attendance/locked-periods",
+   "missing": "attendance:create",
+   "cls": 1,
+   "fn": "Attendance: record and bulk entry",
+   "reason": "HR records attendance (POST /attendance, /bulk, /bulk-apply); the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "DELETE /attendance/locked-periods/:id",
+   "missing": "attendance:delete",
+   "cls": 1,
+   "fn": "Payroll locks: unlock a period",
+   "reason": "same owner as locking",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /attendance/locked-periods/:id",
+   "missing": "attendance:delete",
+   "cls": 1,
+   "fn": "Attendance: delete",
+   "reason": "HR deletes attendance records; the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /attendance/:id",
+   "missing": "attendance:update",
+   "cls": 1,
+   "fn": "Attendance: edit",
+   "reason": "HR corrects attendance records",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /attendance/:id",
+   "missing": "attendance:update",
+   "cls": 5,
+   "fn": "Attendance: edit",
+   "reason": "R-07",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /attendance/:id/attachments/:documentId",
+   "missing": "attendance:update",
+   "cls": 1,
+   "fn": "Attendance: edit",
+   "reason": "HR corrects attendance records",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /attendance/:id/attachments/:documentId",
+   "missing": "attendance:update",
+   "cls": 5,
+   "fn": "Attendance: edit",
+   "reason": "R-07",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /attendance/:id",
+   "missing": "attendance:delete",
+   "cls": 1,
+   "fn": "Attendance: delete",
+   "reason": "HR deletes attendance records; the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /attendance/:id",
+   "missing": "attendance:delete",
+   "cls": 5,
+   "fn": "Attendance: delete",
+   "reason": "R-07",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /attendance/:id/clear",
+   "missing": "attendance:update",
+   "cls": 1,
+   "fn": "Attendance: edit",
+   "reason": "HR corrects attendance records",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /attendance/:id/clear",
+   "missing": "attendance:update",
+   "cls": 5,
+   "fn": "Attendance: edit",
+   "reason": "R-07",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+   "missing": "attendance:delete",
+   "cls": 1,
+   "fn": "Attendance: delete",
+   "reason": "HR deletes attendance records; the payroll lock route on the same permission is R-02",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /attendance/employees/:employeeId/month/:year/:month",
+   "missing": "attendance:delete",
+   "cls": 5,
+   "fn": "Attendance: delete",
+   "reason": "R-07",
+   "file": "src/attendance/attendance.controller.ts"
+  },
+  {
+   "role": "Officer",
+   "route": "GET /company-profiles",
+   "missing": "(role not in default sync)",
+   "cls": 4,
+   "fn": "Company profiles",
+   "reason": "role name \"Officer\" does not exist (typo in @Roles); no grant can satisfy it — correct the declaration to an existing role or remove it",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /company-profiles/:id",
+   "missing": "settings:read",
+   "cls": 4,
+   "fn": "Company profiles",
+   "reason": "the detail view requires settings:read while the list requires attendance:read; align the detail with the list (attendance:read) so the same roles see list and detail",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /company-profiles/:id",
+   "missing": "settings:read",
+   "cls": 4,
+   "fn": "Company profiles",
+   "reason": "the detail view requires settings:read while the list requires attendance:read; align the detail with the list (attendance:read) so the same roles see list and detail",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /company-profiles/:id",
+   "missing": "settings:read",
+   "cls": 4,
+   "fn": "Company profiles",
+   "reason": "the detail view requires settings:read while the list requires attendance:read; align the detail with the list (attendance:read) so the same roles see list and detail",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /company-profiles",
+   "missing": "settings:create",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04: who maintains the company (employer) profiles: HR, Finance or the tenant administrator only?",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /company-profiles",
+   "missing": "settings:create",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /company-profiles/:id",
+   "missing": "settings:update",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PATCH /company-profiles/:id",
+   "missing": "settings:update",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /company-profiles/:id",
+   "missing": "settings:delete",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "DELETE /company-profiles/:id",
+   "missing": "settings:delete",
+   "cls": 5,
+   "fn": "Company profiles: manage",
+   "reason": "R-04",
+   "file": "src/company-profiles/company-profiles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /compliance/dashboard",
+   "missing": "compliance:read",
+   "cls": 3,
+   "fn": "Compliance dashboard",
+   "reason": "not part of finance work",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /compliance/alerts/:id",
+   "missing": "compliance:update",
+   "cls": 1,
+   "fn": "Compliance: alerts",
+   "reason": "HR already holds compliance:resolve; updating an alert is the same work",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /compliance/alerts/:id",
+   "missing": "compliance:update",
+   "cls": 1,
+   "fn": "Compliance: alerts",
+   "reason": "the Compliance Officer's core function; it already holds compliance:resolve",
+   "file": "src/compliance/compliance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /contracts/settings/document-types",
+   "missing": "settings:read",
+   "cls": 5,
+   "fn": "Settings: contract document-type mapping (read)",
+   "reason": "R-04: read of the platform-wide contract document-type mapping",
+   "file": "src/contracts/contracts-admin.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PUT /contracts/settings/document-types",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/contracts/contracts-admin.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /employees/:employeeId/contracts",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /employees/:employeeId/contracts/with-document",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /employees/:employeeId/contracts/:contractId",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /employees/:employeeId/contracts/:contractId/with-document",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /employees/:employeeId/contracts/:contractId/end",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /employees/:employeeId/contracts/:contractId",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/contracts/contracts.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents/kpis",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents/counters",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents/entity/:entityType/:entityId",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents/:id",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /documents/:id/file",
+   "missing": "documents:read",
+   "cls": 5,
+   "fn": "Documents: read",
+   "reason": "R-09: does Finance need the document module (it has its own finance attachments)? Recommendation: no",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /documents/bulk-download",
+   "missing": "documents:create",
+   "cls": 4,
+   "fn": "Documents: bulk download",
+   "reason": "a read operation (ZIP of documents the caller may read) declared with documents:create; proposed declaration documents:read (+ per-document policy, unchanged)",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Read Only",
+   "route": "POST /documents/bulk-download",
+   "missing": "documents:create",
+   "cls": 4,
+   "fn": "Documents: bulk download",
+   "reason": "a read operation (ZIP of documents the caller may read) declared with documents:create; proposed declaration documents:read (+ per-document policy, unchanged)",
+   "file": "src/documents/documents.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /employees/:employeeId/work-history",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /employees/:employeeId/work-history/:entryId",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /employees/:employeeId/work-history/:entryId",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /employees/:employeeId/work-history/:entryId/attachments",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /employees/:employeeId/work-history/:entryId/attachments/:attachmentId",
+   "missing": "employees:update",
+   "cls": 3,
+   "fn": "Employees: contracts and work history",
+   "reason": "contracts and work history are HR records; Recruiter holds employees:read only",
+   "file": "src/employee-work-history/employee-work-history.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /employees/:id/financial-profile",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/employees/employees.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /employees/:id/financial-profile",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: employee financial profile",
+   "reason": "financial data, least privilege",
+   "file": "src/employees/employees.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/constants",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/constants",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/export",
+   "missing": "finance:export",
+   "cls": 5,
+   "fn": "Finance: export",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/totals/:entityType/:entityId",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/totals/:entityType/:entityId",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/person/:applicantId",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/person/:applicantId",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/bulk/:batchId",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/bulk/:batchId",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/:id",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/:id",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/:id/history",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/:id/history",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /finance",
+   "missing": "finance:create",
+   "cls": 5,
+   "fn": "Finance: create",
+   "reason": "R-03: recommendation: Finance only (least privilege)",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /finance/:id",
+   "missing": "finance:update",
+   "cls": 5,
+   "fn": "Finance: update",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /finance/:id",
+   "missing": "finance:delete",
+   "cls": 5,
+   "fn": "Finance: delete",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /finance/:id/attachments",
+   "missing": "finance:update",
+   "cls": 5,
+   "fn": "Finance: update",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /finance/:id/attachments/:attachmentId/file",
+   "missing": "finance:read",
+   "cls": 5,
+   "fn": "Finance: employee/applicant transactions",
+   "reason": "R-03: does HR see employee finances? Recommendation: read only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /finance/:id/attachments/:attachmentId/file",
+   "missing": "finance:read",
+   "cls": 3,
+   "fn": "Finance: read",
+   "reason": "financial data, least privilege",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /finance/:id/attachments/:attachmentId",
+   "missing": "finance:update",
+   "cls": 5,
+   "fn": "Finance: update",
+   "reason": "R-03: recommendation: Finance only",
+   "file": "src/finance/finance.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /job-ads/constants",
+   "missing": "job-ads:read",
+   "cls": 3,
+   "fn": "Job ads: read",
+   "reason": "not part of finance work",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /job-ads",
+   "missing": "job-ads:read",
+   "cls": 3,
+   "fn": "Job ads: read",
+   "reason": "not part of finance work",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /job-ads/:id",
+   "missing": "job-ads:read",
+   "cls": 3,
+   "fn": "Job ads: read",
+   "reason": "not part of finance work",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /job-ads/:id",
+   "missing": "job-ads:delete",
+   "cls": 1,
+   "fn": "Job ads: delete",
+   "reason": "HR already creates, updates and publishes job ads",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /job-ads/:id",
+   "missing": "job-ads:delete",
+   "cls": 3,
+   "fn": "Job ads: delete",
+   "reason": "deletion stays with HR; Recruiter keeps create / update",
+   "file": "src/job-ads/job-ads.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /workflows/unassigned-candidates",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /workflows/unassigned-candidates",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/:id",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/:id/board",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/:id/candidates",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/:id/stats",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/:id/copy",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/:id/access-users",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/:id/access-users/:userId",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /workflows/:id/access-users/:userId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove stages, access, assignments, notes",
+   "reason": "same pipeline ownership; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/:id/stages",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/stages/:stageId/details",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /workflows/stages/:stageId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove stages, access, assignments, notes",
+   "reason": "same pipeline ownership; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/assign",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/assign",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/assign-bulk",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/assign-bulk",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/candidate/:candidateId/assignments",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/candidate/:candidateId/notes",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove stages, access, assignments, notes",
+   "reason": "same pipeline ownership; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /workflows/candidate/:candidateId/assignments/:assignmentId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove assignments, delete notes",
+   "reason": "pipeline housekeeping; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/assign-employee",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/assign-employee",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /workflows/employee/:employeeId/assignments",
+   "missing": "workflow:read",
+   "cls": 3,
+   "fn": "Workflows: read",
+   "reason": "recruitment pipelines are not part of finance work",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /workflows/employee/:employeeId/current-stage",
+   "missing": "workflow:update",
+   "cls": 1,
+   "fn": "Workflows: progress, current stage, flag, complete",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/employee/:employeeId/stages/:stageId/approve",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove stages, access, assignments, notes",
+   "reason": "same pipeline ownership; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /workflows/employee/:employeeId/assignments/:workflowId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove assignments, delete notes",
+   "reason": "pipeline housekeeping; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/assignments/:assignmentId/advance",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/assignments/:assignmentId/advance",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /workflows/progress/:progressId",
+   "missing": "workflow:update",
+   "cls": 1,
+   "fn": "Workflows: progress, current stage, flag, complete",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/progress/:progressId/complete",
+   "missing": "workflow:update",
+   "cls": 1,
+   "fn": "Workflows: progress, current stage, flag, complete",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/progress/:progressId/notes",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/progress/:progressId/notes",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /workflows/notes/:noteId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove stages, access, assignments, notes",
+   "reason": "same pipeline ownership; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "DELETE /workflows/notes/:noteId",
+   "missing": "workflow:delete",
+   "cls": 1,
+   "fn": "Workflows: remove assignments, delete notes",
+   "reason": "pipeline housekeeping; note deletion stays limited by the note policy",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /workflows/progress/:progressId/flag",
+   "missing": "workflow:update",
+   "cls": 1,
+   "fn": "Workflows: progress, current stage, flag, complete",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflows/progress/:progressId/approve",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /workflows/progress/:progressId/approve",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: assign, advance, approve, stage notes",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/pipeline/pipeline.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /recycle-bin/:entityType/:id/restore",
+   "missing": "recycle-bin:create",
+   "cls": 4,
+   "fn": "Recycle bin: restore",
+   "reason": "restore declared with recycle-bin:create although recycle-bin:restore exists (held by no default role); after correction, who restores is decision R-05",
+   "file": "src/recycle-bin/recycle-bin.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "POST /recycle-bin/:entityType/:id/restore",
+   "missing": "recycle-bin:create",
+   "cls": 4,
+   "fn": "Recycle bin: restore",
+   "reason": "restore declared with recycle-bin:create although recycle-bin:restore exists (held by no default role); after correction, who restores is decision R-05",
+   "file": "src/recycle-bin/recycle-bin.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /reports",
+   "missing": "reports:create",
+   "cls": 1,
+   "fn": "Reports: create / edit definitions",
+   "reason": "HR builds its own reports (POST/PUT /reports)",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /reports",
+   "missing": "reports:create",
+   "cls": 1,
+   "fn": "Reports: create / edit definitions",
+   "reason": "Finance builds financial reports",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PUT /reports/:id",
+   "missing": "reports:create",
+   "cls": 1,
+   "fn": "Reports: create / edit definitions",
+   "reason": "HR builds its own reports (POST/PUT /reports)",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PUT /reports/:id",
+   "missing": "reports:create",
+   "cls": 1,
+   "fn": "Reports: create / edit definitions",
+   "reason": "Finance builds financial reports",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /reports/:id",
+   "missing": "reports:delete",
+   "cls": 1,
+   "fn": "Reports: delete definitions",
+   "reason": "same owner as create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "DELETE /reports/:id",
+   "missing": "reports:delete",
+   "cls": 1,
+   "fn": "Reports: delete definitions",
+   "reason": "same owner as create",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /reports/:id/export",
+   "missing": "reports:create",
+   "cls": 4,
+   "fn": "Reports: export",
+   "reason": "export declared with reports:create although reports:export exists and is held by HR, Compliance Officer and Finance; proposed declaration reports:export",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /reports/:id/export",
+   "missing": "reports:create",
+   "cls": 4,
+   "fn": "Reports: export",
+   "reason": "export declared with reports:create although reports:export exists and is held by HR, Compliance Officer and Finance; proposed declaration reports:export",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "POST /reports/:id/export",
+   "missing": "reports:create",
+   "cls": 4,
+   "fn": "Reports: export",
+   "reason": "export declared with reports:create although reports:export exists and is held by HR, Compliance Officer and Finance; proposed declaration reports:export",
+   "file": "src/reports/reports.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /roles",
+   "missing": "roles:read",
+   "cls": 1,
+   "fn": "Roles: list for user administration",
+   "reason": "HR creates and updates users (users:create/update) and must see the role list to assign one; read only",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /roles/permissions-matrix",
+   "missing": "roles:read",
+   "cls": 1,
+   "fn": "Roles: list for user administration",
+   "reason": "HR creates and updates users (users:create/update) and must see the role list to assign one; read only",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /roles/:id",
+   "missing": "roles:read",
+   "cls": 1,
+   "fn": "Roles: list for user administration",
+   "reason": "HR creates and updates users (users:create/update) and must see the role list to assign one; read only",
+   "file": "src/roles/roles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /settings/job-types",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /settings/job-types/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /settings/transaction-types",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /settings/transaction-types",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /settings/transaction-types/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PATCH /settings/transaction-types/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /settings/work-history-event-types",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /settings/work-history-event-types/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "DELETE /settings/transaction-types/:id",
+   "missing": "settings:delete",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /settings/document-types",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /settings/document-types/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /settings/notification-rules",
+   "missing": "settings:create",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /settings/notification-rules/:id",
+   "missing": "settings:update",
+   "cls": 3,
+   "fn": "Platform-wide settings",
+   "reason": "platform-only (OPERATOR) since Phase 5 BD-48 / Phase 7A E3: a tenant role never passes; the tenant roles in @Roles are inert (optional clean-up, no access change)",
+   "file": "src/settings/settings.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /users/me",
+   "missing": "users:read",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /users/me",
+   "missing": "users:read",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "GET /users/me",
+   "missing": "users:read",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /users/me",
+   "missing": "users:read",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /users/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /users/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "PATCH /users/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PATCH /users/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Read Only",
+   "route": "PATCH /users/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /users/preferences",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /users/preferences",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "PATCH /users/preferences",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PATCH /users/preferences",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Read Only",
+   "route": "PATCH /users/preferences",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "PATCH /users/me/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /users/me/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "PATCH /users/me/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "PATCH /users/me/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Read Only",
+   "route": "PATCH /users/me/profile",
+   "missing": "users:update",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "POST /users/me/photo",
+   "missing": "users:create",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "POST /users/me/photo",
+   "missing": "users:create",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Agency User",
+   "route": "POST /users/me/photo",
+   "missing": "users:create",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "POST /users/me/photo",
+   "missing": "users:create",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Read Only",
+   "route": "POST /users/me/photo",
+   "missing": "users:create",
+   "cls": 2,
+   "fn": "Own account (self-service)",
+   "reason": "own-account operation: policy S-1 of 78 §4, not a users:* grant",
+   "file": "src/users/users.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/stats",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/stats",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /vehicles/export/excel",
+   "missing": "vehicles:export",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/export/excel",
+   "missing": "vehicles:export, vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /vehicles/export/excel",
+   "missing": "vehicles:export",
+   "cls": 3,
+   "fn": "Vehicles: export",
+   "reason": "export is a separate capability; read stays",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/maintenance/types",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/types",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/maintenance/types",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /vehicles/maintenance/types/:id",
+   "missing": "vehicles:update",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/maintenance/types/:id",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/maintenance/records",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/records",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "missing": "vehicles:export",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "missing": "vehicles:export, vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /vehicles/maintenance/records/export/excel",
+   "missing": "vehicles:export",
+   "cls": 3,
+   "fn": "Vehicles: export",
+   "reason": "export is a separate capability; read stays",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "missing": "vehicles:export",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "missing": "vehicles:export, vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: export",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "GET /vehicles/maintenance/records/export/pdf",
+   "missing": "vehicles:export",
+   "cls": 3,
+   "fn": "Vehicles: export",
+   "reason": "export is a separate capability; read stays",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/maintenance/records/:id",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/records/:id",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/maintenance/records",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /vehicles/maintenance/records/:id",
+   "missing": "vehicles:update",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/maintenance/records/:id",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/maintenance/records/:id/attachments",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/maintenance/records/:id/attachments",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/maintenance/records/:id/attachments",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/maintenance/attachments/:id",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/workshops",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/workshops",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/workshops",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/workshops/:id",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/workshops/:id",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /vehicles/workshops/:id",
+   "missing": "vehicles:update",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/workshops/:id",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/:id",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/:id",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /vehicles/:id",
+   "missing": "vehicles:update",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/:id",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/:vehicleId/drivers",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/:vehicleId/drivers",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/:vehicleId/drivers",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/:vehicleId/drivers/:assignmentId",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /vehicles/:vehicleId/documents",
+   "missing": "vehicles:create",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06: who manages the fleet (vehicles, maintenance, workshops, drivers)? HR holds vehicles:read only",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+   "missing": "vehicles:read",
+   "cls": 3,
+   "fn": "Vehicles: read",
+   "reason": "fleet data is not part of recruitment",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Finance",
+   "route": "GET /vehicles/:vehicleId/documents/:docId/file",
+   "missing": "vehicles:read",
+   "cls": 5,
+   "fn": "Vehicles: read",
+   "reason": "R-06: vehicle costs may be a finance concern; recommendation: no until R-06 is decided",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "PATCH /vehicles/:vehicleId/documents/:docId",
+   "missing": "vehicles:update",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "DELETE /vehicles/:vehicleId/documents/:docId",
+   "missing": "vehicles:delete",
+   "cls": 5,
+   "fn": "Vehicles: fleet management",
+   "reason": "R-06",
+   "file": "src/vehicles/vehicles.controller.ts"
+  },
+  {
+   "role": "Recruiter",
+   "route": "PATCH /workflow/employees/:id/current-stage",
+   "missing": "workflow:update",
+   "cls": 1,
+   "fn": "Workflows: progress, current stage, flag, complete",
+   "reason": "core recruitment work on the pipeline board",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflow/work-permits",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "POST /workflow/work-permits",
+   "missing": "workflow:create",
+   "cls": 5,
+   "fn": "Legacy workflow: work permits and visas",
+   "reason": "R-08: does the Compliance Officer open work-permit / visa cases (legacy /workflow routes)? Recommendation: yes",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "role": "HR Manager",
+   "route": "POST /workflow/visas",
+   "missing": "workflow:create",
+   "cls": 1,
+   "fn": "Workflows: templates, stages, assignment, approval",
+   "reason": "HR runs the recruitment pipelines (create/copy workflows, stages, access users, assign, advance, approve)",
+   "file": "src/workflow/workflow.controller.ts"
+  },
+  {
+   "role": "Compliance Officer",
+   "route": "POST /workflow/visas",
+   "missing": "workflow:create",
+   "cls": 5,
+   "fn": "Legacy workflow: work permits and visas",
+   "reason": "R-08: does the Compliance Officer open work-permit / visa cases (legacy /workflow routes)? Recommendation: yes",
+   "file": "src/workflow/workflow.controller.ts"
+  }
+ ]
+}

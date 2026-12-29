@@ -1,0 +1,29 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 16,
+  "id": "7b-16",
+  "title": "Historical workflow notes",
+  "method": "Q-16",
+  "manualInputRequired": [],
+  "facts": {
+    "carriedOverColumn": "absent (expected before release migration R4: every stage note is still only in the legacy table)",
+    "totals": {
+      "stageNotes": 0,
+      "privateStageNotes": 0,
+      "deletedStageNotes": 0,
+      "profileNotes": 0,
+      "stageNotesNotCarried": null
+    },
+    "withoutAuthor": 0,
+    "conflictingAttribution": 0
+  },
+  "reasons": [
+    "no author / attribution problem",
+    "0 legacy stage note(s); backfill needs a separate authorization"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

@@ -1,0 +1,15 @@
+✓ backend/src/users/dto/*: no DTO declares tenantId (whitelist strips spoofs)
+✓ backend/src/documents/dto/*: tenantId accepted via the validated buildSuperUserTenantWhere pattern
+✓ backend/src/finance/dto/*: tenantId accepted via the validated buildSuperUserTenantWhere pattern
+✓ backend/src/notifications/dto/*: tenantId accepted via the validated buildSuperUserTenantWhere pattern
+✓ backend/src/attendance/dto/*: tenantId accepted via the validated buildSuperUserTenantWhere pattern
+✓ backend/src/users/*.service.ts: any tenantId read is gated through the SUPER-override helpers
+✓ backend/src/documents/*.service.ts: any tenantId read is gated through the SUPER-override helpers
+✓ backend/src/finance/*.service.ts: any tenantId read is gated through the SUPER-override helpers
+✓ backend/src/notifications/*.service.ts: any tenantId read is gated through the SUPER-override helpers
+✓ backend/src/attendance/*.service.ts: any tenantId read is gated through the SUPER-override helpers
+✓ TRUSTED backend/src/vehicles: 15 SUPER-override read(s) of dto.tenantId
+✓ TRUSTED backend/src/vehicles: 4 prisma.tenant.findUnique validation(s)
+✓ TRUSTED backend/src/vehicles/dto: 4 DTO(s) properly declare tenantId
+
+All dto-tenant-whitelist checks passed.

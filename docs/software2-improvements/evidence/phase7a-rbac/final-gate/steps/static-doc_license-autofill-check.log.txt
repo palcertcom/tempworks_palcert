@@ -1,0 +1,15 @@
+✓ helper syncLicenseNumberFromDrivingLicenseDocument is defined
+✓ driving-license detection compares DocumentType.name case-insensitively
+✓ auto-fill has an explicit EMPLOYEE branch
+✓ APPLICANT branch looks the applicant up under the same tenant predicate
+✓ APPLICANT branch never overwrites a non-empty applicationData.licenseNumber
+✓ any other entity type is refused (entity-type-not-supported) without a write
+✓ empty documentNumber short-circuits before any write
+✓ employee lookup applies tenant predicate when the document carries one
+✓ existing licenseNumber is checked — no overwrite when non-empty
+✓ update writes the document number to Employee.licenseNumber
+✓ audit log uses dedicated AUTO_FILL_LICENSE_NUMBER action
+✓ create() calls the helper after the UPLOAD audit log
+✓ update() calls the helper conditionally on documentNumber/documentTypeId
+
+All driving-license auto-fill checks passed.

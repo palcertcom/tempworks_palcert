@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Навигация",
+  "expandNavigation": "Развернуть меню",
+  "closeNavigation": "Свернуть меню",
   "dashboard": "Панель управления",
   "applicants": "Соискатели",
   "candidates": "Кандидаты",
@@ -74,5 +77,7 @@
     "strengthFair": "Средний",
     "strengthGood": "Хороший",
     "strengthStrong": "Сильный"
-  }
+  },
+  "appointments": "Встречи",
+  "platformFinancialReview": "Финансовая проверка (платформа)"
 }

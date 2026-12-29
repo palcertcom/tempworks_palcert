@@ -1,0 +1,53 @@
+TAP version 13
+# Subtest: A7-10 an injected failure mid-apply rolls back the complete change set
+ok 1 - A7-10 an injected failure mid-apply rolls back the complete change set
+  ---
+  duration_ms: 8458.839676
+  type: 'test'
+  ...
+# Subtest: A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role
+ok 2 - A7-12 concurrent Roles UI edits (real RolesService) and change sets stay consistent; no request sees an empty role
+  ---
+  duration_ms: 1437.494369
+  type: 'test'
+  ...
+# Subtest: PD-REV082-01 A7-17 a change set that would leave an administered company without an administrator is refused on its FINAL state and rolled back completely (no grant, history, audit or applied mark); a pre-existing deficiency is reported, never remediated; the same change set stays eligible and applies once safe
+ok 3 - PD-REV082-01 A7-17 a change set that would leave an administered company without an administrator is refused on its FINAL state and rolled back completely (no grant, history, audit or applied mark); a pre-existing deficiency is reported, never remediated; the same change set stays eligible and applies once safe
+  ---
+  duration_ms: 1917.865205
+  type: 'test'
+  ...
+# Subtest: PD-REV082-01 A7-18 a change set that does not revoke the administrator capability is not refused; one that revokes it from a non-administrator role is evaluated and allowed
+ok 4 - PD-REV082-01 A7-18 a change set that does not revoke the administrator capability is not refused; one that revokes it from a non-administrator role is evaluated and allowed
+  ---
+  duration_ms: 342.435736
+  type: 'test'
+  ...
+# Subtest: PD-REV082-01 A7-19 a change set waits for a concurrent tenant-local removal (shared administration lock) and is then judged on the committed state; a tenant-local change waits for a running change set
+ok 5 - PD-REV082-01 A7-19 a change set waits for a concurrent tenant-local removal (shared administration lock) and is then judged on the committed state; a tenant-local change waits for a running change set
+  ---
+  duration_ms: 419.451265
+  type: 'test'
+  ...
+# Subtest: PD-REV082-01 A7-20 concurrent change sets are serialized by the exclusive administration lock; history replays to the final state
+ok 6 - PD-REV082-01 A7-20 concurrent change sets are serialized by the exclusive administration lock; history replays to the final state
+  ---
+  duration_ms: 303.980376
+  type: 'test'
+  ...
+# Subtest: PD-REV082-01 A7-21 apply without the administration guard is refused (fail closed) and changes nothing
+ok 7 - PD-REV082-01 A7-21 apply without the administration guard is refused (fail closed) and changes nothing
+  ---
+  duration_ms: 120.850177
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15028.595024
+EXIT 0

@@ -1,0 +1,119 @@
+agencies: READY
+  id: type legacy string / safe uuid
+  defaultColumns: legacy ["name","country","contactPerson","email","status"] / safe ["name","country","email","phone","status"]
+  scope: safe tenantColumn ag.tenantId, agencyColumn ag.id; legacy permission agencies:read
+applicants: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn ap.tenantId, agencyColumn ap.agencyId; legacy permission applicants:read
+applicants_compliance: READY
+  joins (same tables/aliases): LEFT compliance_alerts ca
+    legacy ON ca: ap.id = ca."entityId" AND ca."entityType" = 'APPLICANT'
+    safe   ON ca: {"fk":{"leftAlias":"ap","leftCol":"id","rightAlias":"ca","rightCol":"entityId"},"tenant":{"leftAlias":"ap","leftCol":"tenantId","rightAlias":"ca","rightCol":"tenantId"},"literals":[{"alias":"ca","col":"entityType","literal":"APPLICANT"}]}
+  scope: safe tenantColumn ap.tenantId, agencyColumn ap.agencyId; legacy permission applicants:read
+applicants_documents: READY
+  joins (same tables/aliases): LEFT documents d
+    legacy ON d: ap.id = d."entityId" AND d."entityType" = 'APPLICANT' AND d."deletedAt" IS NULL
+    safe   ON d: {"fk":{"leftAlias":"ap","leftCol":"id","rightAlias":"d","rightCol":"entityId"},"tenant":{"leftAlias":"ap","leftCol":"tenantId","rightAlias":"d","rightCol":"tenantId"},"literals":[{"alias":"d","col":"entityType","literal":"APPLICANT"}],"nullChecks":[{"alias":"d","col":"deletedAt"}]}
+  scope: safe tenantColumn ap.tenantId, agencyColumn ap.agencyId; legacy permission applicants:read
+applicants_visas: READY
+  joins (same tables/aliases): LEFT visas v
+    legacy ON v: ap.id = v."entityId" AND v."entityType" = 'APPLICANT'
+    safe   ON v: {"fk":{"leftAlias":"ap","leftCol":"id","rightAlias":"v","rightCol":"entityId"},"tenant":{"leftAlias":"ap","leftCol":"tenantId","rightAlias":"v","rightCol":"tenantId"},"literals":[{"alias":"v","col":"entityType","literal":"APPLICANT"}]}
+  scope: safe tenantColumn ap.tenantId, agencyColumn ap.agencyId; legacy permission applicants:read
+attendance: READY
+  id: type legacy string / safe uuid
+  employeeId: type legacy string / safe uuid
+  scope: safe tenantColumn a.tenantId, agencyColumn none; legacy permission attendance:read
+compliance_alerts: READY
+  id: type legacy string / safe uuid
+  id: hideByDefault legacy true / safe false
+  defaultColumns: legacy ["entityType","alertType","severity","status","dueDate"] / safe null
+  scope: safe tenantColumn ca.tenantId, agencyColumn none; legacy permission compliance:read
+document_types: DISABLED in the safe registry: Phase 2.4 — global catalog; reachable via joined sources (documents_with_type, employees_documents_type) using kind=catalog. Direct exposure pending product decision.
+documents: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn doc.tenantId, agencyColumn none; legacy permission documents:read
+documents_with_type: READY
+  joins (same tables/aliases): LEFT document_types dt (catalog)
+    legacy ON dt: doc."documentTypeId" = dt.id
+    safe   ON dt: {"fk":{"leftAlias":"doc","leftCol":"documentTypeId","rightAlias":"dt","rightCol":"id"}}
+  scope: safe tenantColumn doc.tenantId, agencyColumn none; legacy permission documents:read
+employees: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_agencies: READY
+  joins (same tables/aliases): LEFT agencies ag
+    legacy ON ag: e."agencyId" = ag.id AND ag."deletedAt" IS NULL
+    safe   ON ag: {"fk":{"leftAlias":"e","leftCol":"agencyId","rightAlias":"ag","rightCol":"id"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"ag","rightCol":"tenantId"},"nullChecks":[{"alias":"ag","col":"deletedAt"}]}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_compliance: READY
+  joins (same tables/aliases): LEFT compliance_alerts ca
+    legacy ON ca: e.id = ca."entityId" AND ca."entityType" = 'EMPLOYEE'
+    safe   ON ca: {"fk":{"leftAlias":"e","leftCol":"id","rightAlias":"ca","rightCol":"entityId"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"ca","rightCol":"tenantId"},"literals":[{"alias":"ca","col":"entityType","literal":"EMPLOYEE"}]}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_documents: READY
+  joins (same tables/aliases): LEFT documents d
+    legacy ON d: e.id = d."entityId" AND d."entityType" = 'EMPLOYEE' AND d."deletedAt" IS NULL
+    safe   ON d: {"fk":{"leftAlias":"e","leftCol":"id","rightAlias":"d","rightCol":"entityId"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"d","rightCol":"tenantId"},"literals":[{"alias":"d","col":"entityType","literal":"EMPLOYEE"}],"nullChecks":[{"alias":"d","col":"deletedAt"}]}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_documents_type: READY
+  joins (same tables/aliases): LEFT documents d; LEFT document_types dt (catalog)
+    legacy ON d: e.id = d."entityId" AND d."entityType" = 'EMPLOYEE' AND d."deletedAt" IS NULL
+    legacy ON dt: d."documentTypeId" = dt.id
+    safe   ON d: {"fk":{"leftAlias":"e","leftCol":"id","rightAlias":"d","rightCol":"entityId"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"d","rightCol":"tenantId"},"literals":[{"alias":"d","col":"entityType","literal":"EMPLOYEE"}],"nullChecks":[{"alias":"d","col":"deletedAt"}]}
+    safe   ON dt: {"fk":{"leftAlias":"d","leftCol":"documentTypeId","rightAlias":"dt","rightCol":"id"}}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_visas: READY
+  joins (same tables/aliases): LEFT visas v
+    legacy ON v: e.id = v."entityId" AND v."entityType" = 'EMPLOYEE'
+    safe   ON v: {"fk":{"leftAlias":"e","leftCol":"id","rightAlias":"v","rightCol":"entityId"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"v","rightCol":"tenantId"},"literals":[{"alias":"v","col":"entityType","literal":"EMPLOYEE"}]}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+employees_work_permits: READY
+  joins (same tables/aliases): LEFT work_permits wp
+    legacy ON wp: e.id = wp."employeeId"
+    safe   ON wp: {"fk":{"leftAlias":"e","leftCol":"id","rightAlias":"wp","rightCol":"employeeId"},"tenant":{"leftAlias":"e","leftCol":"tenantId","rightAlias":"wp","rightCol":"tenantId"}}
+  scope: safe tenantColumn e.tenantId, agencyColumn e.agencyId; legacy permission employees:read
+finance: READY
+  id: type legacy string / safe uuid
+  entityId: type legacy string / safe uuid
+  applicantId: type legacy string / safe uuid
+  companyDisbursedAmount: type legacy number / safe decimal
+  employeeOrAgencyPaidAmount: type legacy number / safe decimal
+  deductionAmount: type legacy number / safe decimal
+  scope: safe tenantColumn fr.tenantId, agencyColumn none; legacy permission finance:read
+job_ads: READY
+  id: type legacy string / safe uuid
+  salaryMin: type legacy number / safe decimal
+  salaryMax: type legacy number / safe decimal
+  scope: safe tenantColumn ja.tenantId, agencyColumn none; legacy permission job-ads:read
+maintenance_records: READY
+  id: type legacy string / safe uuid
+  vehicleId: type legacy string / safe uuid
+  maintenanceTypeId: type legacy string / safe uuid
+  workshopId: type legacy string / safe uuid
+  scope: safe tenantColumn mr.tenantId, agencyColumn none; legacy permission vehicles:read
+vehicles: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn v.tenantId, agencyColumn v.agencyId; legacy permission vehicles:read
+visas: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn v.tenantId, agencyColumn none; legacy permission documents:read
+work_permits: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn wp.tenantId, agencyColumn none; legacy permission documents:read
+workflows: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn wf.tenantId, agencyColumn none; legacy permission workflow:read
+workshops: READY
+  id: type legacy string / safe uuid
+  scope: safe tenantColumn w.tenantId, agencyColumn none; legacy permission vehicles:read
+
+SUMMARY sources 25, READY 24, DISABLED 1, only legacy 0, only safe 0
+SUMMARY missingInSafe (0): -
+SUMMARY extraInSafe (0): -
+SUMMARY colDiff (0): -
+SUMMARY typeDiff (25): agencies.id (string/uuid), applicants.id (string/uuid), attendance.id (string/uuid), attendance.employeeId (string/uuid), compliance_alerts.id (string/uuid), documents.id (string/uuid), employees.id (string/uuid), finance.id (string/uuid), finance.entityId (string/uuid), finance.applicantId (string/uuid), finance.companyDisbursedAmount (number/decimal), finance.employeeOrAgencyPaidAmount (number/decimal), finance.deductionAmount (number/decimal), job_ads.id (string/uuid), job_ads.salaryMin (number/decimal), job_ads.salaryMax (number/decimal), maintenance_records.id (string/uuid), maintenance_records.vehicleId (string/uuid), maintenance_records.maintenanceTypeId (string/uuid), maintenance_records.workshopId (string/uuid), vehicles.id (string/uuid), visas.id (string/uuid), work_permits.id (string/uuid), workflows.id (string/uuid), workshops.id (string/uuid)
+SUMMARY hideDiff (1): compliance_alerts.id
+SUMMARY structural (0): -
+SUMMARY restrictions (0): -
+SUMMARY defaults (2): agencies.defaultColumns, compliance_alerts.defaultColumns

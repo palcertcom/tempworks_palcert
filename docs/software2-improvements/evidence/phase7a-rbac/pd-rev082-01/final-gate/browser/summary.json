@@ -1,0 +1,58 @@
+[
+  {
+    "phase": "2",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 14,
+    "fail": 0
+  },
+  {
+    "phase": "3",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 33,
+    "fail": 0
+  },
+  {
+    "phase": "4",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 19,
+    "fail": 0
+  },
+  {
+    "phase": "5",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 14,
+    "fail": 0
+  },
+  {
+    "phase": "6",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 17,
+    "fail": 0
+  },
+  {
+    "phase": "7a",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 5,
+    "fail": 0
+  },
+  {
+    "phase": "7a-rbac",
+    "ok": true,
+    "exit": 0,
+    "signal": null,
+    "pass": 20,
+    "fail": 0
+  }
+]

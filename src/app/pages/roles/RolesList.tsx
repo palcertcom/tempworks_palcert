@@ -16,12 +16,22 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { rolesApi } from '../../services/api';
+import { getCurrentUser, rolesApi } from '../../services/api';
 import { usePermissions } from '../../hooks/usePermissions';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { useAuthContext } from '../../contexts/AuthContext';
 
 export function RolesList() {
   const { t } = useTranslation('pages');
-  const { canCreate, canEdit, canDelete } = usePermissions();
+  const perms = usePermissions();
+  const { user: me } = useAuthContext();
+  // Phase 1.2 (BD-01): roles are global — every tenant uses them. Creating or
+  // editing a role needs a PlatformAdmin OPERATOR, deleting one SUPER; the
+  // tenant "System Admin" role alone does not suffice (backend enforces).
+  const meUser = me ?? getCurrentUser();
+  const canCreate = (m: string) => perms.canCreate(m) && hasPlatformLevel(meUser, 'OPERATOR');
+  const canEdit = (m: string) => perms.canEdit(m) && hasPlatformLevel(meUser, 'OPERATOR');
+  const canDelete = (m: string) => perms.canDelete(m) && hasPlatformLevel(meUser, 'SUPER');
   const [roles, setRoles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);

@@ -1,0 +1,2462 @@
+{
+  "startedAt": "2026-12-06T07:50:50.733Z",
+  "artifact": {
+    "path": "dist",
+    "treeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+    "files": 1554,
+    "mainSha256": "6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2",
+    "treeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+    "unchanged": true
+  },
+  "controls": [
+    {
+      "id": "NC-01",
+      "priority": "required-document enforcement",
+      "gate": "resolver reports a stage complete only when every mandatory document is SATISFIED (BD-20 / BD-31)",
+      "mutation": "resolver always reports complete = true",
+      "testFiles": [
+        "44-phase4-required-documents.test.mjs",
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-DOCS-GATE-01",
+        "P4-TRANSITION-JOBTYPE-GATE-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-DOCS-GATE-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-DOCS-GATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TRANSITION-DOCS-GATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TRANSITION-DOCS-GATE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 11,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P4-TRANSITION-DOCS-GATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DOCUMENTS_GATE] no document: a transition passed or was refused for another reason"
+        },
+        {
+          "id": "P4-TRANSITION-DOC-RACE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [GATE_AFTER_LOCK] transition used a stale document decision: HTTP 201 null"
+        },
+        {
+          "id": "P4-LEGACY-AUTOCOMPLETE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNION_REQUIRED] auto-completed before the job-type document was verified"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-01/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-01/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-01",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/documents/required-documents.resolver.js",
+            "originalSha256": "2aadbd850159477fde07aa92f012990c4398af9862afdf6a194d40b8623c4d59",
+            "mutatedSha256": "4e56d883cadde9e77ddcbbc04c937e23951f3b71311d6e948de91b1d7312114e"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-02",
+      "priority": "approval-required stage without approvers",
+      "gate": "a stage requiring approval with no eligible approver cannot be completed (BD-31)",
+      "mutation": "eligible-approver check disabled",
+      "testFiles": [
+        "45-phase4-transitions.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01",
+        "P4-BOARD-COMPLETE-RULES-01"
+      ],
+      "caughtBy": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01"
+      ],
+      "caughtHow": [
+        "P4-TRANSITION-FOREIGN-APPROVER-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TRANSITION-FOREIGN-APPROVER-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TRANSITION-FOREIGN-APPROVER-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 6,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P4-TRANSITION-FOREIGN-APPROVER-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_ELIGIBLE_APPROVER] HTTP 403 WORKFLOW.APPROVAL_PENDING"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-02/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-02/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-02",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/pipeline/pipeline.service.js",
+            "originalSha256": "9ed376389fcf32ae731b4f969a07e23d2b9dc3601a4189a6acb1d8598081d2a6",
+            "mutatedSha256": "82cb5cafa5434d5213161199630500cc9e49a1897393839ad9b9b2d7e075a8fe"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-03A",
+      "priority": "private-note visibility",
+      "gate": "private profile notes are readable only by the author and note administrators of the owning tenant (BD-30 / BD-32)",
+      "mutation": "privacy predicate and privacy where-fragments removed (profile-note API)",
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs",
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-PROFILE-PRIVATE-01",
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-PROFILE-PRIVATE-01:FAIL:ASSERTION",
+        "P4-CONVERT-NOTES-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-NOTE-PROFILE-PRIVATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-NOTE-PROFILE-PRIVATE-01:ASSERTION, P4-CONVERT-NOTES-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 8,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-STAGE-DELETE-RULE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private note"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LEGACY_PRIVATE_NOT_FOUND] non-author got HTTP 403 for a private historical note"
+        },
+        {
+          "id": "P4-NOTE-PROFILE-PRIVATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "unified view lists APPLICANT and CANDIDATE notes of the person (positive control)"
+        },
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EMPLOYEE_PROFILE_COMPLETE] historical authorless note missing from the employee profile"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-03A/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-03A/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-03A",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/profile-notes/note-access.policy.js",
+            "originalSha256": "df21f6845cf89085c83481fa8ea666ade3f9becc660bffdb6c93e71e2af593ee",
+            "mutatedSha256": "5e445e6a1011e9ee94b9812c3843e145e135b6899a595058180f305abeb01d12"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-03B",
+      "priority": "private-note visibility",
+      "gate": "the board latest-3 / View All reader applies privacy before the limit (BD-30)",
+      "mutation": "privacy clauses removed from the unified notes reader SQL",
+      "testFiles": [
+        "42-phase4-unified-notes.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtBy": [
+        "P4-NOTE-BOARD-LATEST3-01",
+        "P4-NOTE-VIEWALL-01"
+      ],
+      "caughtHow": [
+        "P4-NOTE-BOARD-LATEST3-01:FAIL:ASSERTION",
+        "P4-NOTE-VIEWALL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-NOTE-BOARD-LATEST3-01:ASSERTION, P4-NOTE-VIEWALL-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 5,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-NOTE-BOARD-LATEST3-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVACY_BEFORE_LIMIT] non-author does not get the three latest shared notes"
+        },
+        {
+          "id": "P4-NOTE-VIEWALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_LEGACY_HIDDEN] a private historical note reached a non-author"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-03B/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-03B/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-03B",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/profile-notes/unified-notes.reader.js",
+            "originalSha256": "c1ef11cdf81d0d83f5f6df53a465225b9c40674afb937796e3a54c64dbedf626",
+            "mutatedSha256": "ee3fc1faa5f1f34f4f430755768fa0d81142b109ab44abfcba001096fbed98ea"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-04",
+      "priority": "note preservation during conversion",
+      "gate": "candidate notes move to the employee inside the conversion transaction (BD-33)",
+      "mutation": "note re-ownership statement matches no row",
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-NOTES-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-NOTES-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-CONVERT-NOTES-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-NOTES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ALL_REOWNED] a note was not re-owned by the employee"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-04/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-04/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-04",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicants.service.js",
+            "originalSha256": "2aeb2525a56b2c641a5e724ef0c0b6ab8d558192e9919bb1a865433936556106",
+            "mutatedSha256": "32af7b1ebb6c49eef39c3cd7ac5b20a55138ead22c68318f49abe38cecb31764"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 36
+    },
+    {
+      "id": "NC-05",
+      "priority": "conversion rollback",
+      "gate": "candidate-to-employee conversion runs in one transaction (REV-054)",
+      "mutation": "conversion statements run on the non-transactional client (each statement autocommits)",
+      "testFiles": [
+        "43-phase4-conversion.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtBy": [
+        "P4-CONVERT-ROLLBACK-01"
+      ],
+      "caughtHow": [
+        "P4-CONVERT-ROLLBACK-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-CONVERT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-CONVERT-ROLLBACK-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 3,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-CONVERT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_EMPLOYEE] an employee survived the failed transaction"
+        },
+        {
+          "id": "P4-CONVERT-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SINGLE_NUMBER] more than one employee number consumed"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-05/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-05/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-05",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicants.service.js",
+            "originalSha256": "2aeb2525a56b2c641a5e724ef0c0b6ab8d558192e9919bb1a865433936556106",
+            "mutatedSha256": "9f55c7945e9aa666957241ff8a4ae693b33f9aa1f3bd6fdca6bce027903b68ba"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 36
+    },
+    {
+      "id": "NC-06A",
+      "priority": "tenant-wide payroll lock",
+      "gate": "a tenant-wide lock (employeeId NULL) blocks every employee of that tenant (BD-41-B)",
+      "mutation": "tenant-wide clause removed from the lock lookups",
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-BLOCKS-ALL-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-BLOCKS-ALL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TLOCK-BLOCKS-ALL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TLOCK-BLOCKS-ALL-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 6,
+        "PASS": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-BLOCKS-ALL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] create_other_employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWN_TENANT_BLOCKED] tenant-B write under its own lock: HTTP 201"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-A employee: HTTP 201 "
+        },
+        {
+          "id": "P4-TLOCK-INDEPENDENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] tenant lock not enforced"
+        },
+        {
+          "id": "P4-TLOCK-RACE-WRITES-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] writes-first: a write after the lock was accepted"
+        },
+        {
+          "id": "P4-TLOCK-RACE-LOCK-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LOCK_SERIALIZED] lock-first: a write after the lock was accepted"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-06A/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-06A/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-06A",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/attendance/payroll-lock.enforcement.js",
+            "originalSha256": "6eff719c6a793df84e3130a5a1887610ca863b1f7e2a7e1db92d526dff7401ec",
+            "mutatedSha256": "59073a5375589cbd0f1eafc44eaf044ded2ce0d917d5cc5a7f2d69460d3dbfe1"
+          },
+          {
+            "file": "dist/src/attendance/attendance.service.js",
+            "originalSha256": "ee540e7f8fabe82d65013957d11297a20a0dfc4bfe2c9aa868ba0bcd41bd38f0",
+            "mutatedSha256": "b7368d1d1524d284556111ba0a9991e618ff8406cf8d8f7a2432a833db53ed9f"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-06B",
+      "priority": "tenant-wide payroll lock isolation",
+      "gate": "a tenant-wide lock of one tenant never blocks another tenant (BD-41-B / SEC-35)",
+      "mutation": "tenant restriction dropped from the tenant-wide clause",
+      "testFiles": [
+        "41-phase4-tenant-payroll-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtBy": [
+        "P4-TLOCK-ISOLATION-01"
+      ],
+      "caughtHow": [
+        "P4-TLOCK-ISOLATION-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TLOCK-ISOLATION-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 6,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TLOCK-ISOLATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_CROSS_TENANT_BLOCK] tenant-B write under tenant-A lock: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        },
+        {
+          "id": "P4-TLOCK-AUTHORITATIVE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUTHORITATIVE_TENANT] platform write for a tenant-B employee: HTTP 400 ATTENDANCE.PERIOD_LOCKED"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-06B/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-06B/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-06B",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/attendance/payroll-lock.enforcement.js",
+            "originalSha256": "6eff719c6a793df84e3130a5a1887610ca863b1f7e2a7e1db92d526dff7401ec",
+            "mutatedSha256": "101238d9b7f431838b1dc248c4e40d42ca3249ff90ed4d7133058ca1d58cf27f"
+          },
+          {
+            "file": "dist/src/attendance/attendance.service.js",
+            "originalSha256": "ee540e7f8fabe82d65013957d11297a20a0dfc4bfe2c9aa868ba0bcd41bd38f0",
+            "mutatedSha256": "d1559195edeaefcc3a4d1106d2690bc9a19547b7a87c589c1fb8fb7484817cb9"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 38
+    },
+    {
+      "id": "NC-07",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract with a termination document never replaces the original contract document (TW-006)",
+      "mutation": "termination upload also overwrites contract.documentId",
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtHow": [
+        "P4-TERM-LINK-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TERM-LINK-01:ASSERTION",
+      "evidenceLayer": "DATABASE_CONSTRAINT_TRANSLATED_BY_APPLICATION",
+      "applicationResponse": {
+        "testId": "P4-TERM-LINK-01",
+        "expectedStatus": 409,
+        "expectedCode": "CONTRACT.TERMINATION_DOCUMENT_CONFLICT",
+        "observed": true,
+        "seen": "FAIL: end contract with termination document: expected 2xx, got HTTP 409 {\"statusCode\":409,\"error\":\"Conflict\",\"code\":\"CONTRACT.TERMINATION_DOCUMENT_CONFLICT\",\"message\":\"The contract document and the termination document must be different document"
+      },
+      "databaseEvidence": {
+        "testId": "P7A-NC07-DB-CHECK-01",
+        "constraint": "employment_contracts_termination_not_contract_doc_chk",
+        "sqlstate": "23514",
+        "note": "recorded by the full security suite, independent of this mutation"
+      },
+      "counts": {
+        "FAIL": 4,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "end contract with termination document: expected 2xx, got HTTP 409 {\"statusCode\":409,\"error\":\"Conflict\",\"code\":\"CONTRACT.TERMINATION_DOCUMENT_CONFLICT\",\"message\":\"The contract document and the termination document must be different document"
+        },
+        {
+          "id": "P4-TERM-RETRY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "first termination: expected 2xx, got HTTP 409 {\"statusCode\":409,\"error\":\"Conflict\",\"code\":\"CONTRACT.TERMINATION_DOCUMENT_CONFLICT\",\"message\":\"The contract document and the termination document must be different documents\",\"timestamp\":\"2026-"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_WINNER] 0 succeeded, 0 conflicts"
+        },
+        {
+          "id": "P4-TERM-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FAILURE_REPORTED] injected failure answered HTTP 409"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-07/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-07/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-07",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/contracts/contracts.service.js",
+            "originalSha256": "9cc2b94155caf6d3bf237ad47bd15ce4f768b7295c43646203479304e0aff90a",
+            "mutatedSha256": "0ad60539e30c63ffd57d1ab76061289d709723ba072f4bca8f29e53c946a9832"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 35
+    },
+    {
+      "id": "NC-07B",
+      "priority": "original contract document preservation",
+      "gate": "ending a contract never clears the original contract document link (TW-006)",
+      "mutation": "termination upload clears contract.documentId (allowed by the CHECK constraint)",
+      "testFiles": [
+        "40-phase4-contract-termination-link.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtBy": [
+        "P4-TERM-LINK-01"
+      ],
+      "caughtHow": [
+        "P4-TERM-LINK-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P4-TERM-LINK-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 2,
+        "PASS": 2,
+        "SETUP_ERROR": 2
+      },
+      "notPassing": [
+        {
+          "id": "P4-TERM-LINK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CONTRACT_DOCUMENT_PRESERVED] the contract document link changed"
+        },
+        {
+          "id": "P4-TERM-ISOLATION-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        },
+        {
+          "id": "P4-TERM-SCHEMA-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "P4-TERM-LINK-01 did not run"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-07B/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-07B/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-07B",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/contracts/contracts.service.js",
+            "originalSha256": "9cc2b94155caf6d3bf237ad47bd15ce4f768b7295c43646203479304e0aff90a",
+            "mutatedSha256": "38d3cff352c0bb656a350a39f8d38fb78ce3c7694172eac9df50a72989da0b16"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    },
+    {
+      "id": "NC-08",
+      "priority": "durable notification dedup",
+      "gate": "one reminder per document, interval and recipient: the in-app row is created only when the ledger key was claimed (TW-021 / BD-37)",
+      "mutation": "the reminder is created even when the ledger key already existed",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtBy": [
+        "P5-DEDUP-CONCURRENT-01",
+        "P5-EXPIRY-INTERVALS-01"
+      ],
+      "caughtHow": [
+        "P5-DEDUP-CONCURRENT-01:FAIL:ASSERTION",
+        "P5-EXPIRY-INTERVALS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DEDUP-CONCURRENT-01:ASSERTION, P5-EXPIRY-INTERVALS-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 21,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P5-EXPIRY-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_DUPLICATE] a rescan duplicated a reminder"
+        },
+        {
+          "id": "P5-EXPIRY-NO-BURST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CLOSEST_ONLY] late document: [7,7]"
+        },
+        {
+          "id": "P5-EXPIRY-EXPIRED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXPIRED_NOT_REPEATED] next day: [\"EXPIRED\",\"EXPIRED\"] / [7,\"EXPIRED\"]"
+        },
+        {
+          "id": "P5-DEDUP-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXACTLY_ONCE] per-recipient counts: [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-08/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-08/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-08",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/notifications.service.js",
+            "originalSha256": "927d78f11a08d5d026adecc4ad0bebd1e129b67fd0645b8b415f1ea870e5c941",
+            "mutatedSha256": "66f8d1ff3becf953e79a15bca3fc899af62b00afd9187f659496371568f357d6"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 59
+    },
+    {
+      "id": "NC-09",
+      "priority": "weekend deferral",
+      "gate": "scheduled / expiry / informational e-mail due on Saturday or Sunday waits for Monday 08:00 Europe/Bratislava (BD-36)",
+      "mutation": "no event class is weekend-deferrable",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtBy": [
+        "P5-POLICY-CLASSES-01",
+        "P5-OUTBOX-CLASSIFY-01",
+        "P5-OUTBOX-WEEKEND-01"
+      ],
+      "caughtHow": [
+        "P5-POLICY-CLASSES-01:FAIL:ASSERTION",
+        "P5-OUTBOX-CLASSIFY-01:FAIL:ASSERTION",
+        "P5-OUTBOX-WEEKEND-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-POLICY-CLASSES-01:ASSERTION, P5-OUTBOX-CLASSIFY-01:ASSERTION, P5-OUTBOX-WEEKEND-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 22,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P5-POLICY-CLASSES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DEFERRED] SCHEDULED not deferred"
+        },
+        {
+          "id": "P5-OUTBOX-CLASSIFY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [INFORMATIONAL_DEFERRED] {\"eventType\":\"DOCUMENT_UPLOADED\",\"eventClass\":\"INFORMATIONAL\",\"notBefore\":null,\"deferredReason\":null,\"documentId\":\"e337efad-c3e5-4a86-a991-4a361b57f941\"}"
+        },
+        {
+          "id": "P5-OUTBOX-WEEKEND-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REDEFERRED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-09T09:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-09T11:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-09/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-09/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-09",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/delivery-policy.js",
+            "originalSha256": "6059bff997866da9d40f120cc5d8c0b553f1787f38714e5d9cf43e8c87e9ef80",
+            "mutatedSha256": "9d4c9389a77e0bfdced9e7a1a14fbaecf65bb2af5cb04b8f0669bcd05c14922b"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 57
+    },
+    {
+      "id": "NC-10",
+      "priority": "recipient revalidation at delivery",
+      "gate": "a queued e-mail is re-checked (membership, permission, preference, address, subject tenant, document) right before delivery (TW-021)",
+      "mutation": "the worker treats every queued row as still valid",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-REVALIDATE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 23,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WORKER_DROPS_MUTED] {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        },
+        {
+          "id": "P5-OUTBOX-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CANCELLED_WITH_REASON] removed: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-10/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-10/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-10",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/notification-email-worker.service.js",
+            "originalSha256": "aaaa2c33e454f94820ba61a16fb560ec315af24ea85b94f75c90b84ca5c6b2c1",
+            "mutatedSha256": "bd47e350b48de8e8282cae4c037cda6a81c0161783809b0684c3778e98975c44"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 55
+    },
+    {
+      "id": "NC-11",
+      "priority": "transport acceptance",
+      "gate": "an outbox row becomes SENT only when the transport accepted the message (TW-021)",
+      "mutation": "a rejected send is recorded as SENT",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtBy": [
+        "P5-OUTBOX-TRANSPORT-01"
+      ],
+      "caughtHow": [
+        "P5-OUTBOX-TRANSPORT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-OUTBOX-TRANSPORT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-OUTBOX-TRANSPORT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NOT_SENT] attempt 1: {\"status\":\"SENT\",\"attemptCount\":1,\"notBefore\":\"2027-01-12T08:00:00.000Z\",\"deferredReason\":null,\"lastError\":null,\"claimToken\":null,\"claimedAt\":null,\"sentAt\":\"2027-01-12T08:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-11/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-11/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-11",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/notification-email-worker.service.js",
+            "originalSha256": "aaaa2c33e454f94820ba61a16fb560ec315af24ea85b94f75c90b84ca5c6b2c1",
+            "mutatedSha256": "86f606667f1e6f0566ff318e78f61c2c6487cb1ff0c73fcea97b807c9fa115ec"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 59
+    },
+    {
+      "id": "NC-12",
+      "priority": "preferences fail closed",
+      "gate": "an unreadable preference is never permission to deliver (TW-021)",
+      "mutation": "a preference read error means \"deliver\"",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtBy": [
+        "P5-PREF-FAIL-CLOSED-01"
+      ],
+      "caughtHow": [
+        "P5-PREF-FAIL-CLOSED-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-PREF-FAIL-CLOSED-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-PREF-FAIL-CLOSED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WANTS_CHANNEL_FAILS_CLOSED] wantsChannel is not fail-closed"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-12/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-12/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-12",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/notifications.service.js",
+            "originalSha256": "927d78f11a08d5d026adecc4ad0bebd1e129b67fd0645b8b415f1ea870e5c941",
+            "mutatedSha256": "476cf2d001228b50aa3323e02c92454072252395f48910e8abec3a2021ed7667"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 57
+    },
+    {
+      "id": "NC-13",
+      "priority": "per-document mute",
+      "gate": "a muted document produces no expiry reminder (TW-023 / BD-38)",
+      "mutation": "the expiry scan ignores the mute (its query filter and the shared reminder-subject rule)",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-MUTE-01"
+      ],
+      "caughtBy": [
+        "P5-MUTE-01"
+      ],
+      "caughtHow": [
+        "P5-MUTE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-MUTE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-MUTE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_REMINDER_WHILE_MUTED] a muted document produced a reminder"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-13/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-13/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-13",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/notifications.service.js",
+            "originalSha256": "927d78f11a08d5d026adecc4ad0bebd1e129b67fd0645b8b415f1ea870e5c941",
+            "mutatedSha256": "dce3743ae5b8a077aebb601d1ee5fe4272c9086122d79d83a86fbb78c10a012f"
+          },
+          {
+            "file": "dist/src/notifications/document-reminder-eligibility.js",
+            "originalSha256": "f1143eb2bb3f9242575e1b87dbecfa5e7381db991b8c26e5d8e0bf5a54ad3776",
+            "mutatedSha256": "46c0b7b762e018af7231652f88d8ee71e1ce65b681ca45c8b4d0dba1d366e0ce"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 53
+    },
+    {
+      "id": "NC-14",
+      "priority": "global configuration authority",
+      "gate": "only an authorized PlatformAdmin changes a global job category (BD-48)",
+      "mutation": "PATCH /settings/job-types/:id loses its platform gate",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtBy": [
+        "P5-BD48-GLOBAL-CONFIG-01"
+      ],
+      "caughtHow": [
+        "P5-BD48-GLOBAL-CONFIG-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-BD48-GLOBAL-CONFIG-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-BD48-GLOBAL-CONFIG-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PLATFORM_ONLY] U_A_SYSADMIN PATCH /settings/job-types/c2f11fae-3b39-4a12-ad80-20f5909be777: HTTP 200 "
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-14/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-14/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-14",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/settings/settings.controller.js",
+            "originalSha256": "086d5fb1559aa173b84eb88b7efa7cb94836f307cb096757108b54647cffbc8f",
+            "mutatedSha256": "28ec1c5be7355d75a9b3d887c30b5fba6b720ce59d321b142447234c2b77ab79"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 58
+    },
+    {
+      "id": "NC-15",
+      "priority": "digest completeness beyond 5,000 documents",
+      "gate": "the digest reads every alert document in cursor batches (REV-059)",
+      "mutation": "the digest stops after its first batch",
+      "testFiles": [
+        "47-phase5-notifications.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtBy": [
+        "P5-DIGEST-5000-01"
+      ],
+      "caughtHow": [
+        "P5-DIGEST-5000-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P5-DIGEST-5000-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P5-DIGEST-5000-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_TRUNCATION_A] tenant A rows 255 of 2700"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-15/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-15/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-15",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-digest.cron.js",
+            "originalSha256": "45c1afb386eee35e409ff7548eaa5356582e553ac98fa90a161aae858742324d",
+            "mutatedSha256": "94fc2c91dc2b4f8971db1709864f040ea2b988e2881b5a1c1f264108fde0935b"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 57
+    },
+    {
+      "id": "NC-16",
+      "priority": "mixed digest event preferences",
+      "gate": "every digest row is filtered on the recipient's e-mail preference for ITS event (REV-066)",
+      "mutation": "a \"no\" preference for an event no longer excludes its rows",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-PREF-EVENT-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-PREF-EVENT-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-PREF-EVENT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-PREF-EVENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-PREF-EVENT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1,
+        "PASS": 17
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-PREF-EVENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ITEMS_SENT] DOCUMENT_EXPIRING_SOON:SENT / DOCUMENT_EXPIRED:CANCELLED / DOCUMENT_REJECTED:SENT"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-16/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-16/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-16",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-digest.cron.js",
+            "originalSha256": "45c1afb386eee35e409ff7548eaa5356582e553ac98fa90a161aae858742324d",
+            "mutatedSha256": "02ff7d3130f40822997c007b4d8a8b7b35cd4d975c926ea4df70b3276788d660"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 123
+    },
+    {
+      "id": "NC-17",
+      "priority": "e-mail reminder deduplication",
+      "gate": "one EMAIL ledger key per (tenant, recipient, document, lifecycle, event, interval): a sent reminder is not sent again (REV-067)",
+      "mutation": "the digest claims a fresh, never-conflicting ledger key every run",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-NO-REPEAT-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-NO-REPEAT-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-NO-REPEAT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-NO-REPEAT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-NO-REPEAT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 6,
+        "PASS": 12
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-PREF-EVENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EXPIRING_ONLY] []"
+        },
+        {
+          "id": "P6-DIGEST-PREF-UNKNOWN-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DELIVERED_WHEN_READABLE] [{\"id\":\"428cb80f-d812-45a7-a186-a4e2096bfce7\",\"ledgerId\":\"bb12b789-9244-4517-8dd3-930d83cdf32e\",\"runId\":\"76152a1d-6dcb-4887-ab9a-32e67279bc5d\",\"tenantId\":\"edf47ec7-b22a-4cc5-81a3-54a8"
+        },
+        {
+          "id": "P6-DIGEST-NO-REPEAT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DAY1_BOTH] day 1 incomplete"
+        },
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [BOTH_INTERVALS_KEPT] [[994937,\"CANCELLED\",\"de66c01a-a59d-47b0-9ba5-3c6268205bf8\"],[831858,\"CANCELLED\",\"de66c01a-a59d-47b0-9ba5-3c6268205bf8\"],[715811,\"CANCELLED\",\"de66c01a-a59d-47b0-9ba5-3c6268205bf8\"]]"
+        },
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [MONDAY_SENT] the Monday 07:00 run sent nothing"
+        },
+        {
+          "id": "P6-DIGEST-INSTANCES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_RUN] {\"runs\":[{\"id\":\"5a3f5a65-467b-4ad3-8907-492b4899a0df\",\"status\":\"COMPLETED\"}],\"ra\":{\"runId\":\"5a3f5a65-467b-4ad3-8907-492b4899a0df\",\"executed\":2},\"rb\":{\"runId\":\"5a3f5a65-467b-4ad3-8907-492b4899a0df\",\"e"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-17/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-17/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-17",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-digest.cron.js",
+            "originalSha256": "45c1afb386eee35e409ff7548eaa5356582e553ac98fa90a161aae858742324d",
+            "mutatedSha256": "6d6513c9664e7477dd5369fd42124a8de766cea5e1fcd02d8cb2fdb9be30b232"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 115
+    },
+    {
+      "id": "NC-18",
+      "priority": "lost deferred work",
+      "gate": "a deferred (weekend) digest run is never consumed before it becomes eligible on Monday 08:00 Europe/Bratislava (REV-068 / BD-36)",
+      "mutation": "a run is claimed whatever its eligibility time",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-MONDAY-EARLY-01",
+        "P6-DIGEST-WEEKEND-INTERVALS-01",
+        "P6-DIGEST-CALENDAR-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-MONDAY-EARLY-01",
+        "P6-DIGEST-WEEKEND-INTERVALS-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-MONDAY-EARLY-01:FAIL:ASSERTION",
+        "P6-DIGEST-WEEKEND-INTERVALS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-MONDAY-EARLY-01:ASSERTION, P6-DIGEST-WEEKEND-INTERVALS-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 16,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-WEEKEND-INTERVALS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [BOTH_INTERVALS_KEPT] [[10,\"SENT\",\"9f274471-022b-4cd6-8e62-4c215103f070\"],[9,\"SENT\",\"e37fae3a-5b2a-4ef4-9c5f-999a629c26b9\"]]"
+        },
+        {
+          "id": "P6-DIGEST-MONDAY-EARLY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [WEEKEND_RUN_KEPT] {\"status\":\"COMPLETED\",\"eligibleAt\":\"2027-02-22T07:00:00.000Z\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-18/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-18/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-18",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-digest.cron.js",
+            "originalSha256": "45c1afb386eee35e409ff7548eaa5356582e553ac98fa90a161aae858742324d",
+            "mutatedSha256": "1ed436c2cb5f060304ee5dd4fd8485fcfff147773c7af9e9487c292fd076b882"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 112
+    },
+    {
+      "id": "NC-19",
+      "priority": "duplicate digest execution",
+      "gate": "only the worker holding the run's current claim token writes to it; a recovered (stale) worker is refused (REV-068 / R-4)",
+      "mutation": "the run lock no longer checks the claim token",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-CRASH-RESUME-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-CRASH-RESUME-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-CRASH-RESUME-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-CRASH-RESUME-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-CRASH-RESUME-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-CRASH-RESUME-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [STALE_WORKER_REFUSED] stale worker: no error"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-19/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-19/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-19",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-digest.cron.js",
+            "originalSha256": "45c1afb386eee35e409ff7548eaa5356582e553ac98fa90a161aae858742324d",
+            "mutatedSha256": "35a9a652ed92f80e80976fff371c945126c5fd3856d45013c644e07647062254"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 110
+    },
+    {
+      "id": "NC-20",
+      "priority": "incorrect document ownership",
+      "gate": "a reminder follows the authoritative owner tenant; a document stamped with another tenant reminds nobody (REV-070)",
+      "mutation": "the document's own tenant stamp wins over its owner",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtBy": [
+        "P6-DIGEST-REVALIDATE-01"
+      ],
+      "caughtHow": [
+        "P6-DIGEST-REVALIDATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DIGEST-REVALIDATE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-DIGEST-REVALIDATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OWNER_MOVED] SENT:"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-20/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-20/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-20",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-reminder-eligibility.js",
+            "originalSha256": "f1143eb2bb3f9242575e1b87dbecfa5e7381db991b8c26e5d8e0bf5a54ad3776",
+            "mutatedSha256": "a776500eca22391c2a41f5bed420702d29e248b64e891080fa4cb67f52740a87"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 112
+    },
+    {
+      "id": "NC-30",
+      "priority": "incorrect document ownership (in-app scanner)",
+      "gate": "a document whose tenant stamp conflicts with its owner reminds nobody in-app (REV-070)",
+      "mutation": "the document-stamp / owner-tenant conflict check is skipped (the owner tenant wins silently)",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtBy": [
+        "P6-INAPP-OWNERSHIP-01"
+      ],
+      "caughtHow": [
+        "P6-INAPP-OWNERSHIP-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-INAPP-OWNERSHIP-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 17,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-INAPP-OWNERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FOREIGN_STAMP_SILENT] foreign-stamped: 32 notification(s)"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-30/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-30/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-30",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/notifications/document-reminder-eligibility.js",
+            "originalSha256": "f1143eb2bb3f9242575e1b87dbecfa5e7381db991b8c26e5d8e0bf5a54ad3776",
+            "mutatedSha256": "62326a528d7821c8ccebe100e9001f7e1e32a21b63ea638c333828c75e01451c"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 111
+    },
+    {
+      "id": "NC-21",
+      "priority": "platform privilege revocation",
+      "gate": "a removed or downgraded PlatformAdmin is refused inside the write transaction (REV-071)",
+      "mutation": "the in-transaction platform level re-check always passes",
+      "testFiles": [
+        "48-phase6-notification-reliability.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-PLATFORM-REMOVED-01",
+        "P6-PLATFORM-DOWNGRADE-01"
+      ],
+      "caughtBy": [
+        "P6-PLATFORM-REMOVED-01",
+        "P6-PLATFORM-DOWNGRADE-01"
+      ],
+      "caughtHow": [
+        "P6-PLATFORM-REMOVED-01:FAIL:ASSERTION",
+        "P6-PLATFORM-DOWNGRADE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-PLATFORM-REMOVED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-PLATFORM-DOWNGRADE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-PLATFORM-REMOVED-01:ASSERTION, P6-PLATFORM-DOWNGRADE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 16,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-PLATFORM-DOWNGRADE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DOWNGRADE_REFUSED] HTTP 200 null"
+        },
+        {
+          "id": "P6-PLATFORM-REMOVED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REMOVAL_REFUSED] HTTP 200 null"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-21/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-21/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-21",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/auth/actor-revalidation.js",
+            "originalSha256": "73b034f30ad294aa79b6f306ca0510457740c4f7b6baf672dc0590a8c3512c85",
+            "mutatedSha256": "d4ff50185f8b42ccaef4ecfcec75bdb15071da608b8d9a1fdf8719a56fefb9ba"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 114
+    },
+    {
+      "id": "NC-22",
+      "priority": "stable document-type identity",
+      "gate": "a job category requirement configured by documentTypeId survives renaming the document type (TW-005 / P6-DOCUMENT-TYPE-SCHEMA)",
+      "mutation": "the resolver ignores the stored id references and falls back to names",
+      "testFiles": [
+        "49-phase6-document-type-refs.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-DTREF-RENAME-01"
+      ],
+      "caughtBy": [
+        "P6-DTREF-RENAME-01"
+      ],
+      "caughtHow": [
+        "P6-DTREF-RENAME-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-DTREF-RENAME-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-DTREF-RENAME-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 4,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P6-DTREF-RENAME-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REQUIREMENT_KEPT_AFTER_RENAME] the renamed type is no longer required: []"
+        },
+        {
+          "id": "P6-DTREF-LEGACY-NAMES-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REFS_WIN] the old name list still drives the requirement"
+        },
+        {
+          "id": "P6-DTREF-DEDUP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PROVENANCE_KEPT] sources: [{\"kind\":\"STAGE\",\"id\":\"fd2c41b7-2b51-4ce9-a129-808152c4a889\",\"label\":\"Documents\"},{\"kind\":\"JOB_AD\",\"id\":\"f71808b3-d810-4f84-88c6-daedfd7931fb\",\"label\":\"P6 Ref Ad Dedup\"}]"
+        },
+        {
+          "id": "P6-DTREF-RECONCILE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [RECONCILED_RESOLVES] after reconciliation: []"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-22/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-22/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-22",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/documents/required-documents.resolver.js",
+            "originalSha256": "2aadbd850159477fde07aa92f012990c4398af9862afdf6a194d40b8623c4d59",
+            "mutatedSha256": "4cdb3c8f94e8f087fe1e480d2fa2e77aed429a7b50dad22e42b4b2a12b715ddb"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 38
+    },
+    {
+      "id": "NC-23",
+      "priority": "reminder privacy",
+      "gate": "a reminder of a private note can be assigned only to a user who may read the note (TW-019 / BD-34)",
+      "mutation": "the assignee's note access is no longer checked",
+      "testFiles": [
+        "50-phase6-note-reminders.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-REM-PRIVATE-01"
+      ],
+      "caughtBy": [
+        "P6-REM-PRIVATE-01"
+      ],
+      "caughtHow": [
+        "P6-REM-PRIVATE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-REM-PRIVATE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-REM-PRIVATE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 11,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-REM-PRIVATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PRIVATE_ASSIGNEE_REFUSED] an HR user who cannot read the private note is refused, got 201 null"
+        },
+        {
+          "id": "P6-REM-SUPPRESS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SUPPRESSED] ASSIGNEE_NO_NOTE_ACCESS: suppressed with its reason"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-23/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-23/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-23",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/profile-notes/note-reminder-eligibility.js",
+            "originalSha256": "e9bdb60d4685a1824762cbe7e1ea7d5705cd364d40627f554a60299bc2456bc6",
+            "mutatedSha256": "63ee867f5e4c31a09d0be529eddc78c48460b33915022b5f810c6e1a8144a922"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 42
+    },
+    {
+      "id": "NC-24",
+      "priority": "appointment tenant isolation",
+      "gate": "an appointment is visible and changeable only within the authorized scope of its person (TW-020 / BD-35)",
+      "mutation": "the person scope check of an existing appointment is skipped",
+      "testFiles": [
+        "51-phase6-appointments.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-APT-FOREIGN-01"
+      ],
+      "caughtBy": [
+        "P6-APT-FOREIGN-01"
+      ],
+      "caughtHow": [
+        "P6-APT-FOREIGN-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-APT-FOREIGN-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-APT-FOREIGN-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-APT-FOREIGN-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FOREIGN_HIDDEN] tenant B GET /appointments/9cd064e2-63d0-41e3-8d75-33ca43258333: must get 404, got 200"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-24/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-24/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-24",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/appointments/appointments.service.js",
+            "originalSha256": "614a530535745ddde2c88879e2ba8930215ecabcd39b040b546119a40a921c05",
+            "mutatedSha256": "31ee8b8454dd774974a4cc853808380c124052a48704b552a75956ba81c99fe6"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 39
+    },
+    {
+      "id": "NC-25",
+      "priority": "bulk-finance authorization",
+      "gate": "bulk financial transactions need the independent finance:bulk-create permission; finance:create is not bulk authority (BD-42)",
+      "mutation": "the bulk permission is the ordinary finance:create",
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-PERMISSION-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-PERMISSION-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-PERMISSION-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-PERMISSION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-PERMISSION-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-PERMISSION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [BULK_REQUIRES_OWN_PERMISSION] HR Manager (finance:create, no bulk permission): preview HTTP 200"
+        },
+        {
+          "id": "P6-BULK-SELECTION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SELECTION_VALIDATED] platform operator without finance:bulk-create: HTTP 400 FINANCE.BULK_TENANT_MISMATCH"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-25/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-25/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-25",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/finance/bulk-financial.service.js",
+            "originalSha256": "06088dec6a16eedc1325f009d15f1d7a79f41f22cdec520b409716c0ecffcaa1",
+            "mutatedSha256": "9d1c9243adeb0ec799d50f624d091c50f5006e5d3437c82b60d6bf63580aec03"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 38
+    },
+    {
+      "id": "NC-26",
+      "priority": "bulk-finance atomicity",
+      "gate": "the aggregate batch audit is written in the batch transaction: an audit failure leaves no batch and no record (BD-40 atomicity, BD-42 audit; authorization §8 E6, E9)",
+      "mutation": "the aggregate audit is written best-effort outside the transaction",
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-AUDIT-FAIL-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-AUDIT-FAIL-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-AUDIT-FAIL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-AUDIT-FAIL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-AUDIT-FAIL-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 1,
+        "INFRA_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-AUDIT-FAIL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FAILURE_REPORTED] audit failure: HTTP 201"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-CONCURRENT-01",
+          "outcome": "INFRA_ERROR",
+          "violation": null,
+          "reason": "HTTP 500 on POST /finance/bulk"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-26/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-26/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-26",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/finance/bulk-financial.service.js",
+            "originalSha256": "06088dec6a16eedc1325f009d15f1d7a79f41f22cdec520b409716c0ecffcaa1",
+            "mutatedSha256": "9fdb63c618f7f95ea3793d1b5caff2fd4312336ce08cab33095709bf3f7d8f80"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 45
+    },
+    {
+      "id": "NC-27",
+      "priority": "financial idempotency",
+      "gate": "one committed batch per (actor, idempotency key): a retried submission replays it (authorization §8 E7)",
+      "mutation": "the stored idempotency key is no longer the client's key",
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-IDEMPOTENCY-01",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-IDEMPOTENCY-01",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-IDEMPOTENCY-01:FAIL:ASSERTION",
+        "P6-BULK-IDEMPOTENCY-CONCURRENT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-IDEMPOTENCY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-IDEMPOTENCY-01:ASSERTION, P6-BULK-IDEMPOTENCY-CONCURRENT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 11,
+        "SETUP_ERROR": 1,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-COMMIT-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "no batch row"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_DUPLICATE_BATCH] the retry returns the same batch and writes nothing"
+        },
+        {
+          "id": "P6-BULK-IDEMPOTENCY-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_BATCH] exactly one committed batch"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-27/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-27/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-27",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/finance/bulk-financial.service.js",
+            "originalSha256": "06088dec6a16eedc1325f009d15f1d7a79f41f22cdec520b409716c0ecffcaa1",
+            "mutatedSha256": "d351eeb95a88bf7d4b0af99fb271d49f3cd5bd31d09b2b5cd0e36215be6035fe"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 38
+    },
+    {
+      "id": "NC-28",
+      "priority": "employee payroll-lock enforcement",
+      "gate": "a financial write into a month locked for the employee is refused (BD-41-C)",
+      "mutation": "employee-specific locks are not reported",
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-LOCK-EMPLOYEE-01",
+        "P6-FIN-LOCK-INDIVIDUAL-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-LOCK-EMPLOYEE-01",
+        "P6-FIN-LOCK-INDIVIDUAL-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-LOCK-EMPLOYEE-01:FAIL:ASSERTION",
+        "P6-FIN-LOCK-INDIVIDUAL-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-LOCK-EMPLOYEE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-LOCK-EMPLOYEE-01:ASSERTION, P6-FIN-LOCK-INDIVIDUAL-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 11,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-LOCK-EMPLOYEE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PREVIEW_SHOWS_LOCK] the preview reports the employee lock"
+        },
+        {
+          "id": "P6-BULK-LOCK-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALISED_WITH_LOCK] the batch after the concurrent lock: HTTP 201 null"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [EMPLOYEE_LOCK_ENFORCED] create_in_locked: HTTP 201 null"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-28/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-28/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-28",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/finance/finance-payroll-lock.js",
+            "originalSha256": "80a9422b835307d9e003f2189f798184b90dd1d2b6595bdc141238ddfb132470",
+            "mutatedSha256": "d66aa5211e29f06cd286f2e49a18bdf20532be99991a9d6668a6d1bdb5a6cee8"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 38
+    },
+    {
+      "id": "NC-29",
+      "priority": "tenant payroll-lock enforcement",
+      "gate": "a financial write into a month locked tenant-wide for the employee's tenant is refused (BD-41-C / BD-41-B)",
+      "mutation": "tenant-wide locks are not reported",
+      "testFiles": [
+        "52-phase6-bulk-finance.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P6-BULK-LOCK-TENANT-01"
+      ],
+      "caughtBy": [
+        "P6-BULK-LOCK-TENANT-01"
+      ],
+      "caughtHow": [
+        "P6-BULK-LOCK-TENANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P6-BULK-LOCK-TENANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P6-BULK-LOCK-TENANT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 2
+      },
+      "notPassing": [
+        {
+          "id": "P6-BULK-LOCK-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] confirm of a preview taken before the lock: HTTP 201 null"
+        },
+        {
+          "id": "P6-FIN-LOCK-INDIVIDUAL-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_LOCK_ENFORCED] create under the tenant lock: HTTP 201 null"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-29/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-29/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-29",
+        "copyBaseSha256": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "mutations": [
+          {
+            "file": "dist/src/finance/finance-payroll-lock.js",
+            "originalSha256": "80a9422b835307d9e003f2189f798184b90dd1d2b6595bdc141238ddfb132470",
+            "mutatedSha256": "64d9fdb99b1ce53e4f5ba7208eb5ae873e7a8ef156e942710d254d219223980d"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeTreeSha256After": "dd68d80f89bc0e833914a6bbd3a9f0eba36b6fd923da2738a35a68d8e01aade9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 37
+    }
+  ],
+  "restored": {
+    "note": "run on the authoritative, never-mutated dist",
+    "testFiles": [
+      "40-phase4-contract-termination-link.test.mjs",
+      "41-phase4-tenant-payroll-lock.test.mjs",
+      "42-phase4-unified-notes.test.mjs",
+      "43-phase4-conversion.test.mjs",
+      "44-phase4-required-documents.test.mjs",
+      "45-phase4-transitions.test.mjs",
+      "47-phase5-notifications.test.mjs",
+      "48-phase6-notification-reliability.test.mjs",
+      "49-phase6-document-type-refs.test.mjs",
+      "50-phase6-note-reminders.test.mjs",
+      "51-phase6-appointments.test.mjs",
+      "52-phase6-bulk-finance.test.mjs"
+    ],
+    "counts": {
+      "PASS": 131
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "finishedAt": "2026-12-06T08:25:46.039Z",
+  "finishReason": "end of run",
+  "copiesDisposed": true
+}

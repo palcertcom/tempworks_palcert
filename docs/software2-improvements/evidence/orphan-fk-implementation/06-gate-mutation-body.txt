@@ -1,0 +1,6 @@
+::group::07-mutation-body
+mutation-body guard: 35 controllers, 180 @Body parameters on mutation routes — 114 class DTO, 19 single primitive field, 47 unvalidated (47 inventoried, 47 with a passing Phase 7A review)
+OK
+::endgroup::
+07-mutation-body exit=0 seconds=0
+release gate: all requested steps passed (mutation-body)

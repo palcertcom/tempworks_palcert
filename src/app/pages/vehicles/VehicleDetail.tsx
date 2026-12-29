@@ -23,6 +23,7 @@ import {
 } from '../../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { vehiclesApi, employeesApi } from '../../services/api';
+import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { usePermissions } from '../../hooks/usePermissions';
 import { apiError } from '../../../i18n/apiError';
 import { enumLabel } from '../../../i18n/enumLabel';
@@ -580,17 +581,12 @@ export function VehicleDetail() {
                   <TableCell><ExpiryCell date={doc.expiryDate} /></TableCell>
                   <TableCell className="text-end">
                     <div className="flex items-center justify-end gap-1">
-                      {doc.fileUrl && (
-                        <a
-                          href={doc.fileUrl?.startsWith('http') ? doc.fileUrl : `${(import.meta.env.VITE_API_URL as string | undefined)?.replace('/api/v1', '') ?? 'http://localhost:3000'}${doc.fileUrl}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          download={doc.fileName ?? undefined}
+                      {(doc.hasFile ?? !!(doc as any).fileUrl) && (
+                        <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'vehicle-document', vehicleId: id!, documentId: doc.id }, { download: true, filename: doc.fileName ?? undefined })}
                           className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-accent"
-                          title={t('pages:vehicles.detail.documents.downloadTitle', { name: doc.fileName ?? t('pages:vehicles.detail.documents.defaultFileName') })}
-                        >
+                          title={t('pages:vehicles.detail.documents.downloadTitle', { name: doc.fileName ?? t('pages:vehicles.detail.documents.defaultFileName') })}>
                           <Download className="w-4 h-4 text-muted-foreground" />
-                        </a>
+                        </button>
                       )}
                       {canWrite && (
                         <>

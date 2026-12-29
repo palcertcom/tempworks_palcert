@@ -13,11 +13,13 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../../components/ui/table';
-import { backupApi } from '../../services/api';
+import { backupApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { toast } from 'sonner';
 import { formatDateTime } from '../../../i18n/formatters';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { useAuthContext } from '../../contexts/AuthContext';
 
 function fmt(iso?: string | null): string {
   if (!iso) return '—';
@@ -31,7 +33,10 @@ export function DatabaseBackup() {
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
   const { canEdit } = usePermissions();
-  const isAdmin  = canEdit('settings');
+  const { user: me } = useAuthContext();
+  // Phase 1.2 (BD-01): a database backup/restore covers every tenant —
+  // PlatformAdmin SUPER only (backend: @PlatformOnly('SUPER')).
+  const isAdmin  = canEdit('settings') && hasPlatformLevel(me ?? getCurrentUser(), 'SUPER');
 
   const [locked, setLocked] = useState(false);
 

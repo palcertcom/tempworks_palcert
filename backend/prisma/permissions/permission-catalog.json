@@ -1,0 +1,903 @@
+{
+  "kind": "tempworks-permission-catalog",
+  "version": 1,
+  "matrix": "D02_FINAL_2026_12_06",
+  "note": "Phase 7A-RBAC Package D (approved 2026-12-06): the final default matrix of a FRESH installation (P1) — D-02 class 1 functional grants and class 4 declaration corrections, resolved against R-01..R-11 (doc 81). No wildcard: a permission is in a role set only if it is listed; System Admin does not receive every permission and Read Only does not receive every read. explicitOnly permissions are never in a role set and never granted by any sync. An EXISTING installation receives new definitions only (P2), never a grant: role instances are not changed automatically (P4 is a read-only report; changes go through an approved P5 change set). The pre-RBAC defaults are kept in permission-catalog.pre-rbac.json for the impact inventory (REV-079).",
+  "permissions": [
+    {
+      "name": "dashboard:read",
+      "module": "dashboard",
+      "action": "read"
+    },
+    {
+      "name": "dashboard:create",
+      "module": "dashboard",
+      "action": "create"
+    },
+    {
+      "name": "dashboard:update",
+      "module": "dashboard",
+      "action": "update"
+    },
+    {
+      "name": "dashboard:delete",
+      "module": "dashboard",
+      "action": "delete"
+    },
+    {
+      "name": "employees:read",
+      "module": "employees",
+      "action": "read"
+    },
+    {
+      "name": "employees:create",
+      "module": "employees",
+      "action": "create"
+    },
+    {
+      "name": "employees:update",
+      "module": "employees",
+      "action": "update"
+    },
+    {
+      "name": "employees:delete",
+      "module": "employees",
+      "action": "delete"
+    },
+    {
+      "name": "applicants:read",
+      "module": "applicants",
+      "action": "read"
+    },
+    {
+      "name": "applicants:create",
+      "module": "applicants",
+      "action": "create"
+    },
+    {
+      "name": "applicants:update",
+      "module": "applicants",
+      "action": "update"
+    },
+    {
+      "name": "applicants:delete",
+      "module": "applicants",
+      "action": "delete"
+    },
+    {
+      "name": "applicants:request-delete",
+      "module": "applicants",
+      "action": "request-delete"
+    },
+    {
+      "name": "applications:read",
+      "module": "applications",
+      "action": "read"
+    },
+    {
+      "name": "applications:create",
+      "module": "applications",
+      "action": "create"
+    },
+    {
+      "name": "applications:update",
+      "module": "applications",
+      "action": "update"
+    },
+    {
+      "name": "applications:delete",
+      "module": "applications",
+      "action": "delete"
+    },
+    {
+      "name": "documents:read",
+      "module": "documents",
+      "action": "read"
+    },
+    {
+      "name": "documents:create",
+      "module": "documents",
+      "action": "create"
+    },
+    {
+      "name": "documents:update",
+      "module": "documents",
+      "action": "update"
+    },
+    {
+      "name": "documents:delete",
+      "module": "documents",
+      "action": "delete"
+    },
+    {
+      "name": "workflow:read",
+      "module": "workflow",
+      "action": "read"
+    },
+    {
+      "name": "workflow:create",
+      "module": "workflow",
+      "action": "create"
+    },
+    {
+      "name": "workflow:update",
+      "module": "workflow",
+      "action": "update"
+    },
+    {
+      "name": "workflow:delete",
+      "module": "workflow",
+      "action": "delete"
+    },
+    {
+      "name": "agencies:read",
+      "module": "agencies",
+      "action": "read"
+    },
+    {
+      "name": "agencies:create",
+      "module": "agencies",
+      "action": "create"
+    },
+    {
+      "name": "agencies:update",
+      "module": "agencies",
+      "action": "update"
+    },
+    {
+      "name": "agencies:delete",
+      "module": "agencies",
+      "action": "delete"
+    },
+    {
+      "name": "compliance:read",
+      "module": "compliance",
+      "action": "read"
+    },
+    {
+      "name": "compliance:create",
+      "module": "compliance",
+      "action": "create"
+    },
+    {
+      "name": "compliance:update",
+      "module": "compliance",
+      "action": "update"
+    },
+    {
+      "name": "compliance:delete",
+      "module": "compliance",
+      "action": "delete"
+    },
+    {
+      "name": "reports:read",
+      "module": "reports",
+      "action": "read"
+    },
+    {
+      "name": "reports:create",
+      "module": "reports",
+      "action": "create"
+    },
+    {
+      "name": "reports:update",
+      "module": "reports",
+      "action": "update"
+    },
+    {
+      "name": "reports:delete",
+      "module": "reports",
+      "action": "delete"
+    },
+    {
+      "name": "notifications:read",
+      "module": "notifications",
+      "action": "read"
+    },
+    {
+      "name": "notifications:create",
+      "module": "notifications",
+      "action": "create"
+    },
+    {
+      "name": "notifications:update",
+      "module": "notifications",
+      "action": "update"
+    },
+    {
+      "name": "notifications:delete",
+      "module": "notifications",
+      "action": "delete"
+    },
+    {
+      "name": "settings:read",
+      "module": "settings",
+      "action": "read"
+    },
+    {
+      "name": "settings:create",
+      "module": "settings",
+      "action": "create"
+    },
+    {
+      "name": "settings:update",
+      "module": "settings",
+      "action": "update"
+    },
+    {
+      "name": "settings:delete",
+      "module": "settings",
+      "action": "delete"
+    },
+    {
+      "name": "users:read",
+      "module": "users",
+      "action": "read"
+    },
+    {
+      "name": "users:create",
+      "module": "users",
+      "action": "create"
+    },
+    {
+      "name": "users:update",
+      "module": "users",
+      "action": "update"
+    },
+    {
+      "name": "users:delete",
+      "module": "users",
+      "action": "delete"
+    },
+    {
+      "name": "roles:read",
+      "module": "roles",
+      "action": "read"
+    },
+    {
+      "name": "roles:create",
+      "module": "roles",
+      "action": "create"
+    },
+    {
+      "name": "roles:update",
+      "module": "roles",
+      "action": "update"
+    },
+    {
+      "name": "roles:delete",
+      "module": "roles",
+      "action": "delete"
+    },
+    {
+      "name": "logs:read",
+      "module": "logs",
+      "action": "read"
+    },
+    {
+      "name": "logs:create",
+      "module": "logs",
+      "action": "create"
+    },
+    {
+      "name": "logs:update",
+      "module": "logs",
+      "action": "update"
+    },
+    {
+      "name": "logs:delete",
+      "module": "logs",
+      "action": "delete"
+    },
+    {
+      "name": "vehicles:read",
+      "module": "vehicles",
+      "action": "read"
+    },
+    {
+      "name": "vehicles:create",
+      "module": "vehicles",
+      "action": "create"
+    },
+    {
+      "name": "vehicles:update",
+      "module": "vehicles",
+      "action": "update"
+    },
+    {
+      "name": "vehicles:delete",
+      "module": "vehicles",
+      "action": "delete"
+    },
+    {
+      "name": "finance:read",
+      "module": "finance",
+      "action": "read"
+    },
+    {
+      "name": "finance:create",
+      "module": "finance",
+      "action": "create"
+    },
+    {
+      "name": "finance:update",
+      "module": "finance",
+      "action": "update"
+    },
+    {
+      "name": "finance:delete",
+      "module": "finance",
+      "action": "delete"
+    },
+    {
+      "name": "attendance:read",
+      "module": "attendance",
+      "action": "read"
+    },
+    {
+      "name": "attendance:create",
+      "module": "attendance",
+      "action": "create"
+    },
+    {
+      "name": "attendance:update",
+      "module": "attendance",
+      "action": "update"
+    },
+    {
+      "name": "attendance:delete",
+      "module": "attendance",
+      "action": "delete"
+    },
+    {
+      "name": "job-ads:read",
+      "module": "job-ads",
+      "action": "read"
+    },
+    {
+      "name": "job-ads:create",
+      "module": "job-ads",
+      "action": "create"
+    },
+    {
+      "name": "job-ads:update",
+      "module": "job-ads",
+      "action": "update"
+    },
+    {
+      "name": "job-ads:delete",
+      "module": "job-ads",
+      "action": "delete"
+    },
+    {
+      "name": "recycle-bin:read",
+      "module": "recycle-bin",
+      "action": "read"
+    },
+    {
+      "name": "recycle-bin:create",
+      "module": "recycle-bin",
+      "action": "create"
+    },
+    {
+      "name": "recycle-bin:update",
+      "module": "recycle-bin",
+      "action": "update"
+    },
+    {
+      "name": "recycle-bin:delete",
+      "module": "recycle-bin",
+      "action": "delete"
+    },
+    {
+      "name": "documents:verify",
+      "module": "documents",
+      "action": "verify"
+    },
+    {
+      "name": "documents:revert-verification",
+      "module": "documents",
+      "action": "revert-verification"
+    },
+    {
+      "name": "compliance:resolve",
+      "module": "compliance",
+      "action": "resolve"
+    },
+    {
+      "name": "reports:export",
+      "module": "reports",
+      "action": "export"
+    },
+    {
+      "name": "applicants:export",
+      "module": "applicants",
+      "action": "export"
+    },
+    {
+      "name": "employees:export",
+      "module": "employees",
+      "action": "export"
+    },
+    {
+      "name": "vehicles:export",
+      "module": "vehicles",
+      "action": "export"
+    },
+    {
+      "name": "finance:export",
+      "module": "finance",
+      "action": "export"
+    },
+    {
+      "name": "attendance:export",
+      "module": "attendance",
+      "action": "export"
+    },
+    {
+      "name": "attendance:lock",
+      "module": "attendance",
+      "action": "lock"
+    },
+    {
+      "name": "applicants:approve",
+      "module": "applicants",
+      "action": "approve"
+    },
+    {
+      "name": "applicants:convert",
+      "module": "applicants",
+      "action": "convert"
+    },
+    {
+      "name": "applicants:bulk-action",
+      "module": "applicants",
+      "action": "bulk-action"
+    },
+    {
+      "name": "users:approve",
+      "module": "users",
+      "action": "approve"
+    },
+    {
+      "name": "users:override",
+      "module": "users",
+      "action": "override"
+    },
+    {
+      "name": "agencies:manage-permissions",
+      "module": "agencies",
+      "action": "manage-permissions"
+    },
+    {
+      "name": "employees:manage-agency-access",
+      "module": "employees",
+      "action": "manage-agency-access"
+    },
+    {
+      "name": "finance:status",
+      "module": "finance",
+      "action": "status"
+    },
+    {
+      "name": "finance:bulk-create",
+      "module": "finance",
+      "action": "bulk-create"
+    },
+    {
+      "name": "recycle-bin:restore",
+      "module": "recycle-bin",
+      "action": "restore"
+    },
+    {
+      "name": "job-ads:publish",
+      "module": "job-ads",
+      "action": "publish"
+    },
+    {
+      "name": "tenants:manage-members",
+      "module": "tenants",
+      "action": "manage-members"
+    },
+    {
+      "name": "company-profiles:read",
+      "module": "company-profiles",
+      "action": "read"
+    },
+    {
+      "name": "company-profiles:create",
+      "module": "company-profiles",
+      "action": "create"
+    },
+    {
+      "name": "company-profiles:update",
+      "module": "company-profiles",
+      "action": "update"
+    },
+    {
+      "name": "company-profiles:delete",
+      "module": "company-profiles",
+      "action": "delete"
+    }
+  ],
+  "explicitOnly": [
+    "finance:bulk-create",
+    "attendance:lock"
+  ],
+  "roles": [
+    {
+      "name": "System Admin",
+      "description": "Full system access",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "dashboard:create",
+        "dashboard:update",
+        "dashboard:delete",
+        "employees:read",
+        "employees:create",
+        "employees:update",
+        "employees:delete",
+        "applicants:read",
+        "applicants:create",
+        "applicants:update",
+        "applicants:delete",
+        "applications:read",
+        "applications:create",
+        "applications:update",
+        "applications:delete",
+        "documents:read",
+        "documents:create",
+        "documents:update",
+        "documents:delete",
+        "workflow:read",
+        "workflow:create",
+        "workflow:update",
+        "workflow:delete",
+        "agencies:read",
+        "agencies:create",
+        "agencies:update",
+        "agencies:delete",
+        "compliance:read",
+        "compliance:create",
+        "compliance:update",
+        "compliance:delete",
+        "reports:read",
+        "reports:create",
+        "reports:update",
+        "reports:delete",
+        "notifications:read",
+        "notifications:create",
+        "notifications:update",
+        "notifications:delete",
+        "settings:read",
+        "settings:create",
+        "settings:update",
+        "settings:delete",
+        "users:read",
+        "users:create",
+        "users:update",
+        "users:delete",
+        "roles:read",
+        "roles:create",
+        "roles:update",
+        "roles:delete",
+        "logs:read",
+        "logs:create",
+        "logs:update",
+        "logs:delete",
+        "vehicles:read",
+        "vehicles:create",
+        "vehicles:update",
+        "vehicles:delete",
+        "finance:read",
+        "finance:create",
+        "finance:update",
+        "finance:delete",
+        "attendance:read",
+        "attendance:create",
+        "attendance:update",
+        "attendance:delete",
+        "job-ads:read",
+        "job-ads:create",
+        "job-ads:update",
+        "job-ads:delete",
+        "recycle-bin:read",
+        "recycle-bin:create",
+        "recycle-bin:update",
+        "recycle-bin:delete",
+        "documents:verify",
+        "documents:revert-verification",
+        "compliance:resolve",
+        "reports:export",
+        "applicants:export",
+        "employees:export",
+        "vehicles:export",
+        "finance:export",
+        "attendance:export",
+        "applicants:approve",
+        "applicants:convert",
+        "applicants:bulk-action",
+        "users:approve",
+        "users:override",
+        "agencies:manage-permissions",
+        "employees:manage-agency-access",
+        "finance:status",
+        "recycle-bin:restore",
+        "job-ads:publish",
+        "tenants:manage-members",
+        "company-profiles:read",
+        "company-profiles:create",
+        "company-profiles:update",
+        "company-profiles:delete"
+      ]
+    },
+    {
+      "name": "HR Manager",
+      "description": "Manages HR processes and employees",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "employees:read",
+        "employees:create",
+        "employees:update",
+        "applicants:read",
+        "applicants:create",
+        "applicants:update",
+        "applicants:delete",
+        "applications:read",
+        "applications:create",
+        "applications:update",
+        "documents:read",
+        "documents:create",
+        "documents:update",
+        "workflow:read",
+        "workflow:create",
+        "workflow:update",
+        "workflow:delete",
+        "agencies:read",
+        "agencies:update",
+        "compliance:read",
+        "compliance:update",
+        "reports:read",
+        "reports:create",
+        "reports:delete",
+        "notifications:read",
+        "notifications:create",
+        "users:read",
+        "users:create",
+        "users:update",
+        "roles:read",
+        "logs:read",
+        "vehicles:read",
+        "vehicles:create",
+        "vehicles:update",
+        "finance:read",
+        "attendance:read",
+        "attendance:create",
+        "attendance:update",
+        "attendance:delete",
+        "job-ads:read",
+        "job-ads:create",
+        "job-ads:update",
+        "job-ads:delete",
+        "recycle-bin:read",
+        "documents:verify",
+        "compliance:resolve",
+        "reports:export",
+        "applicants:export",
+        "employees:export",
+        "attendance:export",
+        "applicants:approve",
+        "applicants:convert",
+        "applicants:bulk-action",
+        "users:approve",
+        "users:override",
+        "employees:manage-agency-access",
+        "job-ads:publish",
+        "company-profiles:read"
+      ]
+    },
+    {
+      "name": "Compliance Officer",
+      "description": "Manages compliance and document verification",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "employees:read",
+        "applicants:read",
+        "applications:read",
+        "documents:read",
+        "documents:create",
+        "documents:update",
+        "workflow:read",
+        "workflow:create",
+        "workflow:update",
+        "agencies:read",
+        "compliance:read",
+        "compliance:update",
+        "reports:read",
+        "notifications:read",
+        "notifications:create",
+        "logs:read",
+        "vehicles:read",
+        "attendance:read",
+        "recycle-bin:read",
+        "documents:verify",
+        "compliance:resolve",
+        "reports:export",
+        "company-profiles:read"
+      ]
+    },
+    {
+      "name": "Recruiter",
+      "description": "Handles recruitment and applications",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "employees:read",
+        "applicants:read",
+        "applicants:create",
+        "applicants:update",
+        "applications:read",
+        "applications:create",
+        "applications:update",
+        "documents:read",
+        "documents:create",
+        "workflow:read",
+        "workflow:create",
+        "workflow:update",
+        "workflow:delete",
+        "agencies:read",
+        "compliance:read",
+        "reports:read",
+        "notifications:read",
+        "logs:read",
+        "attendance:read",
+        "job-ads:read",
+        "job-ads:create",
+        "job-ads:update",
+        "applicants:export",
+        "applicants:convert",
+        "applicants:bulk-action"
+      ]
+    },
+    {
+      "name": "Agency Manager",
+      "description": "Manages own agency: candidates, profile, agency users, and attendance (Tempworks approval for new candidates)",
+      "isSystem": true,
+      "permissions": [
+        "employees:read",
+        "employees:update",
+        "applicants:read",
+        "applicants:create",
+        "applicants:update",
+        "applicants:request-delete",
+        "agencies:read",
+        "agencies:update",
+        "users:read",
+        "users:create",
+        "users:update",
+        "users:delete",
+        "applicants:export",
+        "applicants:bulk-action"
+      ]
+    },
+    {
+      "name": "Agency User",
+      "description": "Submits and edits own-agency candidates; views own agency profile",
+      "isSystem": true,
+      "permissions": [
+        "employees:read",
+        "employees:update",
+        "applicants:read",
+        "applicants:create",
+        "applicants:update",
+        "applicants:request-delete",
+        "agencies:read"
+      ]
+    },
+    {
+      "name": "Finance",
+      "description": "Financial reporting and read access",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "employees:read",
+        "applicants:read",
+        "applications:read",
+        "agencies:read",
+        "reports:read",
+        "reports:create",
+        "reports:delete",
+        "notifications:read",
+        "logs:read",
+        "finance:read",
+        "finance:create",
+        "finance:update",
+        "finance:delete",
+        "attendance:read",
+        "reports:export",
+        "finance:export",
+        "attendance:export",
+        "finance:status",
+        "company-profiles:read"
+      ]
+    },
+    {
+      "name": "Read Only",
+      "description": "Read-only access across the system",
+      "isSystem": true,
+      "permissions": [
+        "dashboard:read",
+        "employees:read",
+        "applicants:read",
+        "applications:read",
+        "documents:read",
+        "workflow:read",
+        "agencies:read",
+        "compliance:read",
+        "reports:read",
+        "notifications:read",
+        "vehicles:read",
+        "attendance:read",
+        "job-ads:read"
+      ]
+    }
+  ],
+  "readOnlyAllowlist": [
+    "dashboard:read",
+    "employees:read",
+    "applicants:read",
+    "applications:read",
+    "documents:read",
+    "workflow:read",
+    "agencies:read",
+    "compliance:read",
+    "reports:read",
+    "notifications:read",
+    "vehicles:read",
+    "attendance:read",
+    "job-ads:read"
+  ],
+  "approvals": {
+    "Agency Manager|applicants:request-delete": "R-10",
+    "Agency User|applicants:request-delete": "R-10",
+    "Compliance Officer|agencies:read": "D-02 class 1 (Compliance agency reads)",
+    "Compliance Officer|company-profiles:read": "R-04 (read)",
+    "Compliance Officer|compliance:update": "D-02 class 1 (compliance-alert operations)",
+    "Compliance Officer|workflow:create": "R-08 (work-permit and visa cases; the role is listed on no other workflow:create route)",
+    "Finance|company-profiles:read": "R-04 (read)",
+    "Finance|reports:create": "D-02 class 1 (Finance financial report operations)",
+    "Finance|reports:delete": "D-02 class 1 (Finance financial report operations)",
+    "HR Manager|applicants:delete": "D-02 class 1 (HR applicant-deletion decisions); R-10",
+    "HR Manager|attendance:create": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+    "HR Manager|attendance:delete": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+    "HR Manager|attendance:update": "D-02 class 1 (HR attendance management); payroll locks need attendance:lock (R-02)",
+    "HR Manager|company-profiles:read": "R-04 (read)",
+    "HR Manager|compliance:update": "D-02 class 1 (HR compliance-alert operations)",
+    "HR Manager|finance:read": "R-03 (read only; no create/update/delete/export/status/bulk)",
+    "HR Manager|job-ads:delete": "D-02 class 1 (HR job-ad management)",
+    "HR Manager|reports:create": "D-02 class 1 (HR report creation and management)",
+    "HR Manager|reports:delete": "D-02 class 1 (HR report creation and management)",
+    "HR Manager|roles:read": "D-02 class 1 (HR assigns roles to the users it creates; read only)",
+    "HR Manager|vehicles:create": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)",
+    "HR Manager|vehicles:update": "R-06 (HR fleet management; delete and export are sensitive: explicit grant only)",
+    "HR Manager|workflow:create": "D-02 class 1 (HR recruitment and workflow management)",
+    "HR Manager|workflow:delete": "D-02 class 1 (HR recruitment and workflow management)",
+    "Read Only|finance:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Read Only|logs:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Read Only|recycle-bin:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Read Only|roles:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Read Only|settings:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Read Only|users:read": "R-11 (explicit business-module allowlist; finance, audit logs, user directory, role administration, settings and the recycle bin excluded)",
+    "Recruiter|workflow:create": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+    "Recruiter|workflow:delete": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+    "Recruiter|workflow:update": "D-02 class 1 (pipeline assignments, authorized transitions, permitted note operations; Recruiter is listed on no template route)",
+    "System Admin|company-profiles:create": "R-04",
+    "System Admin|company-profiles:delete": "R-04",
+    "System Admin|company-profiles:read": "R-04",
+    "System Admin|company-profiles:update": "R-04",
+    "System Admin|tenants:manage-members": "D-01"
+  }
+}

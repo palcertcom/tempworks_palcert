@@ -1,0 +1,20 @@
+{
+  "columns": {
+    "document_types.expiryReminderDays": {
+      "data_type": "ARRAY",
+      "udt_name": "_int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "character_maximum_length": null,
+      "numeric_precision": null
+    }
+  },
+  "tables": {},
+  "indexes": {},
+  "constraints": {
+    "document_types.document_types_expiry_reminder_days_chk": [
+      "document_types:c:CHECK (((\"expiryReminderDays\" IS NULL) OR (cardinality(\"expiryReminderDays\") = 0) OR ((array_ndims(\"expiryReminderDays\") = 1) AND (array_lower(\"expiryReminderDays\", 1) = 1) AND (cardinality(\"expiryReminderDays\") <= 6) AND (array_position(\"expiryReminderDays\", NULL::integer) IS NULL) AND (1 <= ALL (\"expiryReminderDays\")) AND (365 >= ALL (\"expiryReminderDays\")) AND ((cardinality(\"expiryReminderDays\") < 2) OR (\"expiryReminderDays\"[1] > \"expiryReminderDays\"[2])) AND ((cardinality(\"expiryReminderDays\") < 3) OR (\"expiryReminderDays\"[2] > \"expiryReminderDays\"[3])) AND ((cardinality(\"expiryReminderDays\") < 4) OR (\"expiryReminderDays\"[3] > \"expiryReminderDays\"[4])) AND ((cardinality(\"expiryReminderDays\") < 5) OR (\"expiryReminderDays\"[4] > \"expiryReminderDays\"[5])) AND ((cardinality(\"expiryReminderDays\") < 6) OR (\"expiryReminderDays\"[5] > \"expiryReminderDays\"[6])))))"
+    ]
+  },
+  "enums": {}
+}

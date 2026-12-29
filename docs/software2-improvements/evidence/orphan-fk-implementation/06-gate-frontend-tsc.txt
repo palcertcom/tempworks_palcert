@@ -1,0 +1,5 @@
+::group::04-frontend-tsc
+Version 5.9.3
+::endgroup::
+04-frontend-tsc exit=0 seconds=19
+release gate: all requested steps passed (frontend-tsc)

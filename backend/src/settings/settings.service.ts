@@ -3,12 +3,42 @@ import { ModuleRef } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { AuditLogService } from '../logs/audit-log.service';
+import { validateReminderDays, parseStoredReminderDays, GLOBAL_REMINDER_DAYS_KEY, BUILTIN_REMINDER_DAYS } from '../notifications/delivery-policy';
+import { BadRequestException as ReminderBadRequest } from '@nestjs/common';
+
+/** Phase 5 (BD-37): a reminder interval list that breaks the rule. */
+function reminderDaysInvalid(reason: string) {
+  return new ReminderBadRequest({
+    code: 'SETTINGS.REMINDER_DAYS_INVALID',
+    message: 'Reminder intervals must be 1 to 6 different whole numbers of days between 1 and 365.',
+    params: { reason },
+  });
+}
 import { BatchUpdateSettingsDto } from './dto/update-settings.dto';
 import { CreateJobTypeDto } from './dto/create-job-type.dto';
+import { refNames, refsOfSources, refView, replaceSourceRefs, requestedTypes, type RequirementSourceKindRef, type TypeRow } from '../documents/document-requirement-refs';
 import { CreateDocumentTypeDto } from './dto/create-document-type.dto';
 import { CreateNotificationRuleDto } from './dto/create-notification-rule.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NOTIF_EVENTS } from '../notifications/notification-events';
+import { guardString, guardInt, guardBoolean, guardEnum, guardObject, guardStringArray } from '../common/validation/body-guards';
+import { WorkflowCategory } from '@prisma/client';
+
+/** Phase 7A (E3): typed body of a stage TEMPLATE create/update (`any`
+ *  bodies; an unknown category or a non-array requirement list was a 500). */
+const STAGE_TEMPLATE_CATEGORIES = Object.values(WorkflowCategory) as string[];
+function assertStageTemplateBody(dto: any, isCreate: boolean) {
+  guardObject(dto ?? {}, '(body)');
+  guardString(dto?.name, 'name', { optional: !isCreate, max: 100, nonEmpty: true });
+  guardString(dto?.description, 'description', { optional: true, nullable: true, max: 2000 });
+  guardString(dto?.color, 'color', { optional: true, nullable: true, max: 32 });
+  guardEnum(dto?.category, 'category', STAGE_TEMPLATE_CATEGORIES, { optional: true });
+  guardBoolean(dto?.isActive, 'isActive', { optional: true });
+  guardInt(dto?.order, 'order', { optional: true, min: 0, max: 100000 });
+  for (const f of ['requirementsActions', 'requirementsApprovals', 'requirementsDocuments', 'requirementDocumentTypeIds']) {
+    guardStringArray(dto?.[f], f, { optional: true, maxItems: 200, maxLength: 200 });
+  }
+}
 
 @Injectable()
 export class SettingsService {
@@ -87,6 +117,8 @@ export class SettingsService {
   }
 
   async updateVehicleSetting(shortKey: string, values: string[], userId: string) {
+    // Phase 7A (E3): a non-array was a TypeError (500); bounded list of text.
+    guardStringArray(values ?? [], 'values', { maxItems: 500, maxLength: 200 });
     const fullKey = `vehicle.${shortKey}`;
     if (!this.VEHICLE_LOOKUP_KEYS.includes(fullKey)) {
       throw new NotFoundException(`Unknown vehicle settings key: ${shortKey}`);
@@ -295,75 +327,82 @@ export class SettingsService {
   // ─── Job Types ──────────────────────────────────────────────────────────────
   async findJobTypes(opts?: { includeInactive?: boolean }) {
     // Phase 3.16 — `deletedAt` rows are out of scope here (they live in
-    // the Recycle Bin). Ensure the soft-delete columns exist before
-    // querying so dev DBs that have drifted from the migration history
-    // are self-healed on the very first list call.
-    await this.ensureJobTypeSoftDeleteColumns();
+    // the Recycle Bin). The columns are part of the release schema
+    // (verified at start-up by the read-only readiness check; Phase 7A L-1).
     const where: any = { deletedAt: null };
     if (!opts?.includeInactive) where.isActive = true;
-    return this.prisma.jobType.findMany({
+    const rows = await this.prisma.jobType.findMany({
       where,
       orderBy: { name: 'asc' },
       include: { _count: { select: { applicants: true } } },
     });
+    return this.withRequirementRefs('JOB_TYPE', rows, 'requiredDocuments');
+  }
+
+  /**
+   * Phase 6 (P6-DOCUMENT-TYPE-SCHEMA): attach the stable requirement
+   * references of name-based sources. A source with references reports its
+   * CURRENT type names in the name field (so a renamed type shows its new
+   * name) plus `requiredDocumentTypeIds` and `requiredDocumentRefs`
+   * (with the resolution of unresolved reconciled entries).
+   */
+  private async withRequirementRefs<T extends { id: string }>(kind: RequirementSourceKindRef, rows: T[], nameField: string): Promise<Array<T & { requiredDocumentTypeIds: string[]; requiredDocumentRefs: ReturnType<typeof refView> | null }>> {
+    const refs = await refsOfSources(this.prisma, kind, rows.map((r) => r.id));
+    return rows.map((r) => {
+      const list = refs.get(r.id);
+      if (!list) return { ...r, requiredDocumentTypeIds: [], requiredDocumentRefs: null };
+      return {
+        ...r, [nameField]: refNames(list),
+        requiredDocumentTypeIds: list.filter((x) => x.documentTypeId && !x.documentType?.deletedAt).map((x) => x.documentTypeId!),
+        requiredDocumentRefs: refView(list),
+      };
+    });
+  }
+
+  /** Phase 6: write a source's requirements BY ID (with its name list kept in step), in one transaction. */
+  private async writeWithRequirements(
+    kind: RequirementSourceKindRef, nameField: 'requiredDocuments' | 'requirementsDocuments',
+    types: TypeRow[] | undefined, actorId: string | undefined,
+    write: (tx: any, names: string[] | undefined) => Promise<any>,
+  ): Promise<any> {
+    return this.prisma.$transaction(async (tx: any) => {
+      const names = types?.map((t) => t.name);
+      const row = await write(tx, names);
+      if (types) await replaceSourceRefs(tx, kind, row.id, types, actorId ?? null);
+      return row;
+    });
   }
 
   async createJobType(dto: CreateJobTypeDto, actorId?: string) {
-    const jt = await this.prisma.jobType.create({ data: { ...dto, isActive: dto.isActive ?? true } });
+    const { requiredDocumentTypeIds, requiredDocuments, ...rest } = dto as CreateJobTypeDto & { requiredDocumentTypeIds?: string[] };
+    const types = (await requestedTypes(this.prisma, requiredDocumentTypeIds, requiredDocuments)) ?? [];
+    const jt = await this.writeWithRequirements('JOB_TYPE', 'requiredDocuments', types, actorId,
+      (tx, names) => tx.jobType.create({ data: { ...rest, requiredDocuments: names ?? [], isActive: dto.isActive ?? true } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
       entity: 'JobType',
       entityId: jt.id,
-      changes: { name: jt.name },
+      changes: { name: jt.name, requiredDocumentTypeIds: types.map((t) => t.id) },
     });
-    return jt;
+    return (await this.withRequirementRefs('JOB_TYPE', [jt], 'requiredDocuments'))[0];
   }
 
   async updateJobType(id: string, dto: Partial<CreateJobTypeDto>, actorId?: string) {
     const jt = await this.prisma.jobType.findUnique({ where: { id } });
     if (!jt) throw new NotFoundException('Job type not found');
-    const updated = await this.prisma.jobType.update({ where: { id }, data: dto });
+    const { requiredDocumentTypeIds, requiredDocuments, ...rest } = dto as Partial<CreateJobTypeDto> & { requiredDocumentTypeIds?: string[] };
+    const types = await requestedTypes(this.prisma, requiredDocumentTypeIds, requiredDocuments);
+    const updated = await this.writeWithRequirements('JOB_TYPE', 'requiredDocuments', types, actorId,
+      (tx, names) => tx.jobType.update({ where: { id }, data: { ...rest, ...(names ? { requiredDocuments: names } : {}) } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
       entity: 'JobType',
       entityId: id,
-      changes: dto as any,
+      changes: { ...rest, ...(types ? { requiredDocumentTypeIds: types.map((t) => t.id) } : {}) } as any,
     });
-    return updated;
-  }
-
-  /**
-   * Phase 3.16 — make sure the job_types soft-delete columns exist
-   * before any read/write touches them. Idempotent and additive;
-   * matches the saas_phase316_jobtype_soft_delete migration so dev DBs
-   * that have drifted from the migration history are auto-healed on
-   * the first job-type list or delete call. Memoised per process so
-   * we don't issue redundant ALTERs.
-   */
-  private jobTypeSoftDeleteReady: Promise<void> | null = null;
-  private ensureJobTypeSoftDeleteColumns(): Promise<void> {
-    if (this.jobTypeSoftDeleteReady) return this.jobTypeSoftDeleteReady;
-    this.jobTypeSoftDeleteReady = (async () => {
-      try {
-        await this.prisma.$executeRawUnsafe(`
-          ALTER TABLE "job_types"
-            ADD COLUMN IF NOT EXISTS "deletedAt"      TIMESTAMP(3),
-            ADD COLUMN IF NOT EXISTS "deletedBy"      TEXT,
-            ADD COLUMN IF NOT EXISTS "deletionReason" TEXT;
-        `);
-        await this.prisma.$executeRawUnsafe(
-          `CREATE INDEX IF NOT EXISTS "job_types_deletedAt_idx" ON "job_types"("deletedAt");`,
-        );
-      } catch {
-        // best-effort: if the ALTER fails the subsequent typed query
-        // will surface the real error. Reset the promise so a retry
-        // is possible on the next call.
-        this.jobTypeSoftDeleteReady = null;
-      }
-    })();
-    return this.jobTypeSoftDeleteReady;
+    return (await this.withRequirementRefs('JOB_TYPE', [updated], 'requiredDocuments'))[0];
   }
 
   async deleteJobType(id: string, actorId?: string) {
@@ -372,7 +411,6 @@ export class SettingsService {
     if ((jt as any).deletedAt) {
       return { deleted: true, message: 'Job type is already deleted' };
     }
-    await this.ensureJobTypeSoftDeleteColumns();
 
     // Phase 3.16 — soft-delete via deletedAt. The row drops out of the
     // settings list and surfaces in the Recycle Bin for restore or
@@ -422,6 +460,10 @@ export class SettingsService {
   }
 
   async createTransactionType(dto: { name: string; sortOrder?: number; isActive?: boolean }, actorId?: string) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.name, 'name', { max: 120 });
+    guardInt(dto.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto.isActive, 'isActive', { optional: true });
     const trimmed = (dto.name ?? '').trim();
     if (!trimmed) throw new NotFoundException('Name is required');
     try {
@@ -449,6 +491,10 @@ export class SettingsService {
     dto: { name?: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.name, 'name', { optional: true, max: 120, nonEmpty: true });
+    guardInt(dto?.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto?.isActive, 'isActive', { optional: true });
     const existing = await (this.prisma as any).financeTransactionType.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Transaction type not found');
     const data: any = {};
@@ -459,7 +505,7 @@ export class SettingsService {
       const updated = await (this.prisma as any).financeTransactionType.update({ where: { id }, data });
       await this.auditLog.log({
         userId: actorId, action: 'UPDATE', entity: 'FinanceTransactionType',
-        entityId: id, changes: dto as any,
+        entityId: id, changes: data, // the applied fields, never the raw body
       });
       return updated;
     } catch (err: any) {
@@ -485,6 +531,11 @@ export class SettingsService {
     dto: { value: string; label: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.value, 'value', { max: 64 });
+    guardString(dto.label, 'label', { max: 120 });
+    guardInt(dto.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto.isActive, 'isActive', { optional: true });
     const value = (dto.value ?? '').trim();
     const label = (dto.label ?? '').trim();
     if (!value) throw new NotFoundException('Value is required');
@@ -514,6 +565,11 @@ export class SettingsService {
     dto: { value?: string; label?: string; sortOrder?: number; isActive?: boolean },
     actorId?: string,
   ) {
+    // Phase 7A (E3): typed body (a wrong type was a 500).
+    guardString(dto?.value, 'value', { optional: true, max: 64, nonEmpty: true });
+    guardString(dto?.label, 'label', { optional: true, max: 120, nonEmpty: true });
+    guardInt(dto?.sortOrder, 'sortOrder', { optional: true, min: -100000, max: 100000 });
+    guardBoolean(dto?.isActive, 'isActive', { optional: true });
     const existing = await (this.prisma as any).workHistoryEventTypeSetting.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Event type not found');
     const data: any = {};
@@ -525,7 +581,7 @@ export class SettingsService {
       const updated = await (this.prisma as any).workHistoryEventTypeSetting.update({ where: { id }, data });
       await this.auditLog.log({
         userId: actorId, action: 'UPDATE', entity: 'WorkHistoryEventType',
-        entityId: id, changes: dto as any,
+        entityId: id, changes: data, // the applied fields, never the raw body
       });
       return updated;
     } catch (err: any) {
@@ -578,14 +634,24 @@ export class SettingsService {
     return dt;
   }
 
+  /** Phase 5 (BD-37): canonical per-type override ([] = inherit), or a 400 with the reason. */
+  private reminderOverride(input: number[] | null | undefined): number[] | undefined {
+    if (input === undefined) return undefined;
+    if (input === null || (Array.isArray(input) && input.length === 0)) return [];
+    const v = validateReminderDays(input);
+    if (v.ok !== true) throw reminderDaysInvalid((v as { error: string }).error);
+    return v.days;
+  }
+
   async createDocumentType(dto: CreateDocumentTypeDto, actorId?: string) {
-    const dt = await this.prisma.documentType.create({ data: { ...dto, isActive: dto.isActive ?? true } });
+    const expiryReminderDays = this.reminderOverride(dto.expiryReminderDays);
+    const dt = await this.prisma.documentType.create({ data: { ...dto, expiryReminderDays: expiryReminderDays ?? [], isActive: dto.isActive ?? true } });
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
       entity: 'DocumentType',
       entityId: dt.id,
-      changes: { name: dt.name, category: dt.category },
+      changes: { name: dt.name, category: dt.category, expiryReminderDays: dt.expiryReminderDays },
     });
     return dt;
   }
@@ -593,15 +659,59 @@ export class SettingsService {
   async updateDocumentType(id: string, dto: Partial<CreateDocumentTypeDto>, actorId?: string) {
     const dt = await this.prisma.documentType.findUnique({ where: { id } });
     if (!dt) throw new NotFoundException('Document type not found');
-    const updated = await this.prisma.documentType.update({ where: { id }, data: dto });
+    const expiryReminderDays = this.reminderOverride(dto.expiryReminderDays);
+    const data: any = { ...dto };
+    if (expiryReminderDays === undefined) delete data.expiryReminderDays; else data.expiryReminderDays = expiryReminderDays;
+    const updated = await this.prisma.documentType.update({ where: { id }, data });
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
       entity: 'DocumentType',
       entityId: id,
-      changes: dto as any,
+      changes: {
+        ...(dto as any),
+        ...(expiryReminderDays !== undefined ? { expiryReminderDays: { from: dt.expiryReminderDays ?? [], to: expiryReminderDays } } : {}),
+      },
     });
     return updated;
+  }
+
+  /** Phase 5 (BD-37): the global reminder intervals and where they come from. */
+  async getGlobalReminderDays(): Promise<{ days: number[]; source: 'GLOBAL' | 'BUILTIN'; builtin: number[]; storedInvalid: boolean }> {
+    const row = await this.prisma.systemSetting.findUnique({ where: { key: GLOBAL_REMINDER_DAYS_KEY }, select: { value: true } });
+    const parsed = parseStoredReminderDays(row?.value);
+    return {
+      days: parsed ?? [...BUILTIN_REMINDER_DAYS],
+      source: parsed ? 'GLOBAL' : 'BUILTIN',
+      builtin: [...BUILTIN_REMINDER_DAYS],
+      storedInvalid: !!row && !parsed,
+    };
+  }
+
+  /** Phase 5 (BD-37/BD-48): set (validated) or reset (null) the global intervals; audited. */
+  async setGlobalReminderDays(input: number[] | null, actorId?: string) {
+    const before = await this.getGlobalReminderDays();
+    if (input === null) {
+      await this.prisma.systemSetting.deleteMany({ where: { key: GLOBAL_REMINDER_DAYS_KEY } });
+    } else {
+      const v = validateReminderDays(input);
+      if (v.ok !== true) throw reminderDaysInvalid((v as { error: string }).error);
+      const value = JSON.stringify(v.days);
+      await this.prisma.systemSetting.upsert({
+        where: { key: GLOBAL_REMINDER_DAYS_KEY },
+        update: { value, updatedById: actorId ?? null },
+        create: { key: GLOBAL_REMINDER_DAYS_KEY, value, description: 'Global document expiry reminder intervals (days before expiry, BD-37).', category: 'notifications', isPublic: false, updatedById: actorId ?? null },
+      });
+    }
+    const after = await this.getGlobalReminderDays();
+    await this.auditLog.log({
+      userId: actorId,
+      action: 'UPDATE',
+      entity: 'SystemSetting',
+      entityId: GLOBAL_REMINDER_DAYS_KEY,
+      changes: { expiryReminderDays: { from: before.source === 'GLOBAL' ? before.days : null, to: after.source === 'GLOBAL' ? after.days : null } },
+    });
+    return after;
   }
 
   async deleteDocumentType(id: string, actorId?: string) {
@@ -620,24 +730,27 @@ export class SettingsService {
 
   // ─── Workflow Stages ─────────────────────────────────────────────────────────
   async findWorkflowStages() {
-    return this.prisma.stageTemplate.findMany({ orderBy: { order: 'asc' } });
+    const rows = await this.prisma.stageTemplate.findMany({ orderBy: { order: 'asc' } });
+    return this.withRequirementRefs('STAGE_TEMPLATE', rows, 'requirementsDocuments');
   }
 
   async createWorkflowStage(dto: any, actorId?: string) {
+    assertStageTemplateBody(dto, true);
     const maxOrder = await this.prisma.stageTemplate.aggregate({ _max: { order: true } });
     const nextOrder = (maxOrder._max.order ?? 0) + 1;
-    const stage = await this.prisma.stageTemplate.create({
+    const types = (await requestedTypes(this.prisma, dto?.requirementDocumentTypeIds, dto?.requirementsDocuments)) ?? [];
+    const stage = await this.writeWithRequirements('STAGE_TEMPLATE', 'requirementsDocuments', types, actorId, (tx, names) => tx.stageTemplate.create({
       data: {
         name: dto.name,
         description: dto.description,
         color: dto.color ?? '#2563EB',
         order: nextOrder,
         category: dto.category ?? 'INITIAL',
-        requirementsDocuments: dto.requirementsDocuments ?? [],
+        requirementsDocuments: names ?? [],
         requirementsActions: dto.requirementsActions ?? [],
         requirementsApprovals: dto.requirementsApprovals ?? [],
       },
-    });
+    }));
     await this.auditLog.log({
       userId: actorId,
       action: 'CREATE',
@@ -649,15 +762,27 @@ export class SettingsService {
   }
 
   async updateWorkflowStage(id: string, dto: any, actorId?: string) {
+    assertStageTemplateBody(dto, false);
     const stage = await this.prisma.stageTemplate.findUnique({ where: { id } });
     if (!stage) throw new NotFoundException('Workflow stage not found');
-    const updated = await this.prisma.stageTemplate.update({ where: { id }, data: dto });
+    // Phase 2 Package E (REV-048 / SEC-21): only the template's editable
+    // scalar fields; never its id, timestamps or nested relation writes.
+    const data: Record<string, any> = {};
+    // Phase 6: required documents are written BY ID (requirementDocumentTypeIds;
+    // names from older clients are resolved strictly), the name list kept in step.
+    for (const k of ['name', 'description', 'color', 'category', 'isActive', 'order', 'requirementsActions', 'requirementsApprovals']) {
+      if (dto && Object.prototype.hasOwnProperty.call(dto, k) && dto[k] !== undefined) data[k] = dto[k];
+    }
+    const types = await requestedTypes(this.prisma, dto?.requirementDocumentTypeIds, dto?.requirementsDocuments);
+    const updated = await this.writeWithRequirements('STAGE_TEMPLATE', 'requirementsDocuments', types, actorId,
+      (tx, names) => tx.stageTemplate.update({ where: { id }, data: { ...data, ...(names ? { requirementsDocuments: names } : {}) } }));
     await this.auditLog.log({
       userId: actorId,
       action: 'UPDATE',
       entity: 'StageTemplate',
       entityId: id,
-      changes: dto,
+      // Phase 7A (E3): the applied fields, never the raw body.
+      changes: { ...data, ...(types ? { requirementDocumentTypeIds: types.map((t) => t.id) } : {}) },
     });
     return updated;
   }
@@ -677,7 +802,21 @@ export class SettingsService {
   }
 
   async reorderWorkflowStages(orders: { id: string; order: number }[], actorId?: string) {
-    await Promise.all(
+    // Phase 7A (E3): a non-array was a TypeError (500); a bad entry failed
+    // after other rows had been updated (parallel, no transaction). Every
+    // entry is checked first and the reorder is one transaction.
+    if (!Array.isArray(orders)) {
+      throw new ReminderBadRequest({ code: 'VALIDATION.ARRAY_EXPECTED', message: 'orders must be a list', params: { field: 'orders' } });
+    }
+    if (orders.length > 1000) {
+      throw new ReminderBadRequest({ code: 'VALIDATION.MAX_VALUE', message: 'Too many entries', params: { field: 'orders', max: 1000 } });
+    }
+    for (const o of orders) {
+      guardObject(o, 'orders');
+      guardString((o as any).id, 'orders.id', { max: 64, nonEmpty: true });
+      guardInt((o as any).order, 'orders.order', { min: 0, max: 100000 });
+    }
+    await this.prisma.$transaction(
       orders.map(({ id, order }) =>
         this.prisma.stageTemplate.update({ where: { id }, data: { order } }),
       ),
@@ -687,7 +826,7 @@ export class SettingsService {
       action: 'UPDATE',
       entity: 'StageTemplate',
       entityId: 'bulk',
-      changes: { reorder: orders },
+      changes: { reorder: orders.map(({ id, order }) => ({ id, order })) },
     });
     return { message: 'Stages reordered' };
   }
@@ -716,6 +855,16 @@ export class SettingsService {
   }
 
   async updateSystemInfo(data: Record<string, string>, userId: string): Promise<Record<string, string>> {
+    // Phase 7A (E3): every value of a known key must be text (an object was a
+    // 500 after earlier keys had been written); unknown keys stay ignored and
+    // are no longer copied into the audit record.
+    guardObject(data ?? {}, '(body)');
+    const applied: Record<string, string> = {};
+    for (const [field, value] of Object.entries(data ?? {})) {
+      if (!this.SYSTEM_INFO_KEYS.includes(`system.${field}`)) continue;
+      guardString(value, field, { max: 500 });
+      applied[field] = value;
+    }
     // Snapshot the current version BEFORE the upsert so we can detect a
     // delta and fire SYSTEM_VERSION_UPDATED to every active user. The
     // value lives in the same `system_settings` table the form writes
@@ -740,7 +889,7 @@ export class SettingsService {
       action: 'UPDATE',
       entity: 'SystemInfo',
       entityId: 'system',
-      changes: data as any,
+      changes: applied as any,
     });
 
     const nextVersion = typeof data.version === 'string' ? data.version.trim() : null;

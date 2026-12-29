@@ -1,0 +1,71 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 8,
+  "id": "7b-08",
+  "title": "BD-02 authentication configuration",
+  "method": "provider app-spec export (allowlisted names / values, secret presence only) + operator attestations C-01 – C-09",
+  "manualInputRequired": [],
+  "facts": {
+    "checks": {
+      "C-01": "VERIFIED",
+      "C-02": "FINDING",
+      "C-03": "VERIFIED",
+      "C-07": "VERIFIED",
+      "C-08": "VERIFIED",
+      "C-09": "VERIFIED",
+      "plaintextSecrets": [
+        "FINANCE_PREVIEW_SECRET"
+      ],
+      "FE-01": "VERIFIED",
+      "C-04": "VERIFIED",
+      "C-05": "VERIFIED",
+      "C-06": "VERIFIED"
+    },
+    "recordedValues": {
+      "NODE_ENV": "production",
+      "UPLOAD_STORAGE_DRIVER": "s3",
+      "BACKUP_ENGINE": "pg_dump",
+      "TENANT_LOGIN_REQUIRED": "true"
+    },
+    "secretPresence": {
+      "JWT_SECRET": {
+        "present": true,
+        "type": "SECRET"
+      },
+      "JWT_REFRESH_SECRET": {
+        "present": true,
+        "type": "SECRET"
+      },
+      "JWT_REFRESH_DIGEST_SECRET": {
+        "present": true,
+        "type": "SECRET"
+      },
+      "FINANCE_PREVIEW_SECRET": {
+        "present": true,
+        "type": "GENERAL"
+      },
+      "DO_SPACES_ACCESS_KEY": {
+        "present": true,
+        "type": "SECRET"
+      },
+      "DATABASE_URL": {
+        "present": true,
+        "type": "SECRET"
+      },
+      "RESEND_API_KEY": {
+        "present": true,
+        "type": "SECRET"
+      }
+    }
+  },
+  "reasons": [
+    "C-02: FINDING (secret stored as a plain variable: FINANCE_PREVIEW_SECRET — name only, value not copied)",
+    "C-04 – C-06 compare with the BD-02 decision (pending): VERIFIED only when the operator input marks the decided value as matched"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "OBSERVED",
+    "MANUAL_ATTESTATION"
+  ]
+}

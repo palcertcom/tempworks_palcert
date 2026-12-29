@@ -1,0 +1,66 @@
+{
+  "at": "2026-12-07T05:00:00.662Z",
+  "totals": {
+    "frontend-full": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "frontend-runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "backend-full": {
+      "info": 0,
+      "low": 3,
+      "moderate": 23,
+      "high": 2,
+      "critical": 0,
+      "total": 28
+    },
+    "backend-runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 16,
+      "high": 1,
+      "critical": 0,
+      "total": 17
+    }
+  },
+  "problems": [],
+  "openResiduals": [
+    "GHSA-36xv-jgw5-4q75",
+    "GHSA-xcpc-8h2w-3j85",
+    "GHSA-vwc7-r8mq-g2x9",
+    "GHSA-7q85-xj36-vmfc",
+    "GHSA-rcw4-f5rp-g42v",
+    "GHSA-j5f4-cc29-5x44",
+    "GHSA-p634-w6r4-rjp2",
+    "GHSA-c6fg-446q-cg94",
+    "GHSA-8238-w5pm-2374",
+    "GHSA-2g4f-4pwh-qvx6",
+    "GHSA-5v7r-6r5c-r473",
+    "GHSA-j47w-4g3g-c36v",
+    "GHSA-3g3m-2fjr-6pw4",
+    "GHSA-c6wh-w8c3-cv3g",
+    "GHSA-g3hv-75wg-m249",
+    "GHSA-c859-jr93-m5j4",
+    "GHSA-q8mj-m7cp-5q26",
+    "GHSA-x5fp-wj9c-mxmx",
+    "GHSA-4mjr-xmp4-gh2g",
+    "GHSA-6pq8-jhm2-2vcw",
+    "GHSA-52f5-9888-hmc6",
+    "GHSA-ph9p-34f9-6g65",
+    "GHSA-w5hq-g745-h8pq",
+    "GHSA-8fgc-7cc6-rx7x",
+    "GHSA-38r7-794h-5758"
+  ],
+  "gone": []
+}

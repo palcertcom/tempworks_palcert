@@ -1,0 +1,210 @@
+{
+ "outcome": "IDENTICAL",
+ "tablesCompared": 87,
+ "differences": [],
+ "precision": [
+  {
+   "table": "agency_permission_overrides",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "agency_permission_overrides",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "applicants",
+   "column": "approvedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "application_drafts",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "application_drafts",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "attendance_locked_periods",
+   "column": "lockedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "candidate_workflow_assignments",
+   "column": "assignedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "candidate_workflow_assignments",
+   "column": "completedAt",
+   "subMillisecondBefore": 2,
+   "archived": 2,
+   "ok": true
+  },
+  {
+   "table": "employee_agency_access",
+   "column": "grantedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history_attachments",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_work_history_attachments",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_workflow_assignments",
+   "column": "assignedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "employee_workflow_assignments",
+   "column": "completedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "finance_transaction_types",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "finance_transaction_types",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "financial_record_deductions",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "financial_record_deductions",
+   "column": "deductionDate",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "users",
+   "column": "approvedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "work_history_event_types",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "work_history_event_types",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_access_users",
+   "column": "grantedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_stages",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflow_stages",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "createdAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "deletedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  },
+  {
+   "table": "workflows",
+   "column": "updatedAt",
+   "subMillisecondBefore": 3,
+   "archived": 3,
+   "ok": true
+  }
+ ]
+}

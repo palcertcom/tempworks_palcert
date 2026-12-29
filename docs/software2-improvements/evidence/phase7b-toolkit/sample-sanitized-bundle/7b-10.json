@@ -1,0 +1,22 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 10,
+  "id": "7b-10",
+  "title": "Legacy tenantless accounts and agencies",
+  "method": "Q-10 (legacy-unlinked-inventory queries)",
+  "manualInputRequired": [],
+  "facts": {
+    "unlinkedUsers": 1,
+    "membershipOnly": 0,
+    "platformOnly": 1,
+    "agenciesWithoutTenant": 1
+  },
+  "reasons": [
+    "tenantless accounts / agencies exist (BD-45 case-by-case; none is assigned automatically)"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "OBSERVED"
+  ]
+}

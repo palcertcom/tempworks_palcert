@@ -1,0 +1,22 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 4,
+  "id": "7b-04",
+  "title": "Migration history",
+  "method": "Q-04",
+  "manualInputRequired": [],
+  "facts": {
+    "rows": 13,
+    "historicalNotFinished": [],
+    "unknownMigrations": 0,
+    "releasePresent": []
+  },
+  "reasons": [
+    "H1 – H13 finished; no unknown or release entries"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

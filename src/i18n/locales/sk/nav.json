@@ -1,4 +1,7 @@
 {
+  "navigationMenu": "Navigácia",
+  "expandNavigation": "Rozbaliť ponuku",
+  "closeNavigation": "Zbaliť ponuku",
   "dashboard": "Prehľad",
   "applicants": "Uchádzači",
   "candidates": "Kandidáti",
@@ -74,5 +77,7 @@
     "strengthFair": "Priemerné",
     "strengthGood": "Dobré",
     "strengthStrong": "Silné"
-  }
+  },
+  "appointments": "Termíny",
+  "platformFinancialReview": "Finančná kontrola (platforma)"
 }

@@ -1,0 +1,39 @@
+{
+  "kind": "tempworks-phase7b-operator-input",
+  "version": 1,
+  "attestedBy": "<role of the person attesting, not a name, e.g. product owner>",
+  "attestedAt": "<YYYY-MM-DD>",
+  "deployedRevision": { "sha": null, "method": "<how it was read, e.g. App Platform active deployment>" },
+  "provider": { "name": "DigitalOcean", "confirmed": false },
+  "config": {
+    "C02_secretsDistinctAndLongEnough": null,
+    "C04_decided": null,
+    "C05_decided": null,
+    "C06_decided": null
+  },
+  "topology": {
+    "T01_proxyChain": "",
+    "T02_trustProxy": "",
+    "T03_instances": null,
+    "T04_sharedThrottleStore": null
+  },
+  "explicitGrantPlan": {
+    "finance:bulk-create": { "decided": false, "holders": [] },
+    "attendance:lock": { "decided": false, "holders": [] },
+    "recycle-bin:restore": { "decided": false, "holders": [] },
+    "tenants:manage-members": { "decided": false, "holders": [] },
+    "company-profiles:read": { "decided": false, "holders": [] },
+    "company-profiles:create": { "decided": false, "holders": [] },
+    "company-profiles:update": { "decided": false, "holders": [] },
+    "company-profiles:delete": { "decided": false, "holders": [] }
+  },
+  "grantIntentDecisions": { "recorded": false, "reference": "" },
+  "backups": { "maxAgeHours": 48 },
+  "cdn": { "formerlyPublicObjectsMayBeCached": null },
+  "_notes": [
+    "Fill in OUTSIDE the repository. Values are attestations (true / false / null = not answered); no secret value is ever entered.",
+    "C02: true only if you compared the four JWT / refresh-digest / finance-preview secrets yourself (lengths and pairwise difference) without copying them anywhere.",
+    "C04 – C06: true when the configured value matches the BD-02 decision recorded by the product owner.",
+    "holders: role names only (they are reduced to a count in the sanitized bundle). No grant is made by this toolkit."
+  ]
+}

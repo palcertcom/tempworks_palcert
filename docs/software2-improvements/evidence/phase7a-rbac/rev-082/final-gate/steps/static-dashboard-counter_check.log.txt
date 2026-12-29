@@ -1,0 +1,7 @@
+✓ R-1(b): pipeline IN_PROGRESS count scopes via employee.tenantId
+✓ R-1(b): bare unscoped employeeStages count is gone
+✓ R-1(c): APPROVED count scopes via progress.assignment.candidate.tenantId
+✓ R-1(c): APPROVED+REJECTED denominator count scopes via progress.assignment.candidate.tenantId
+✓ R-1(c): no bare candidateStageApproval.count calls remain
+
+All dashboard-counter-tenant checks passed.

@@ -117,7 +117,7 @@ export class TenantAuditController {
     return this.logsService.findAll(
       pagination,
       { entity, entityId, action, userId, fromDate, toDate },
-      { role: caller.role, userId: caller.id, agencyId: caller.agencyId },
+      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null /* Phase 1.3 (SEC-30) */ },
     );
   }
 
@@ -128,7 +128,7 @@ export class TenantAuditController {
   stats(@CurrentUser() caller: any, @Res({ passthrough: true }) res?: Response) {
     this.enforceRateLimit(caller, res); // @tenant-reviewed: phase260-audit-log-retry-after-header
     return this.logsService.getStats({
-      role: caller.role, userId: caller.id, agencyId: caller.agencyId,
+      role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null /* Phase 1.3 (SEC-30) */,
     });
   }
 
@@ -145,7 +145,7 @@ export class TenantAuditController {
     this.enforceRateLimit(caller, res); // @tenant-reviewed: phase260-audit-log-retry-after-header
     const parsedDays = days ? Number(days) : undefined;
     return this.logsService.previewRetentionForActor(
-      { role: caller.role, userId: caller.id, agencyId: caller.agencyId },
+      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null /* Phase 1.3 (SEC-30) */ },
       Number.isFinite(parsedDays) ? parsedDays : undefined,
     );
   }
@@ -173,7 +173,7 @@ export class TenantAuditController {
     this.enforceRateLimit(caller, res); // @tenant-reviewed: phase259-audit-log-http-rate-limit
     const out = await this.logsService.exportCsvForActor(
       { entity, entityId, action, userId, fromDate, toDate },
-      { role: caller.role, userId: caller.id, agencyId: caller.agencyId },
+      { role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null /* Phase 1.3 (SEC-30) */ },
     );
     res.set({
       'Content-Type': out.contentType,
@@ -193,7 +193,7 @@ export class TenantAuditController {
   byId(@Param('id') id: string, @CurrentUser() caller: any, @Res({ passthrough: true }) res?: Response) {
     this.enforceRateLimit(caller, res); // @tenant-reviewed: phase260-audit-log-retry-after-header
     return this.logsService.findOneForActor(id, {
-      role: caller.role, userId: caller.id, agencyId: caller.agencyId,
+      role: caller.role, userId: caller.id, agencyId: caller.agencyId, agencyIsSystem: caller.agencyIsSystem, sessionTenantId: caller.tenantId ?? null /* Phase 1.3 (SEC-30) */,
     });
   }
 }

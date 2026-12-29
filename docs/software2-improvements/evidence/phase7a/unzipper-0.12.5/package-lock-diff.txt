@@ -1,0 +1,17 @@
+backend/package-lock.json, packages changed by the exceljs > unzipper 0.12.5 override
+node_modules/big-integer: 1.6.52 -> None
+node_modules/binary: 0.3.0 -> None
+node_modules/bluebird: 3.4.7 -> 3.7.2
+node_modules/buffer-indexof-polyfill: 1.0.2 -> None
+node_modules/buffers: 0.1.1 -> None
+node_modules/chainsaw: 0.1.0 -> None
+node_modules/fstream: 1.0.12 -> None
+node_modules/fstream/node_modules/glob: 7.2.3 -> None
+node_modules/fstream/node_modules/rimraf: 2.7.1 -> None
+node_modules/jsonfile: 6.2.0 -> 6.2.0
+node_modules/listenercount: 1.0.1 -> None
+node_modules/node-int64: None -> 0.4.0
+node_modules/traverse: 0.3.9 -> None
+node_modules/universalify: 2.0.1 -> 2.0.1
+node_modules/unzipper: 0.10.14 -> 0.12.5
+node_modules/unzipper/node_modules/fs-extra: None -> 11.3.1

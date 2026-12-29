@@ -1,0 +1,43 @@
+{
+  "kind": "tempworks-permission-change-set",
+  "version": 1,
+  "id": "EXAMPLE-PROPOSAL-1",
+  "approvalRef": "EXAMPLE-ONLY (synthetic)",
+  "releaseSha": "33c46447cc26c236fdf8d2d343254b881f602788",
+  "target": {
+    "database": "p7_val_rbac_examples",
+    "databaseOid": "16384",
+    "roleIds": [
+      "bb24b3ee-eabf-46b2-8751-bac26e45fda6",
+      "c0d047ea-537f-403c-9b12-79f418d4b344"
+    ],
+    "grantFingerprint": "7f8efb4f6e0bde27e5d01004c299f05509d7ae6bba615d69e70e133969b21f2e"
+  },
+  "entries": [
+    {
+      "role": {
+        "id": "bb24b3ee-eabf-46b2-8751-bac26e45fda6",
+        "name": "Compliance Officer"
+      },
+      "permission": {
+        "name": "agencies:read"
+      },
+      "operation": "GRANT",
+      "expectedPrevious": "ABSENT",
+      "target": "GRANTED"
+    },
+    {
+      "role": {
+        "id": "c0d047ea-537f-403c-9b12-79f418d4b344",
+        "name": "Finance"
+      },
+      "permission": {
+        "name": "vehicles:read"
+      },
+      "operation": "REVOKE",
+      "expectedPrevious": "GRANTED",
+      "target": "ABSENT"
+    }
+  ],
+  "checksum": "d11f7cdc9be5fe0cc24de6b4ca8aa003a0540c952a4f39e35e80043108930423"
+}

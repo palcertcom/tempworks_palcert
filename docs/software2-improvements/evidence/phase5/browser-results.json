@@ -1,0 +1,157 @@
+[
+  {
+    "id": "P5BR-01-MUTE-REASON-REQUIRED",
+    "title": "dialog shown; Mute disabled for an empty and a blank reason; document not muted",
+    "outcome": "PASS",
+    "observed": {
+      "title": "Mute notifications for this document?",
+      "disabledEmpty": true,
+      "disabledBlank": true,
+      "muted": false
+    }
+  },
+  {
+    "id": "P5BR-02-MUTE-APPLIED",
+    "title": "toast; badge + tooltip reason; DB muted by HR with the reason; audit row; alert OPEN",
+    "outcome": "PASS",
+    "observed": {
+      "toast": "Notifications muted for this document",
+      "badgeText": "Notifications muted",
+      "tooltip": "P5BR synthetic: employee leaving, no renewal",
+      "alert": "OPEN"
+    }
+  },
+  {
+    "id": "P5BR-03-MUTED-STILL-VISIBLE",
+    "title": "row present with the badge (Compliance Officer); open alert returned by the compliance API",
+    "outcome": "PASS",
+    "observed": {
+      "listed": 1,
+      "badge": 1,
+      "alertListed": true
+    }
+  },
+  {
+    "id": "P5BR-04-UNMUTE",
+    "title": "badge gone, mute button back; DB cleared; UNMUTED audit row",
+    "outcome": "PASS",
+    "observed": {
+      "badge": 0,
+      "muteBtn": 1,
+      "muted": false
+    }
+  },
+  {
+    "id": "P5BR-05-MUTE-READONLY",
+    "title": "row visible; no mute / unmute control",
+    "outcome": "PASS",
+    "observed": {
+      "listed": 1,
+      "controls": 0
+    }
+  },
+  {
+    "id": "P5BR-06-TENANT-ADMIN-DOCTYPES-READONLY",
+    "title": "no Add, no edit links; card shows 60, 30, 14, 7 (built-in) read-only, no input",
+    "outcome": "PASS",
+    "observed": {
+      "add": 0,
+      "editLinks": 0,
+      "current": "Current: 60, 30, 14, 7 days (built-in default)",
+      "readonly": 1,
+      "input": 0
+    }
+  },
+  {
+    "id": "P5BR-07-TENANT-ADMIN-JOBTYPES-READONLY",
+    "title": "synthetic job type listed; zero management buttons",
+    "outcome": "PASS",
+    "observed": {
+      "listed": true,
+      "buttons": 0
+    }
+  },
+  {
+    "id": "P5BR-08-TENANT-ADMIN-DOCTYPE-VIEW",
+    "title": "no Edit / Deactivate on the view; forced save shows the platform-admin refusal; override unchanged (empty)",
+    "outcome": "PASS",
+    "observed": {
+      "edit": 0,
+      "deactivate": 0,
+      "toast": "This operation affects every tenant and requires platform administrator authority",
+      "stored": null
+    }
+  },
+  {
+    "id": "P5BR-09-GLOBAL-INVALID",
+    "title": "duplicate and out-of-range messages; Save disabled; nothing stored",
+    "outcome": "PASS",
+    "observed": {
+      "dupMsg": "Each interval may appear only once.",
+      "dupDisabled": true,
+      "rangeMsg": "Each interval must be between 1 and 365 days."
+    }
+  },
+  {
+    "id": "P5BR-10-GLOBAL-SAVE-RESET",
+    "title": "card shows 90, 30, 7 (platform) then 60, 30, 14, 7 (built-in); DB [90,30,7] then removed; two audit rows",
+    "outcome": "PASS",
+    "observed": {
+      "afterSave": "Current: 90, 30, 7 days (set by a platform administrator)",
+      "stored": "[90,30,7]",
+      "afterReset": "Current: 60, 30, 14, 7 days (built-in default)",
+      "audits": 2
+    }
+  },
+  {
+    "id": "P5BR-11-TYPE-OVERRIDE-INVALID",
+    "title": "rule shown; still on the edit page; override unchanged",
+    "outcome": "PASS",
+    "observed": {
+      "msg": "At most 6 intervals.",
+      "stayed": true,
+      "stored": null
+    }
+  },
+  {
+    "id": "P5BR-12-TYPE-OVERRIDE-SAVE",
+    "title": "DB [45,10]; audit from [] to [45,10]",
+    "outcome": "PASS",
+    "observed": {
+      "stored": [
+        45,
+        10
+      ],
+      "audit": {
+        "to": [
+          45,
+          10
+        ],
+        "from": []
+      }
+    }
+  },
+  {
+    "id": "P5BR-13-DOB-REQUIRED",
+    "title": "toast names the date of birth; not converted; no placeholder date written; no employee",
+    "outcome": "PASS",
+    "observed": {
+      "toast": "Cannot convert candidate: required employee data is missing (dateOfBirth). Complete the candidate profile, then retry. Nothing was changed.",
+      "converted": false,
+      "dob": null,
+      "employees": 0
+    }
+  },
+  {
+    "id": "P5BR-14-RTL-MOBILE",
+    "title": "dir=rtl; dialog and card in Arabic with no English UI words; dialog inside the 390 px viewport",
+    "outcome": "PASS",
+    "observed": {
+      "dir": "rtl",
+      "dialogWidth": 358,
+      "dialogX": 16,
+      "englishInDialog": false,
+      "englishInCard": false
+    }
+  }
+]

@@ -1,0 +1,44 @@
+Doc 104 step 4 (RP-D5, RP-D6, RP-D7): negative controls NC-65 ... NC-71
+Run: 2026-12-17T13:07:14.288Z .. 2026-12-17T13:11:30.060Z (end of run)
+Runner: backend/test/security/negative-controls.mjs --only=NC-65,...,NC-71
+Each control mutates a disposable copy of dist; test file 75 loads that copy in-process (SECFIX_DIST_DIR).
+Authoritative dist unchanged: True (788396a5e49cfc90... -> 788396a5e49cfc90...); copies disposed: True
+Unmutated build: GREEN, 7/7 PASS (75-doc104-safe-runtime-paging)
+
+CAUGHT     NC-65 safe runtime row key
+  mutation : the row key is no longer appended to the composed ORDER BY
+  caught by: D104-RPD5-SAFE-DEFAULT-ORDER-01:FAIL:ASSERTION, D104-RPD5-COMPOSER-ALL-SOURCES-01:FAIL:ASSERTION
+  D104-RPD5-SAFE-DEFAULT-ORDER-01: FAIL  undeclared security violation: [NO_REPEAT] limit 1: repeated 4b62dd00-d0be-43d3-abdc-70da6f7cb3ce,4b62dd00-d0be-43d3-abdc-70da6f7cb3ce,4b62dd00-d0be-43d3-abdc-70da6f7cb3ce
+  D104-RPD5-SAFE-SAVED-SORTS-01: FAIL  undeclared security violation: [SAVED_SORT_ORDER] lastName ASC (tied): row key id ASC, limit 2: order F1,F2,F3,F4,F5,F6,F7,F8,F9
+  D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01: FAIL  undeclared security violation: [NO_REPEAT] round 1: repeated ecd2ead6-e5c0-44a0-a645-37919d854a34
+
+CAUGHT     NC-66 safe runtime saved sort
+  mutation : executeReportTenantSafe passes no sort keys to the composer again
+  caught by: D104-RPD5-SAFE-SAVED-SORTS-01:FAIL:ASSERTION
+  D104-RPD5-SAFE-SAVED-SORTS-01: FAIL  undeclared security violation: [SAVED_SORT_ORDER] firstName DESC, limit 2: order F2,F3,F6,F4,F7,F8,F1,F9,F5
+
+CAUGHT     NC-67 safe runtime default order
+  mutation : the createdAt DESC default is no longer added
+  caught by: D104-RPD5-COMPOSER-ALL-SOURCES-01:FAIL:ASSERTION
+  D104-RPD5-COMPOSER-ALL-SOURCES-01: FAIL  undeclared security violation: [ROW_KEY_LAST] employees default: ORDER BY "e"."id" DESC, expected "e"."createdAt" DESC, "e"."id" DESC
+
+CAUGHT     NC-68 safe runtime grouped reports
+  mutation : the refusal is removed, so grouped reports run as ungrouped rows again
+  caught by: D104-RPD6-SAFE-GROUPED-REFUSED-01:FAIL:ASSERTION
+  D104-RPD6-SAFE-GROUPED-REFUSED-01: FAIL  undeclared security violation: [REFUSED_400] grouped: ran without error
+
+CAUGHT     NC-69 safe runtime primaryTotal
+  mutation : primaryTotal counts every joined row
+  caught by: D104-RPD5-SAFE-JOIN-TOTAL-01:FAIL:ASSERTION
+  D104-RPD5-SAFE-JOIN-TOTAL-01: FAIL  undeclared security violation: [PRIMARY_TOTAL] limit 1: primaryTotal 13, expected 9
+
+CAUGHT     NC-70 unwired service order
+  mutation : the service drops the caller's order before composing
+  caught by: D104-RPD7-SERVICE-DELEGATES-01:FAIL:ASSERTION
+  D104-RPD7-SERVICE-DELEGATES-01: FAIL  undeclared security violation: [ORDER_BY_PASSED] orderBy: SELECT "e"."id" AS "id", "e"."firstName" AS "firstName" FROM "employees" "e" WHERE "e"."tenantId" = $1 AND "e"."deletedAt" IS NULL AND "e"."la
+
+CAUGHT     NC-71 safe runtime row-key direction
+  mutation : the row key is always DESC
+  caught by: D104-RPD5-SAFE-SAVED-SORTS-01:FAIL:ASSERTION, D104-RPD5-COMPOSER-ALL-SOURCES-01:FAIL:ASSERTION
+  D104-RPD5-SAFE-SAVED-SORTS-01: FAIL  undeclared security violation: [SAVED_SORT_ORDER] lastName ASC (tied): row key id ASC, limit 2: order F2,F3,F6,F4,F7,F8,F1,F9,F5
+  D104-RPD5-COMPOSER-ALL-SOURCES-01: FAIL  undeclared security violation: [ROW_KEY_LAST] employees one key ASC: ORDER BY "e"."id" ASC, "e"."id" DESC, expected "e"."id" ASC, "e"."id" ASC

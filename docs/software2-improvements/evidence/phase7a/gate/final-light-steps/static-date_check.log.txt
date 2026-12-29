@@ -1,0 +1,7 @@
+✓ formatting algorithm: ISO→dd.MM.yyyy, datetime, no TZ drift, invalid→empty
+✓ src/i18n/formatters.ts: dd.MM.yyyy day-first
+✓ backend/src/common/i18n/date-format.ts: dd.MM.yyyy day-first
+✓ no US/UK-locale date formatting left in app + finance/reports/vehicles exports
+✓ no native <input type="date"> — all date entry uses <DateInput>
+
+All date-format checks passed.

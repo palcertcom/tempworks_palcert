@@ -11,6 +11,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { employeeWorkHistoryApi, usersApi, settingsApi } from '../../services/api';
+import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -29,8 +30,6 @@ import {
 } from 'lucide-react';
 import { formatDate } from '../../../i18n/formatters';
 import { DateInput } from '../ui/date-input';
-
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
 // Fallback icons + tones for the seven built-in event types. When an
 // operator adds a new type via Settings, we pick a neutral icon/tone
@@ -323,12 +322,12 @@ export function WorkHistoryTimeline({ employeeId, canWrite }: Props) {
                             {entry.attachments.map((att: any) => (
                               <div key={att.id} className="flex items-center gap-1.5 px-2 py-1 border rounded bg-muted/30 text-xs">
                                 <Paperclip className="w-3 h-3 text-muted-foreground" />
-                                <a href={`${att.fileUrl?.startsWith('http') ? '' : API_BASE}${att.fileUrl}`} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline truncate max-w-[14rem]">
+                                <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'work-history-attachment', employeeId, entryId: entry.id, attachmentId: att.id }, { filename: att.name })} className="text-blue-600 hover:underline truncate max-w-[14rem]">
                                   {att.name}
-                                </a>
-                                <a href={`${att.fileUrl?.startsWith('http') ? '' : API_BASE}${att.fileUrl}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground">
+                                </button>
+                                <button type="button" onClick={() => openProtectedFileOrToast({ kind: 'work-history-attachment', employeeId, entryId: entry.id, attachmentId: att.id }, { filename: att.name })} className="text-muted-foreground hover:text-foreground">
                                   <Download className="w-3 h-3" />
-                                </a>
+                                </button>
                                 {canWrite && (
                                   <button
                                     onClick={() => handleRemoveAttachment(entry.id, att.id, att.name)}

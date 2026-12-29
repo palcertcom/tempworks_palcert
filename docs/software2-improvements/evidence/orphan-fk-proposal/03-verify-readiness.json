@@ -1,0 +1,147 @@
+{
+  "tool": "release-migrate",
+  "version": 1,
+  "command": "verify",
+  "startedAt": "2026-12-13T18:16:39.473Z",
+  "steps": [
+    {
+      "step": "ENVIRONMENT",
+      "at": "2026-12-13T18:16:39.473Z",
+      "ok": true,
+      "checks": [
+        {
+          "check": "local-only flag",
+          "ok": true
+        },
+        {
+          "check": "NODE_ENV is not production",
+          "ok": true
+        },
+        {
+          "check": "loopback host",
+          "ok": true,
+          "host": "127.0.0.1"
+        },
+        {
+          "check": "disposable local database name",
+          "ok": true,
+          "database": "tw_local_nvfull"
+        }
+      ]
+    },
+    {
+      "step": "RELEASE",
+      "at": "2026-12-13T18:16:39.484Z",
+      "ok": true,
+      "releaseSha": "8708a0cbcdc79b0dfa83b49b027a9002a6a968c7",
+      "manifest": "consistent"
+    },
+    {
+      "step": "HISTORY",
+      "at": "2026-12-13T18:16:39.493Z",
+      "ok": true,
+      "table": true,
+      "applied": 27,
+      "problems": []
+    },
+    {
+      "step": "VERIFY",
+      "at": "2026-12-13T18:16:40.313Z",
+      "ok": true,
+      "results": [
+        {
+          "name": "saas_p7a_1_startup_schema_consolidation",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_sec35_attendance_lock_isolation",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw006_contract_termination_document",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_bd32_unified_profile_notes",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw005_document_procurement",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw023_document_notification_mute",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw022_expiry_reminder_intervals",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_tw021_notification_delivery_controls",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_1_notification_reliability",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_2_document_requirement_refs",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_3_note_reminders",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_4_appointments",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_twp6_5_financial_batches",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        },
+        {
+          "name": "saas_p7a_rbac_1_role_permission_history",
+          "outcome": "ALREADY_APPLIED_VERIFIED"
+        }
+      ],
+      "refusal": null
+    },
+    {
+      "step": "READINESS",
+      "at": "2026-12-13T18:16:40.566Z",
+      "ok": false,
+      "failures": [
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "attendance_records.attendance_records_employeeId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "candidate_workflow_assignments.candidate_workflow_assignments_candidateId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "employee_stage_approvals.employee_stage_approvals_employeeId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "employee_workflow_assignments.employee_workflow_assignments_employeeId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "employment_contracts.employment_contracts_documentId_fkey"
+        },
+        {
+          "code": "CONSTRAINT_NOT_VALIDATED",
+          "object": "employment_contracts.employment_contracts_employeeId_fkey"
+        }
+      ],
+      "failureCount": 6
+    }
+  ],
+  "outcome": "NOT_READY",
+  "pending": [],
+  "finishedAt": "2026-12-13T18:16:40.568Z"
+}

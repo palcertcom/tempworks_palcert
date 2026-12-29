@@ -55,3 +55,19 @@ export class UpdateContractDto {
   @IsUUID()
   documentId?: string;
 }
+
+/**
+ * Phase 3 (TW-006, BD-21) — end a contract, optionally filing a
+ * termination document. The termination document is created as its own
+ * Document record; the contract keeps its original contract document.
+ */
+export class EndContractDto {
+  @ApiProperty({ description: 'Effective employment end date (ISO)' })
+  @IsDateString()
+  endDate: string;
+
+  @ApiPropertyOptional({ description: 'Document type for the termination document (must not be a contract type). Omitted = the active type whose name identifies it as a termination document.' })
+  @IsOptional()
+  @IsUUID()
+  documentTypeId?: string;
+}

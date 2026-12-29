@@ -1,0 +1,27 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 25,
+  "id": "7b-25",
+  "title": "Existing revocations",
+  "method": "Q-11 missing defaults (vs pre-RBAC defaults)",
+  "manualInputRequired": [],
+  "facts": {
+    "missingDefaults": [
+      {
+        "role": "HR Manager",
+        "unknownHistory": [
+          "employees:export"
+        ],
+        "recorded": []
+      }
+    ]
+  },
+  "reasons": [
+    "revoked defaults exist: never re-granted automatically"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "OBSERVED"
+  ]
+}

@@ -1,0 +1,155 @@
+import { R2WriteRoutes, R2Writes } from './write-routes';
+// Both AO entry paths require validated physical clients. The ordinary Prisma pool never becomes
+// writable here. Only the existing authorized writers get a second pool.
+import { Global, Module, ValidationPipe, DynamicModule, ServiceUnavailableException } from '@nestjs/common';
+import { NestFactory, ModulesContainer } from '@nestjs/core';
+import { AppModule } from '../app.module';
+import { AO_LAB_READER } from '../prisma/prisma.module';
+import { AoAccess } from './access';
+import { AoAdmission } from './admission';
+import { AoApplication } from './application';
+import { AoNotes } from './notes';
+import { AoSideTables } from './side-tables';
+import { GuardedAttendance } from './attendance';
+import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
+import { TenantAuditLogService } from '../saas/audit/tenant-audit-log.service';
+import { TenantPrismaService } from '../saas/prisma/tenant-prisma.service';
+import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
+import { ConfidentialLocatorInterceptor } from '../common/interceptors/confidential-locator.interceptor';
+import { sanitizeLocators } from '../common/storage/confidential-locators';
+import { I18nExceptionFilter } from '../common/i18n/i18n-exception.filter';
+import type { AuthConfig } from '../auth/auth-config';
+import type { PrismaService } from '../prisma/prisma.service';
+import type { Request, Response, NextFunction } from 'express';
+import { checkR2 } from './r2';
+import type { Client } from 'pg';
+
+const suspended = [
+  'ContractStatusCron',
+  'VersionWatcherService',
+  'NotificationsSchedulerService',
+  'NotificationEmailWorker',
+  'DocumentDigestCron',
+  'BackupService',
+  'BackupScheduleService',
+  'ScheduleExplorer',
+  'SchedulerOrchestrator',
+];
+@Global()
+@Module({})
+class IsolatedR2 {}
+
+export async function prepareR2(
+  c: Client,
+  lease: AoAdmission,
+  reader: PrismaService,
+  writer: PrismaService,
+  config: AuthConfig,
+) {
+  const diagnostics = await checkR2(c, lease.releaseEpoch !== undefined);
+  const signature = await reader.$queryRaw<
+    any[]
+  >`SELECT current_database() AS db,current_setting('transaction_read_only') AS ro,inet_server_addr()::text AS host,inet_server_port() AS port`;
+  const expected = (
+    await c.query(
+      'SELECT current_database() AS db,inet_server_port() AS port,inet_server_addr()::text AS host',
+    )
+  ).rows[0];
+  const [r] = signature;
+  if (!r || r.ro !== 'on' || r.host !== expected.host || r.db !== expected.db || r.port !== expected.port)
+    throw new Error('AO_READER_TARGET');
+  const [w] = await writer.$queryRaw<
+    any[]
+  >`SELECT current_database() AS db,inet_server_addr()::text AS host,inet_server_port() AS port`;
+  if (!w || w.host !== expected.host || w.db !== expected.db || w.port !== expected.port)
+    throw new Error('AO_WRITER_TARGET');
+  const def = await AoApplication.admit(lease, writer, config);
+  const root: DynamicModule = {
+    module: IsolatedR2,
+    imports: [AppModule],
+    controllers: [...def.controllers, R2WriteRoutes],
+    exports: [AO_LAB_READER],
+    providers: [
+      { provide: AO_LAB_READER, useValue: reader },
+      { provide: AoAdmission, useValue: lease },
+      { provide: R2Writes, useValue: new R2Writes(writer, lease) },
+      { provide: AoAccess, useValue: new AoAccess(writer, lease) },
+      AoNotes,
+      AoSideTables,
+      {
+        provide: GuardedAttendance,
+        inject: [PilotPrismaAccessor, TenantAuditLogService],
+        useFactory: (pilot: PilotPrismaAccessor, audit: TenantAuditLogService) =>
+          new GuardedAttendance(writer, pilot, audit, lease),
+      },
+      PilotPrismaAccessor,
+      TenantAuditLogService,
+      TenantPrismaService,
+      FeatureFlagsService,
+    ],
+  };
+  const app = await NestFactory.create(root, { abortOnError: false, logger: false });
+  try {
+    const controllers = new Set<string>(),
+      seen = new Set<string>();
+    for (const mod of app.get(ModulesContainer).values()) {
+      for (const ctrl of mod.controllers.values()) controllers.add(String(ctrl.name));
+      for (const p of mod.providers.values()) {
+        const name = String(p.name);
+        if (!suspended.includes(name) || !p.instance) continue;
+        for (const hook of ['onModuleInit', 'onApplicationBootstrap'])
+          if (typeof (p.instance as any)[hook] === 'function') (p.instance as any)[hook] = () => {};
+        seen.add(name);
+      }
+    }
+    if (
+      seen.size !== suspended.length ||
+      !controllers.has('ToolsRoutes') ||
+      !controllers.has('EmployeesController')
+    )
+      throw Error('AO_MODULE_SET');
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalFilters(new I18nExceptionFilter());
+    app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    const qualified = new Set([...def.controllers, R2WriteRoutes]);
+    app.useGlobalGuards({
+      canActivate(context) {
+        const req = context.switchToHttp().getRequest<Request>();
+        if (!['GET', 'HEAD'].includes(req.method) && !qualified.has(context.getClass()))
+          throw new ServiceUnavailableException('AO_WRITER_NOT_QUALIFIED');
+        return true;
+      },
+    });
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      const send = res.json.bind(res);
+      res.json = ((body: unknown) => {
+        const me = req.method === 'GET' && req.path === '/api/v1/auth/me' && res.statusCode === 200;
+        return send(
+          sanitizeLocators(
+            me && body && typeof body === 'object' ? { ...body, companyTools: 'AO1-S' } : body,
+          ),
+        );
+      }) as typeof res.json;
+      if (
+        // Preflight continues only to the CORS policy. The controller guard
+        // still denies unqualified operations independently of this check.
+        !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !/^\/api\/v1\/(?:agencies\/[\w-]+\/manager|applicants\/[\w-]+\/owner|employees\/[\w-]+\/profile-lock|documents\/[\w-]+\/notifications\/mute|auth\/(?:logout|login-v2))$/.test(
+          req.path,
+        ) &&
+        !/^\/api\/v1\/(company-tools\/(?:[a-z]+|purge-archive)|attendance(?:\/[a-zA-Z0-9-]+)*|workflows\/stages\/[a-zA-Z0-9-]+|profile-notes(?:\/[a-zA-Z0-9-]+)?)$/.test(
+          req.path,
+        )
+      ) {
+        res.status(503).json({ code: 'AO_WRITER_NOT_QUALIFIED' });
+        return;
+      }
+      next();
+    });
+    return { app, diagnostics, controllers: [...controllers].sort(), suspended: [...seen].sort() };
+  } catch (err) {
+    await app.close();
+    throw err;
+  }
+}

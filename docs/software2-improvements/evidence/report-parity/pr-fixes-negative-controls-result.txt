@@ -1,0 +1,9 @@
+# Doc 105 PR-01/PR-04/PR-05 negative controls NC-83 … NC-87 (rerun of NC-83 included), after the fixes
+CAUGHT     NC-83 (report engine parity: tenant scope) caughtBy=[D105-PARITY-SOURCES-01:FAIL:ASSERTION] counts={"FAIL":1,"PASS":3,"OBSERVED":5}
+CAUGHT     NC-84 (safe agencies source: soft delete) caughtBy=[D105-PR01-SOFT-DELETED-AGENCY-01:FAIL:ASSERTION] counts={"PASS":2,"FAIL":2,"OBSERVED":5}
+CAUGHT     NC-85 (safe agencies source: contactPerson) caughtBy=[D105-PR04-UNKNOWN-COLUMN-01:FAIL:ASSERTION] counts={"PASS":3,"OBSERVED":5,"FAIL":1}
+CAUGHT     NC-86 (safe runtime: unknown column) caughtBy=[D105-PR04-UNKNOWN-COLUMN-01:FAIL:ASSERTION] counts={"PASS":3,"OBSERVED":5,"FAIL":1}
+CAUGHT     NC-87 (safe runtime: column headings) caughtBy=[D105-PR05-COLUMN-HEADINGS-01:FAIL:ASSERTION] counts={"PASS":3,"OBSERVED":5,"FAIL":1}
+UNMUTATED  GREEN {"PASS":4,"OBSERVED":5}
+authoritative dist unchanged (fd781311b9bae3c3… → fd781311b9bae3c3…); copies disposed: true
+# NC-84 also fails D105-PR04-UNKNOWN-COLUMN-01 (CONTACT_VALUES): the safe contact report then includes the soft-deleted agency.

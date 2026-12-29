@@ -1,0 +1,4 @@
+✓ display-name: 6-locale upload labels cleaned, plain/renewal names untouched
+✓ DocumentsCompliance list uses getDocumentDisplayName
+
+All document-name checks passed.

@@ -38,6 +38,7 @@ import { confirm } from '../../components/ui/ConfirmDialog';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { formatDate } from '../../../i18n/formatters';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const STATUSES = ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'PENDING'];
 
@@ -602,20 +603,20 @@ export function UsersList() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        {user.photoUrl ? (
-                          <img
-                            src={resolveAssetUrl(user.photoUrl)}
-                            alt={`${user.firstName} ${user.lastName}`}
-                            className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                          />
-                        ) : (
-                          <div
+                        <ProtectedImage
+                          imageRef={{ kind: 'user', id: user.id }}
+                          has={!!(user.hasPhoto ?? user.photoUrl)}
+                          alt={`${user.firstName} ${user.lastName}`}
+                          className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                          fallback={(
+                            <div
                             className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] text-xs font-bold flex-shrink-0"
                             aria-label={`${user.firstName} ${user.lastName}`}
                           >
                             {`${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || '?'}
                           </div>
-                        )}
+                          )}
+                        />
                         <div>
                           <div className="font-medium">{user.firstName} {user.lastName}</div>
                           <div className="text-xs text-muted-foreground">{user.email}</div>

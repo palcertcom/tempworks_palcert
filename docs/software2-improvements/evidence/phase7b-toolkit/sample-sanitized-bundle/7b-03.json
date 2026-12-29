@@ -1,0 +1,42 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 3,
+  "id": "7b-03",
+  "title": "Actual schema catalog",
+  "method": "Q-03 (catalog.mjs + application readiness check, read-only)",
+  "manualInputRequired": [],
+  "facts": {
+    "catalogSha256": "7c119e6c9a2584fca2ea1c87e67d2bdf2588b13b69e14b873aa851c337ce7f35",
+    "tables": 87,
+    "baselineTables": 87,
+    "matchesBaseline": true,
+    "baselineDifferences": 0,
+    "baselineDifferencePaths": [],
+    "releaseReadiness": {
+      "ready": false,
+      "failuresByCode": {
+        "MIGRATION_NOT_APPLIED": 14,
+        "ENUM_MISSING": 2,
+        "TABLE_MISSING": 12,
+        "INDEX_MISSING": 11,
+        "COLUMN_MISSING": 24,
+        "CONSTRAINT_MISSING": 9
+      },
+      "notes": {
+        "extraTables": 0,
+        "extraColumns": 0,
+        "extraIndexes": 2,
+        "checkedTables": 87,
+        "migrations": 27
+      }
+    }
+  },
+  "reasons": [
+    "catalog equals the original-import baseline"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

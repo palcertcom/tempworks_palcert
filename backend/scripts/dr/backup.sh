@@ -23,6 +23,9 @@
 #      UPLOAD_STORAGE_DRIVER (local|spaces), UPLOAD_DEST, DO_SPACES_*/BACKUP_SPACES_*
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+# Phase 7A (RR-01): packages hold the full database and confidential files;
+# every file and directory this script creates is owner-only (0600 / 0700).
+umask 077
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
 # backend/ itself (layout-independent: repo checkout or the /app container image)

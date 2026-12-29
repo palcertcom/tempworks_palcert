@@ -18,6 +18,7 @@ import { PilotPrismaAccessor } from '../../../src/saas/prisma/pilot-prisma.acces
 import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-flags.service';
 import { RecycleBinService } from '../../../src/recycle-bin/recycle-bin.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 interface Snapshot {
   pilotActive: boolean;
@@ -41,21 +42,21 @@ async function snap(flagsOverride: Record<string, string | undefined>,
     const pilot = new PilotPrismaAccessor(prisma, tp, flags);
     const svc = new RecycleBinService(prisma, pilot);
     const run = async (): Promise<Snapshot> => {
-      const counts: any = await svc.getEntityCounts();
-      const list = await svc.findAll({ page: 1, limit: 100 } as any);
+      const counts: any = await svc.getEntityCounts(harnessDocumentCaller());
+      const list = await svc.findAll({ page: 1, limit: 100 } as any, harnessDocumentCaller());
       // Use JOB_AD (known to be tenant-scoped + present in fixture) and
       // DOCUMENT_TYPE (known global catalog) instead of APPLICANT (whose
       // narrow fixture lacks several Prisma columns).
       let filteredA: any = { meta: { total: 0 } };
       try {
-        filteredA = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 100 } as any);
+        filteredA = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 100 } as any, harnessDocumentCaller());
       } catch { /* swallow narrow-fixture errors */ }
       let filteredU: any = { meta: { total: 0 } };
       try {
-        filteredU = await svc.findAll({ entityType: 'DOCUMENT_TYPE', page: 1, limit: 100 } as any);
+        filteredU = await svc.findAll({ entityType: 'DOCUMENT_TYPE', page: 1, limit: 100 } as any, harnessDocumentCaller());
       } catch { /* swallow */ }
       let errorOnUnknown = 'no-error';
-      try { await svc.findAll({ entityType: 'NOT_AN_ENTITY', page: 1, limit: 10 } as any); }
+      try { await svc.findAll({ entityType: 'NOT_AN_ENTITY', page: 1, limit: 10 } as any, harnessDocumentCaller()); }
       catch (e) { errorOnUnknown = (e as Error).constructor.name; }
       return {
         pilotActive: pilot.isPilotActive(),

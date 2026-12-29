@@ -26,6 +26,7 @@ import { RecycleBinService } from '../../../src/recycle-bin/recycle-bin.service'
 import { RestoreService } from '../../../src/recycle-bin/restore.service';
 import { HardDeleteService } from '../../../src/recycle-bin/hard-delete.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -88,11 +89,11 @@ async function main(): Promise<void> {
     try {
       const aCounts: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getEntityCounts();
+        return svc.getEntityCounts(harnessDocumentCaller());
       });
       const bCounts: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tB, slug: 'b', name: 'B', status: 'ACTIVE', region: 'eu' });
-        return svc.getEntityCounts();
+        return svc.getEntityCounts(harnessDocumentCaller());
       });
       out.push({
         name: 'pilot ON tenant A: getEntityCounts.JOB_AD < combined-tenant total',
@@ -102,7 +103,7 @@ async function main(): Promise<void> {
 
       const listA: any = await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any);
+        return svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any, harnessDocumentCaller());
       });
       const ids = listA.data.map((r: any) => r.id);
       out.push({
@@ -125,7 +126,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.restore('JOB_AD', tenantBdId, 'actor', false);
+          await svc.restore('JOB_AD', tenantBdId, harnessDocumentCaller('00000000-0000-4000-8000-0000000aa001'), false);
         });
         leaked = true;
       } catch { leaked = false; }
@@ -150,7 +151,7 @@ async function main(): Promise<void> {
       try {
         await withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-          await svc.execute('JOB_AD', tenantBdId, 'actor');
+          await svc.execute('JOB_AD', tenantBdId, harnessDocumentCaller('00000000-0000-4000-8000-0000000aa001'));
         });
         leaked = true;
       } catch { leaked = false; }
@@ -170,7 +171,7 @@ async function main(): Promise<void> {
     const tp = new TenantPrismaService(prisma, flags);
     const pilot = new PilotPrismaAccessor(prisma, tp, flags);
     const svc = new RecycleBinService(prisma, pilot);
-    try { return await svc.getEntityCounts(); } finally { await prisma.$disconnect(); }
+    try { return await svc.getEntityCounts(harnessDocumentCaller()); } finally { await prisma.$disconnect(); }
   });
   const pilotCounts: any = await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'recycle-bin' }, async () => {
     const flags = new FeatureFlagsService();
@@ -181,7 +182,7 @@ async function main(): Promise<void> {
     try {
       return await withRequestContext({ requestId: newRequestId() }, async () => {
         TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-        return svc.getEntityCounts();
+        return svc.getEntityCounts(harnessDocumentCaller());
       });
     } finally { await prisma.$disconnect(); }
   });
@@ -207,13 +208,13 @@ async function main(): Promise<void> {
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 5));
-          const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any);
+          const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any, harnessDocumentCaller());
           seen.push({ t: tA, ids: r.data.map((x: any) => x.id) });
         }),
         withRequestContext({ requestId: newRequestId() }, async () => {
           TenantContext.attach({ id: tB, slug: 'b', name: 'B', status: 'ACTIVE', region: 'eu' });
           await new Promise((r) => setTimeout(r, 1));
-          const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any);
+          const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any, harnessDocumentCaller());
           seen.push({ t: tB, ids: r.data.map((x: any) => x.id) });
         }),
       ]);
@@ -237,7 +238,7 @@ async function main(): Promise<void> {
     const pilot = new PilotPrismaAccessor(prisma, tp, flags);
     const svc = new RecycleBinService(prisma, pilot);
     try {
-      const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any);
+      const r: any = await svc.findAll({ entityType: 'JOB_AD', page: 1, limit: 50 } as any, harnessDocumentCaller());
       const ids = r.data.map((x: any) => x.id);
       out.push({
         name: 'pilot OFF: legacy includes BOTH tenants soft-deleted job-ads',

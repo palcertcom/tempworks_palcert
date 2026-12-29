@@ -23,12 +23,15 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 const READ_ROLES   = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter'];
-const WRITE_ROLES  = ['System Admin', 'HR Manager', 'Recruiter'];
+// Phase 7A-RBAC (R-07, approved 2026-12-06): Recruiter attendance access is
+// READ only — no create, update, delete, clear, month reset, bulk apply,
+// attachment change or payroll lock, whatever its grants.
+const WRITE_ROLES  = ['System Admin', 'HR Manager'];
 const EXPORT_ROLES = ['System Admin', 'HR Manager', 'Finance', 'Compliance Officer'];
 // Locking a payroll period is a finance/admin action — the data is
 // payroll-grade after this, so only Finance + System Admin can lock
 // or unlock.
-const LOCK_ROLES   = ['System Admin', 'Finance', 'HR Manager'];
+export const LOCK_ROLES = ['System Admin', 'Finance', 'HR Manager'];
 
 @ApiTags('Attendance')
 @ApiBearerAuth('access-token')
@@ -90,7 +93,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Create or update an attendance record (upsert by employee + date)' })
   upsert(@Body() dto: UpsertAttendanceDto, @Request() req: any) {
-    return this.attendanceService.upsertRecord(dto, req.user?.id);
+    return this.attendanceService.upsertRecord(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // POST /attendance/bulk — bulk upsert (raw list of rows)
@@ -99,7 +102,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Bulk upsert attendance records' })
   bulkUpsert(@Body() dto: BulkUpsertAttendanceDto, @Request() req: any) {
-    return this.attendanceService.bulkUpsert(dto, req.user?.id);
+    return this.attendanceService.bulkUpsert(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // POST /attendance/bulk-apply — apply one template (status +
@@ -109,7 +112,7 @@ export class AttendanceController {
   @RequirePermission('attendance:create')
   @ApiOperation({ summary: 'Apply one status + time template to many dates for a single employee' })
   bulkApply(@Body() dto: BulkApplyAttendanceDto, @Request() req: any) {
-    return this.attendanceService.bulkApply(dto, req.user?.id);
+    return this.attendanceService.bulkApply(dto, req.user?.id, req.user); // Phase 1.3 (SEC-10)
   }
 
   // ── Payroll lock management ────────────────────────────────────────────────
@@ -117,26 +120,29 @@ export class AttendanceController {
   @Get('locked-periods')
   @Roles(...READ_ROLES)
   @RequirePermission('attendance:read')
-  @ApiOperation({ summary: 'List all locked payroll periods (year/month)' })
-  listLockedPeriods() {
-    return this.attendanceService.listLockedPeriods();
+  @ApiOperation({ summary: 'List the payroll locks visible in the caller\'s tenant' })
+  listLockedPeriods(@CurrentUser() user: any) {
+    // Phase 3 (SEC-35): scoped to the verified principal, pilot-independent.
+    return this.attendanceService.listLockedPeriods(user);
   }
 
   @Post('locked-periods')
   @Roles(...LOCK_ROLES)
-  @RequirePermission('attendance:create')
+  @RequirePermission('attendance:lock') // Phase 7A-RBAC (R-02): explicit-only, independent of attendance:create
   @ApiOperation({ summary: 'Lock a (year, month) so attendance records in it cannot be edited' })
-  lockPeriod(@Body() dto: LockPeriodDto, @Request() req: any) {
-    return this.attendanceService.lockPeriod(dto, req.user?.id);
+  lockPeriod(@Body() dto: LockPeriodDto, @CurrentUser() user: any) {
+    // Phase 3 (SEC-35): the lock's tenant is resolved server-side from the
+    // employee (or the caller's selected tenant), never from the request.
+    return this.attendanceService.lockPeriod(dto, user);
   }
 
   @Delete('locked-periods/:id')
   @Roles(...LOCK_ROLES)
-  @RequirePermission('attendance:delete')
+  @RequirePermission('attendance:lock') // Phase 7A-RBAC (R-02): explicit-only, independent of attendance:delete
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Unlock a previously-locked payroll period' })
-  unlockPeriod(@Param('id') id: string, @Request() req: any) {
-    return this.attendanceService.unlockPeriod(id, req.user?.id);
+  unlockPeriod(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.attendanceService.unlockPeriod(id, user);
   }
 
   // PATCH /attendance/:id — update a record

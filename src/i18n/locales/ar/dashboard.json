@@ -100,5 +100,15 @@
     "minutesAgo": "قبل {{count}} د",
     "hoursAgo": "قبل {{count}} س",
     "daysAgo": "قبل {{count}} ي"
+  },
+  "scope": {
+    "documentsActive": "عدّادات المستندات: {{name}} (المستأجر النشط)",
+    "documentsSelected": "عدّادات المستندات: {{name}} (المستأجر المحدد)",
+    "documentsAll": "عدّادات المستندات: جميع المستأجرين المصرّح بهم ({{count}}: {{names}})",
+    "documentsPlatformAll": "عدّادات المستندات: كل المستأجرين (المنصة)",
+    "otherActive": "أرقام الموظفين والمتقدمين وسير العمل: {{name}} (المستأجر النشط)",
+    "otherPlatformAll": "أرقام الموظفين والمتقدمين وسير العمل: كل المستأجرين (المنصة)",
+    "documentScopeLabel": "نطاق عدّادات المستندات",
+    "allAuthorizedOption": "جميع المستأجرين المصرّح بهم"
   }
 }

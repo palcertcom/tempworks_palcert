@@ -1,0 +1,70 @@
+// Additional models for the isolated extended application projection only.
+model AoCatalog {
+  tenant String
+  kind String
+  code String
+  label String
+  active Boolean
+  revision Int
+  @@id([tenant,kind,code])
+  @@map("ao_catalog")
+}
+
+model AoPreference {
+  tenant String
+  kind String
+  subject String
+  value Json
+  revision Int
+  @@id([tenant,kind,subject])
+  @@map("ao_preferences")
+}
+
+model AoContractFile {
+  tenant String
+  contract String @db.Uuid
+  document String
+  kind String
+  @@id([tenant,contract,kind])
+  @@unique([tenant,document])
+  @@map("ao_contract_files")
+}
+
+model AoReopening {
+  tenant String
+  assignment String
+  previous String
+  resumed String
+  reason String
+  @@id([tenant,assignment,resumed])
+  @@unique([tenant,previous])
+  @@map("ao_reopenings")
+}
+
+model AoAgenda {
+  tenant String
+  id String @db.Uuid
+  kind String
+  subject String
+  recipient String
+  due_at DateTime @db.Timestamptz(6)
+  interval_days Int?
+  monthly Boolean
+  ends_at DateTime? @db.Timestamptz(6)
+  anchor_day Int
+  active Boolean
+  @@id([tenant,id])
+  @@unique([tenant,kind,subject,recipient], map:"ao_agenda_live", where:raw("active"))
+  @@map("ao_agenda")
+}
+
+model AoEvent {
+  tenant String
+  id String @db.Uuid
+  actor String
+  operation String
+  subject String
+  recorded DateTime @db.Timestamptz(6)
+  @@id([tenant,id])
+  @@map("ao_events")
+}

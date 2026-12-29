@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { applicationDraftsApi, settingsApi, agenciesApi, getCurrentUser, resolveAssetUrl } from '../../services/api';
+import { applicationDraftsApi, settingsApi, agenciesApi, getCurrentUser } from '../../services/api';
 import { SuperUserTenantField, isSuperUser } from '../../components/ui/super-user-tenant-field';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
@@ -14,6 +14,7 @@ import { apiError, fieldErrors as resolveFieldErrors, isValidationError } from '
 import { usePermissions } from '../../hooks/usePermissions';
 import { ApplicantFormSteps, EMPTY_FORM, getVisibleTabs, getStepErrors, getStepFieldErrors, StepIndicator, FormSettings, DEFAULT_FORM_SETTINGS, ApplicantFormData } from '../../components/applicants/ApplicantFormSteps';
 import { joinPhone } from '../../data/phoneCodes';
+import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
 
 export function AddApplicant() {
   const { t } = useTranslation('pages');
@@ -80,9 +81,11 @@ export function AddApplicant() {
           const saved = (draft.formData ?? {}) as Partial<ApplicantFormData>;
           setFormData(prev => ({ ...prev, ...saved }));
 
-          // Photo — preview served from the backend static-files route.
-          if (draft.photoUrl) {
-            setDraftPhotoUrl(resolveAssetUrl(draft.photoUrl));
+          // Photo — Phase 1.2 (BD-46): private; fetched with the session from
+          // the draft-owner image route and shown from a blob: URL.
+          if (draft.hasPhoto) {
+            invalidateProtectedImage({ kind: 'draft' });
+            getProtectedImageUrl({ kind: 'draft' }).then((u) => { if (u) setDraftPhotoUrl(u); });
           }
 
           // Supporting documents — re-slot them into the form by their
@@ -94,7 +97,8 @@ export function AddApplicant() {
               type: d.typeName || d.name,
               sectionKey: d.sectionKey,
               file: null,
-              url: resolveAssetUrl(d.url ?? ''),
+              // Phase 1.2 (BD-47): no locator in the draft response.
+              url: undefined,
               savedName: d.name,
               draftDocId: d.id,
             }));
@@ -120,13 +124,15 @@ export function AddApplicant() {
       applicationDraftsApi.uploadPhoto(file)
         .then((d: any) => {
           if (d?.id) setDraftId(d.id);
-          if (d?.photoUrl) {
-            setDraftPhotoUrl(resolveAssetUrl(d.photoUrl));
+          if (d?.hasPhoto) {
+            invalidateProtectedImage({ kind: 'draft' });
+            getProtectedImageUrl({ kind: 'draft' }).then((u) => { if (u) setDraftPhotoUrl(u); });
           }
         })
         .catch(() => toast.error(t('applicants.toast.photoUploadFailedDraft')));
     } else if (draftPhotoUrl) {
       setDraftPhotoUrl(null);
+      invalidateProtectedImage({ kind: 'draft' });
       applicationDraftsApi.deletePhoto().catch(() => {});
     }
   };
@@ -157,7 +163,7 @@ export function AddApplicant() {
               ? {
                   ...f,
                   file: null,
-                  url: resolveAssetUrl(entry.url),
+                  url: undefined,
                   savedName: entry.name,
                   draftDocId: entry.id,
                 }
@@ -165,7 +171,7 @@ export function AddApplicant() {
           ));
           prevFilesRef.current = prevFilesRef.current.map((f: any) =>
             f.sectionKey === item.sectionKey
-              ? { ...f, file: null, draftDocId: entry.id, url: entry.url, savedName: entry.name }
+              ? { ...f, file: null, draftDocId: entry.id, url: undefined, savedName: entry.name }
               : f,
           );
         })

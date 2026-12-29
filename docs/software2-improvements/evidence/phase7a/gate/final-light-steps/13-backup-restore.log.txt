@@ -1,0 +1,6 @@
+[drill] work dir <tmp>/tw-secure-restore-ldWhog
+[drill] throwaway PostgreSQL on 127.0.0.1:41751
+[drill] ERROR fixture dump failed (is the fixture instance running?): pg_dump: error: connection to server at "127.0.0.1", port 54329 failed: Connection refused
+	Is the server running on that host and accepting TCP/IP connections?
+
+{"checks":0,"pass":0,"fail":0,"error":true,"controlDetectsRR01":null}

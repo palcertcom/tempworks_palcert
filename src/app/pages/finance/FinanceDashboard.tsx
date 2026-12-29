@@ -1,3 +1,4 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 /**
  * FinanceDashboard — Global Financial Records View
  *
@@ -123,8 +124,8 @@ export function FinanceDashboard() {
   const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
 
-  // Permission-based gating (System Admin still bypasses everything via
-  // `usePermissions().can`). `finance:read` must match the permission
+  // Permission-based gating (Phase 7A, BD-07: no role-name bypass — System
+  // Admin needs the permission too). `finance:read` must match the permission
   // string the sidebar checks (Sidebar.tsx) and the @RequirePermission
   // declared on the FinanceController endpoints, so any custom role
   // ticked for finance in the Roles UI gets consistent end-to-end access.
@@ -442,6 +443,7 @@ export function FinanceDashboard() {
           )}
         </div>
       </div>
+      {can('finance', 'bulk-create') && <ScreenTools scope="finance" />}
 
       {/* Totals summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

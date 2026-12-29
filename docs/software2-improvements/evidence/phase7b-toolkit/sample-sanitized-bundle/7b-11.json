@@ -1,0 +1,27 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 11,
+  "id": "7b-11",
+  "title": "Current role grants and revocations",
+  "method": "Q-11 (P4 read-only reconciliation vs pre-RBAC defaults and final matrix)",
+  "manualInputRequired": [],
+  "facts": {
+    "comparedWith": "pre-RBAC defaults (expected current state)",
+    "roles": 8,
+    "matching": 6,
+    "extraGrants": 1,
+    "missingDefaults": 1,
+    "absentCatalogRoles": 0,
+    "customRoles": 1,
+    "definitionsNotRegistered": 0,
+    "definitionsOutsideCatalog": 5
+  },
+  "reasons": [
+    "production grants differ from the pre-RBAC defaults"
+  ],
+  "status": "FINDING",
+  "basis": [
+    "OBSERVED"
+  ]
+}

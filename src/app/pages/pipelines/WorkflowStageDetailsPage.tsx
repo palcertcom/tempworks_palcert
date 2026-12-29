@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { apiError } from '../../../i18n/apiError';
+import { RequirementsList } from '../../components/workflow/RequirementsList';
+import { CandidateNotesDialog, NoteLine } from '../../components/workflow/CandidateNotesDialog';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import {
   ArrowLeft, Users, Clock, AlertTriangle, TrendingUp,
@@ -14,9 +16,9 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { workflowApi } from '../../services/api';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-const photoUrl = (url?: string | null) => url ? `${API_BASE}${url}` : null;
 
 // ─── Approve Modal ────────────────────────────────────────────────────────────
 
@@ -67,6 +69,7 @@ function ApproveModal({
 
         <p className="text-sm text-muted-foreground mb-5">
           {t('pipelines.stage.submittingApprovalFor')} <span className="font-medium text-foreground">{person.firstName} {person.lastName}</span>
+          {person.requiredDocsComplete === false && <span role="alert" className="block mt-2 text-amber-800">{t('pipelines.stage.approvalWarning')} {person.requirements?.filter((r:any) => r.state !== 'SATISFIED').map((r:any) => r.name).join(', ')}</span>}
         </p>
 
         {person.personType !== 'EMPLOYEE' && (
@@ -143,6 +146,8 @@ function CandidateCardCorridor({
   const [flagged, setFlagged] = useState(candidate.flagged);
   const [flagReason, setFlagReason] = useState(candidate.flagReason || '');
   const [togglingFlag, setTogglingFlag] = useState(false);
+  const [showAllNotes, setShowAllNotes] = useState(false);
+  const [noteError, setNoteError] = useState('');
 
   const handleAddNote = async () => {
     if (!quickNote.trim()) return;
@@ -153,9 +158,10 @@ function CandidateCardCorridor({
         isPrivate: false,
       });
       setQuickNote('');
+      setNoteError('');
       onRefresh();
     } catch (err) {
-      console.error('Failed to add note:', err);
+      setNoteError(apiError(err, t('pipelines.errors.addNoteFailed')));
     } finally {
       setSavingNote(false);
     }
@@ -164,7 +170,7 @@ function CandidateCardCorridor({
   const handleToggleFlag = async () => {
     setTogglingFlag(true);
     try {
-      await workflowApi.toggleFlag(candidate.progressId, !flagged, !flagged ? flagReason : null);
+      await workflowApi.toggleFlag(candidate.progressId, { flagged: !flagged, reason: !flagged ? flagReason : null });
       setFlagged(!flagged);
       onRefresh();
     } catch (err) {
@@ -230,6 +236,7 @@ function CandidateCardCorridor({
             {savingNote ? t('pipelines.stage.addingNote') : t('pipelines.stage.addBtn')}
           </Button>
         </div>
+        {noteError && <p className="text-xs text-destructive" role="alert">{noteError}</p>}
       </div>
 
       {/* Document Status */}
@@ -248,13 +255,47 @@ function CandidateCardCorridor({
               ? t('pipelines.stage.pendingReview')
               : candidate.documentStatus === 'REJECTED'
               ? t('pipelines.stage.rejected')
-              : t('pipelines.stage.notStarted')}
+              : candidate.requiredDocsTotal === 0 ? t('pipelines.requirements.none')
+              : candidate.requirements?.some((r:any) => ['REQUESTED','APPLIED','IN_PROGRESS','RECEIVED'].includes(r.procurement?.status))
+              ? t('pipelines.stage.awaitingFile') : t('pipelines.stage.notStarted')}
           </span>
           <span className="text-sm ms-auto">
             {t('pipelines.stage.docsCount', { uploaded: candidate.requiredDocsUploaded, total: candidate.requiredDocsTotal })}
+            {' · '}{t('pipelines.requirements.countSatisfied', {satisfied: candidate.requiredDocsVerified, total: candidate.requiredDocsTotal})}
           </span>
         </div>
       </div>
+
+      {candidate.latestApproval?.decision === 'APPROVED' && candidate.requiredDocsComplete === false &&
+        <p role="status" className="text-sm text-amber-800">{t('pipelines.stage.approvalOnly')}</p>}
+      {/* Phase 4 (BD-20 / TW-005): each mandatory document with its source and state */}
+      <div className="space-y-2">
+        <label className="block text-sm font-medium text-foreground">{t('pipelines.requirements.title')}</label>
+        <RequirementsList
+          ownerType={candidate.personType === 'EMPLOYEE' ? 'EMPLOYEE' : 'APPLICANT'}
+          ownerId={candidate.personId}
+          requirements={candidate.requirements ?? []}
+          onChanged={onRefresh}
+        />
+      </div>
+
+      {/* Phase 4 (BD-30): latest notes the viewer may read, all stages */}
+      {candidate.personType !== 'EMPLOYEE' && (
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-foreground">{t('pipelines.board.colLatestNotes')}</label>
+          {(candidate.recentNotes ?? []).length === 0
+            ? <p className="text-xs text-muted-foreground">{t('pipelines.notes.empty')}</p>
+            : <div className="space-y-2">{(candidate.recentNotes ?? []).slice(0, 3).map((n: any) => <NoteLine key={n.id} note={n} compact />)}</div>}
+          {candidate.notesTotal > 0 && (
+            <button type="button" onClick={() => setShowAllNotes(true)} className="text-xs text-[#2563EB] hover:underline">
+              {t('pipelines.notes.viewAll', { count: candidate.notesTotal })}
+            </button>
+          )}
+          {showAllNotes && (
+            <CandidateNotesDialog candidateId={candidate.personId} candidateName={`${candidate.firstName ?? ''} ${candidate.lastName ?? ''}`.trim()} onClose={() => setShowAllNotes(false)} />
+          )}
+        </div>
+      )}
 
       {/* Flag Toggle */}
       <div className="space-y-2">
@@ -697,15 +738,21 @@ export function WorkflowStageDetailsPage() {
                   >
                     <div className="col-span-2 flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center overflow-hidden shrink-0">
-                        {item.photoUrl ? (
-                          <img src={photoUrl(item.photoUrl)!} alt={item.firstName} className="w-full h-full object-cover" />
-                        ) : (
-                          <UserCircle className="w-5 h-5 text-[#2563EB]" />
-                        )}
+                        {/* Phase 1.2 (BD-46): private photo via the authenticated image route. */}
+                        <ProtectedImage
+                          imageRef={item.personId ? { kind: item.personType === 'EMPLOYEE' ? 'employee' : 'applicant', id: item.personId } : null}
+                          has={!!(item.hasPhoto ?? item.photoUrl)}
+                          alt={item.firstName}
+                          className="w-full h-full object-cover"
+                          fallback={<UserCircle className="w-5 h-5 text-[#2563EB]" />}
+                        />
                       </div>
                       <div className="text-start">
-                        <p className="font-medium text-foreground text-sm">{item.firstName} {item.lastName}</p>
-                        <p className="text-xs text-muted-foreground">{item.email}</p>
+                        {/* Doc 100 F-6: a historical record of a deleted person (platform view only). */}
+                        {item.personMissing
+                          ? <p className="font-medium text-muted-foreground text-sm italic" data-testid="stage-person-missing">{t(item.personType === 'EMPLOYEE' ? 'pipelines.orphan.deletedEmployee' : 'pipelines.orphan.deletedCandidate')}</p>
+                          : <p className="font-medium text-foreground text-sm">{item.firstName} {item.lastName}</p>}
+                        <p className="text-xs text-muted-foreground">{item.personMissing ? t('pipelines.orphan.readOnly') : item.email}</p>
                       </div>
                     </div>
 
@@ -755,6 +802,7 @@ export function WorkflowStageDetailsPage() {
                     </div>
 
                     <div className="col-span-3 flex items-center justify-end gap-2">
+                      {!item.personMissing && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -765,6 +813,8 @@ export function WorkflowStageDetailsPage() {
                       >
                         <ThumbsUp className="w-3.5 h-3.5 me-1" /> {t('pipelines.stage.approve')}
                       </Button>
+                      )}
+                      {!item.personMissing && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -775,11 +825,12 @@ export function WorkflowStageDetailsPage() {
                       >
                         {expandedRow === item.progressId ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </Button>
+                      )}
                     </div>
                   </button>
 
                   {/* Expanded Card Corridor */}
-                  {expandedRow === item.progressId && (
+                  {expandedRow === item.progressId && !item.personMissing && (
                     <CandidateCardCorridor
                       candidate={item}
                       stageId={stageId!}

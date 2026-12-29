@@ -14,9 +14,10 @@ import { Separator } from '../../components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { CountrySelect } from '../../components/ui/CountrySelect';
 import { PhoneInput } from '../../components/ui/PhoneInput';
-import { usersApi, authApi, resolveAssetUrl } from '../../services/api';
+import { usersApi, authApi } from '../../services/api';
 import { toast } from 'sonner';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
+import { useProtectedImage, invalidateProtectedImage } from '../../services/protectedImages';
 
 export function Profile() {
   const { t } = useTranslation('pages');
@@ -136,7 +137,8 @@ export function Profile() {
     setUploadingPhoto(true);
     try {
       const result = await usersApi.uploadOwnPhoto(file);
-      setUserData((prev: any) => ({ ...prev, photoUrl: result?.photoUrl ?? prev?.photoUrl }));
+      setUserData((prev: any) => ({ ...prev, hasPhoto: true }));
+      if (userData?.id) invalidateProtectedImage({ kind: 'user', id: userData.id });
       toast.success(t('profile.toast.photoUpdated'));
     } catch (err: any) {
       toast.error(apiError(err, t('profile.toast.photoFailed')));
@@ -146,8 +148,12 @@ export function Profile() {
     }
   };
 
-  const avatarSrc: string | null = photoPreview
-    ?? (userData?.photoUrl ? resolveAssetUrl(userData.photoUrl) : null);
+  // Phase 1.2 (BD-46): the avatar is private — fetched with the session.
+  const storedAvatar = useProtectedImage(
+    userData?.id ? { kind: 'user', id: userData.id } : null,
+    !!(userData?.hasPhoto ?? userData?.photoUrl),
+  );
+  const avatarSrc: string | null = photoPreview ?? storedAvatar;
   const avatarInitials = `${userData?.firstName?.[0] ?? ''}${userData?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
   const displayName = userData ? `${userData.firstName} ${userData.lastName}` : '';
   const roleName = (typeof userData?.role === 'string' ? userData.role : userData?.role?.name) || '';

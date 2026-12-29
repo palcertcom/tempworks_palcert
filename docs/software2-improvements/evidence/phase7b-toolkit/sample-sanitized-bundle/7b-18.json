@@ -1,0 +1,22 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 18,
+  "id": "7b-18",
+  "title": "Pending legacy digest deferrals",
+  "method": "Q-18",
+  "manualInputRequired": [],
+  "facts": {
+    "present": true,
+    "rows": 1,
+    "valid": true,
+    "pending": true
+  },
+  "reasons": [
+    "a valid pending deferral exists: adopted once by the release (C3)"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

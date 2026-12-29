@@ -23,8 +23,8 @@ const tp = (k: string, opts?: Record<string, unknown>): string =>
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { formatDate } from '../../../i18n/formatters';
+import { protectedImageDataUrl } from '../../services/protectedImages';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 const API_URL  = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1');
 
 // ── Font registration (Arabic + Latin) ────────────────────────────────────────
@@ -114,7 +114,7 @@ const yn = (v: string | boolean | undefined) =>
 
 export function ApplicantPDF({ applicant, photoDataUrl }: { applicant: any; photoDataUrl?: string }) {
   const ad = applicant.applicationData ?? {};
-  const now = formatDate();
+  const now = formatDate(new Date());
   // Refresh the module-level `S` snapshot at render time so a language
   // switch is picked up without reloading the page.
   S = buildStyles();
@@ -422,16 +422,10 @@ export function ApplicantPDF({ applicant, photoDataUrl }: { applicant: any; phot
 export async function buildApplicantPdfBlob(applicant: any, documents: any[] = []): Promise<Blob> {
   // 1. Profile photo for the header.
   let photoDataUrl: string | undefined;
-  if (applicant.photoUrl) {
-    try {
-      const res = await fetch(applicant.photoUrl?.startsWith('http') ? applicant.photoUrl : `${API_BASE}${applicant.photoUrl}`);
-      const blob = await res.blob();
-      photoDataUrl = await new Promise<string>(resolve => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result as string);
-        r.readAsDataURL(blob);
-      });
-    } catch { /* photo optional */ }
+  // Phase 1.2 (BD-46): the photo is private — fetched through the
+  // authenticated image route, never from the stored locator.
+  if (applicant?.id && (applicant.hasPhoto ?? applicant.photoUrl)) {
+    photoDataUrl = (await protectedImageDataUrl({ kind: 'applicant', id: applicant.id })) ?? undefined;
   }
 
   // 2. Render the application pages.
@@ -476,7 +470,7 @@ export async function buildApplicantPdfBlob(applicant: any, documents: any[] = [
   }
 
   const mergedBytes = await mergedPdf.save();
-  return new Blob([mergedBytes], { type: 'application/pdf' });
+  return new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
 }
 
 // ── Export Dialog ─────────────────────────────────────────────────────────────

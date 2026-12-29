@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { PlatformAction } from '../auth/tenant-authority';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { WorkflowService } from './pipeline.service';
 import {
@@ -14,6 +15,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { WorkflowPrincipalInterceptor } from './workflow-access.policy';
+import { guardBoolean } from '../common/validation/body-guards';
 
 const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
 const WRITE_ROLES = ['System Admin', 'HR Manager', 'Recruiter'];
@@ -22,6 +25,9 @@ const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 @ApiTags('Workflows')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Phase 1.2 (B1): every handler runs inside the request principal the
+// WorkflowAccessPolicy scopes by (pilot-independent tenant isolation).
+@UseInterceptors(WorkflowPrincipalInterceptor)
 @Controller('workflows')
 export class WorkflowController {
   constructor(private readonly workflowService: WorkflowService) {}
@@ -40,6 +46,25 @@ export class WorkflowController {
     return this.workflowService.listWorkflows(includeArchived === 'true', req?.user, tenantIdQuery);
   }
 
+  /** Phase 1.2 (B8, FUNC-01 / SEC-09 L10): declared BEFORE @Get(':id') — it
+   *  used to be shadowed by it (GET /workflows/unassigned-candidates resolved to
+   *  getWorkflow('unassigned-candidates') → 404), so the picker never worked.
+   *  Phase 2B (#41) — candidates not yet on any ACTIVE workflow, scoped
+   *  to the WORKFLOW's tenant when workflowId is supplied (correct
+   *  source for the Assign Candidate dialog), otherwise to the caller's
+   *  active tenant. Powers the searchable picker. */
+  @Get('unassigned-candidates')
+  @Roles(...WRITE_ROLES)
+  @RequirePermission('workflow:create')
+  @ApiOperation({ summary: 'List candidates not yet assigned to any active workflow' })
+  listUnassignedCandidates(
+    @Query('search') search: string | undefined,
+    @Query('workflowId') workflowId: string | undefined,
+    @Request() req: any,
+  ) {
+    return this.workflowService.listUnassignedCandidates(search, req.user, workflowId);
+  }
+
   @Get(':id')
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
@@ -52,8 +77,8 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get workflow board view with candidates per stage' })
-  getBoardView(@Param('id') id: string) {
-    return this.workflowService.getWorkflowBoardView(id);
+  getBoardView(@Param('id') id: string, @Request() req: any) {
+    return this.workflowService.getWorkflowBoardView(id, req.user);
   }
 
   @Get(':id/candidates')
@@ -160,8 +185,8 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get WorkflowStage detail view: stage info, requirements, and active candidates' })
-  getWorkflowStageDetails(@Param('stageId') stageId: string) {
-    return this.workflowService.getWorkflowStageDetails(stageId);
+  getWorkflowStageDetails(@Param('stageId') stageId: string, @Request() req: any) {
+    return this.workflowService.getWorkflowStageDetails(stageId, req.user);
   }
 
   @Patch('stages/:stageId')
@@ -194,22 +219,6 @@ export class WorkflowController {
     );
   }
 
-  /** Phase 2B (#41) — candidates not yet on any ACTIVE workflow, scoped
-   *  to the WORKFLOW's tenant when workflowId is supplied (correct
-   *  source for the Assign Candidate dialog), otherwise to the caller's
-   *  active tenant. Powers the searchable picker. */
-  @Get('unassigned-candidates')
-  @Roles(...WRITE_ROLES)
-  @RequirePermission('workflow:create')
-  @ApiOperation({ summary: 'List candidates not yet assigned to any active workflow' })
-  listUnassignedCandidates(
-    @Query('search') search: string | undefined,
-    @Query('workflowId') workflowId: string | undefined,
-    @Request() req: any,
-  ) {
-    return this.workflowService.listUnassignedCandidates(search, req.user, workflowId);
-  }
-
   @Post('assign-bulk')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')
@@ -229,16 +238,25 @@ export class WorkflowController {
   @Roles(...ALL_ROLES)
   @RequirePermission('workflow:read')
   @ApiOperation({ summary: 'Get all workflow assignments for a candidate' })
-  getCandidateAssignments(@Param('candidateId') candidateId: string) {
-    return this.workflowService.getCandidateAssignments(candidateId);
+  getCandidateAssignments(@Param('candidateId') candidateId: string, @Request() req: any) {
+    return this.workflowService.getCandidateAssignments(candidateId, req.user);
+  }
+
+  /** Phase 4 (BD-30): "View All" — every note of the candidate the caller may read. */
+  @Get('candidate/:candidateId/notes')
+  @Roles(...ALL_ROLES)
+  @RequirePermission('workflow:read')
+  @ApiOperation({ summary: 'All notes of a candidate visible to the caller (workflow board View All)' })
+  getCandidateNotes(@Param('candidateId') candidateId: string, @Request() req: any) {
+    return this.workflowService.getCandidateNotes(candidateId, req.user);
   }
 
   @Delete('candidate/:candidateId/assignments/:assignmentId')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:delete')
   @ApiOperation({ summary: 'Remove a candidate from a workflow assignment' })
-  removeCandidateAssignment(@Param('candidateId') candidateId: string, @Param('assignmentId') assignmentId: string) {
-    return this.workflowService.removeCandidateAssignment(candidateId, assignmentId);
+  removeCandidateAssignment(@Param('candidateId') candidateId: string, @Param('assignmentId') assignmentId: string, @Request() req: any) {
+    return this.workflowService.removeCandidateAssignment(candidateId, assignmentId, req.user?.id);
   }
 
   // ─── Employee Assignments ─────────────────────────────────────────────────
@@ -267,6 +285,8 @@ export class WorkflowController {
     return this.workflowService.setEmployeeCurrentStage(employeeId, stageId, req.user?.id);
   }
 
+  // Phase 1.3 (REV-039): an approval decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post('employee/:employeeId/stages/:stageId/approve')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')
@@ -301,6 +321,14 @@ export class WorkflowController {
     return this.workflowService.updateProgress(progressId, dto, req.user?.id);
   }
 
+  @Post('progress/:progressId/complete')
+  @Roles(...WRITE_ROLES)
+  @RequirePermission('workflow:update')
+  @ApiOperation({ summary: 'Complete the candidate\'s current stage from the board (moves to the next active stage; never skips; all transition gates apply)' })
+  completeStage(@Param('progressId') progressId: string, @Request() req: any) {
+    return this.workflowService.completeStage(progressId, req.user?.id);
+  }
+
   // ─── Notes ────────────────────────────────────────────────────────────────
 
   @Post('progress/:progressId/notes')
@@ -308,7 +336,7 @@ export class WorkflowController {
   @RequirePermission('workflow:create')
   @ApiOperation({ summary: 'Add a note to a candidate stage progress' })
   addNote(@Param('progressId') progressId: string, @Body() dto: CreateStageNoteDto, @Request() req: any) {
-    return this.workflowService.addNote(progressId, dto, req.user?.id);
+    return this.workflowService.addNote(progressId, dto, req.user?.id, req.user);
   }
 
   @Delete('notes/:noteId')
@@ -316,7 +344,7 @@ export class WorkflowController {
   @RequirePermission('workflow:delete')
   @ApiOperation({ summary: 'Delete a stage note' })
   deleteNote(@Param('noteId') noteId: string, @Request() req: any) {
-    return this.workflowService.deleteNote(noteId, req.user?.id);
+    return this.workflowService.deleteNote(noteId, req.user?.id, req.user);
   }
 
   // ─── Flag ─────────────────────────────────────────────────────────────────
@@ -327,14 +355,19 @@ export class WorkflowController {
   @ApiOperation({ summary: 'Toggle flagged state on a candidate stage progress' })
   toggleFlag(
     @Param('progressId') progressId: string,
-    @Body() body: { flagged: boolean; reason?: string | null },
+    @Body() body: { flagged?: unknown; reason?: unknown },
     @Request() req: any,
   ) {
-    return this.workflowService.toggleProgressFlag(progressId, !!body.flagged, body.reason ?? null, req.user?.id);
+    // Phase 7A (E3): `flagged` must be a boolean — the string "false" used
+    // to FLAG the progress (!!"false" === true).
+    const flagged = guardBoolean(body?.flagged, 'flagged') as boolean;
+    return this.workflowService.toggleProgressFlag(progressId, flagged, (body?.reason ?? null) as string | null, req.user?.id);
   }
 
   // ─── Approvals ────────────────────────────────────────────────────────────
 
+  // Phase 1.3 (REV-039): an approval decision is an operational change.
+  @PlatformAction('OPERATOR')
   @Post('progress/:progressId/approve')
   @Roles(...WRITE_ROLES)
   @RequirePermission('workflow:create')

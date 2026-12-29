@@ -10,6 +10,7 @@ import { EmployeeTrainingHistory } from './pages/employees/EmployeeTrainingHisto
 import { EmployeeComplianceTimeline } from './pages/employees/EmployeeComplianceTimeline';
 import { EmployeePerformanceReview } from './pages/employees/EmployeePerformanceReview';
 import { ApplicantsList } from './pages/applicants/ApplicantsList';
+import { AppointmentsList } from './pages/appointments/AppointmentsList';
 import { CandidatesList } from './pages/applicants/CandidatesList';
 import { ApplicantProfile } from './pages/applicants/ApplicantProfile';
 import { CandidateProfile } from './pages/applicants/CandidateProfile';
@@ -57,6 +58,7 @@ import { CreateRole } from './pages/roles/CreateRole';
 import { PermissionsMatrix } from './pages/roles/PermissionsMatrix';
 import { LogsDashboard } from './pages/logs/LogsDashboard';
 import { FinanceDashboard } from './pages/finance/FinanceDashboard';
+import { PlatformFinancialReview } from './pages/platform/PlatformFinancialReview';
 import { Settings } from './pages/settings/Settings';
 import { ColorScheme } from './pages/settings/ColorScheme';
 import { WorkflowSettings } from './pages/settings/WorkflowSettings';
@@ -185,6 +187,9 @@ export const router = createBrowserRouter([
       { path: 'workflows/stage/:stageId', Component: WorkflowStageDetailsPage },
       { path: 'settings/workflows/:id', Component: WorkflowSettingsPage },
 
+      // Phase 6 (TW-020): appointments
+      { path: 'appointments', Component: AppointmentsList },
+
       // Workflow routes
       { path: 'workflow', Component: WorkflowOverview },
       { path: 'workflow/work-permits', Component: WorkPermitTracking },
@@ -224,6 +229,10 @@ export const router = createBrowserRouter([
       { path: 'tenants/new', Component: TenantCreate },
       { path: 'tenants/:id', Component: TenantDetails },
       { path: 'tenants/:id/edit', Component: TenantEdit },
+
+      // Phase 2B (PHASE2A-PD-1, doc 107 §5) — independent platform financial review
+      // (read-only; platform OPERATOR / SUPER with finance:read, enforced by the API).
+      { path: 'platform/financial-review', Component: PlatformFinancialReview },
 
       // Phase 3.17 — "My Tenant Members" for System Admins.
       { path: 'tenant-members', Component: MyTenantMembers },

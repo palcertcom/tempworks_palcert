@@ -1,0 +1,28 @@
+Result of fk-internal-triggers.sql on throwaway clusters (2026-12-16), PostgreSQL 18.3 and 16.15:
+
+     on_table      |            tgname            | tgisinternal |           fn           | from_constraint 
+-------------------+------------------------------+--------------+------------------------+-----------------
+ tenants           | RI_ConstraintTrigger_a_16415 | t            | "RI_FKey_restrict_del" | t
+ tenants           | RI_ConstraintTrigger_a_16416 | t            | "RI_FKey_cascade_upd"  | t
+ financial_records | RI_ConstraintTrigger_c_16430 | t            | "RI_FKey_check_ins"    | t
+ financial_records | RI_ConstraintTrigger_c_16431 | t            | "RI_FKey_check_upd"    | t
+(4 rows)
+
+                                                               version                                                               
+-------------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.3 (Ubuntu 18.3-1.pgdg24.04+1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+(1 row)
+
+     on_table      |            tgname            | tgisinternal |           fn           | from_constraint 
+-------------------+------------------------------+--------------+------------------------+-----------------
+ tenants           | RI_ConstraintTrigger_a_16411 | t            | "RI_FKey_restrict_del" | t
+ tenants           | RI_ConstraintTrigger_a_16412 | t            | "RI_FKey_cascade_upd"  | t
+ financial_records | RI_ConstraintTrigger_c_16425 | t            | "RI_FKey_check_ins"    | t
+ financial_records | RI_ConstraintTrigger_c_16426 | t            | "RI_FKey_check_upd"    | t
+(4 rows)
+
+                                                                 version                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+(1 row)
+

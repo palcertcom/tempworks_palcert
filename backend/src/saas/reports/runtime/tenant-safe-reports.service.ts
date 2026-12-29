@@ -16,10 +16,9 @@
  *     │     │   DISABLED → throws TenantSafeReportsSourceDisabledError
  *     │     │   missing  → throws TenantSafeReportsUnknownSourceError
  *     ├── 4. registry validation (boot already ran; defensive double-check)
- *     ├── 5. buildTenantSafeWhere(...)  — tenantId is $1; allow-listed
- *     ├── 6. column allow-list filter
- *     ├── 7. compose SELECT … FROM <primary> [<joins>] WHERE … ORDER BY … LIMIT
- *     │     using Prisma.sql tagged-template + colRef quoting
+ *     ├── 5-7. composeReportSql(...) — the one SQL builder of the safe
+ *     │     runtime (doc 104 RP-D7): tenant term first, allow-listed columns,
+ *     │     structured joins, saved sort keys + row key, LIMIT/OFFSET
  *     ├── 8. tenantPrisma.withTenant(...) — sets app.tenant_id GUC; runs
  *     └── 9. shape rows + return
  *
@@ -37,12 +36,8 @@ import {
   TenantSafeReportSourceRegistry,
 } from '../source-registry';
 import { SourceDef } from '../source-def.types';
-import {
-  buildTenantSafeWhere,
-  BuildContext,
-  UserFilter,
-} from '../where-builder';
-import { colRef } from '../sql-guards';
+import { BuildContext, UserFilter } from '../where-builder';
+import { composeReportSql } from './compose-sql';
 import { TENANT_SAFE_SOURCES, MappedSource } from './report-sources';
 
 // ---- Errors ----------------------------------------------------------------
@@ -81,7 +76,7 @@ export interface RunReportRequest {
   filters?: UserFilter[];
   /** Field name + direction. Validated against the field allow-list. */
   orderBy?: { field: string; direction: 'asc' | 'desc' }[];
-  /** Per-page row count. Capped at `MAX_LIMIT`. */
+  /** Per-page row count. Capped at 10,000 by the composer. */
   limit?: number;
   offset?: number;
   /**
@@ -99,8 +94,6 @@ export interface RunReportResult {
   source: string;
   columns: string[];
 }
-
-const MAX_LIMIT = 10_000;
 
 // ---- Service ---------------------------------------------------------------
 
@@ -161,48 +154,24 @@ export class TenantSafeReportsService {
       platformAdmin: !!user?.platformAdmin,
     };
 
-    // Build the WHERE.
-    const where = buildTenantSafeWhere(def, req.filters ?? [], buildCtx);
-
-    // Build the SELECT — only allow-listed fields, alias-quoted.
-    const cols = (req.columns?.length ? req.columns : Object.keys(def.fields));
-    const selectExpr = cols.map((c) => {
-      const f = def.fields[c];
-      if (!f) throw new Error(`unknown column: ${JSON.stringify(c)}`);
-      return `${colRef(f.alias, f.dbCol)} AS "${c}"`;
-    }).join(', ');
-
-    // FROM clause — primary + joins (joins already validated).
-    const fromParts: string[] = [];
-    fromParts.push(`${colRef(def.primaryTable, def.primaryAlias)
-      .replace(/^"([^"]+)"\."([^"]+)"$/, '"$1" "$2"')}`);
-    for (const j of def.tenantAwareJoins) {
-      // We trust j.on because the registry validated it at boot.
-      fromParts.push(`${j.joinType} JOIN "${j.table}" "${j.alias}" ON ${j.on}`);
-    }
-    const fromClause = fromParts.join(' ');
-
-    // ORDER BY — allow-listed fields only.
-    const order = (req.orderBy ?? []).map((o) => {
-      const f = def.fields[o.field];
-      if (!f) throw new Error(`unknown order field: ${JSON.stringify(o.field)}`);
-      const dir = o.direction === 'desc' ? 'DESC' : 'ASC';
-      return `${colRef(f.alias, f.dbCol)} ${dir}`;
-    }).join(', ');
-    const orderClause = order ? `ORDER BY ${order}` : '';
-
-    const limit = Math.min(MAX_LIMIT, Math.max(1, req.limit ?? 100));
-    const offset = Math.max(0, req.offset ?? 0);
-
-    const sql = `SELECT ${selectExpr} FROM ${fromClause} ` +
-                `WHERE ${where.sql} ${orderClause} ` +
-                `LIMIT ${limit} OFFSET ${offset}`;
-    const countSql = `SELECT count(*)::int AS n FROM ${fromClause} WHERE ${where.sql}`;
+    // Doc 104 RP-D7 (a): one SQL builder. The statement comes from
+    // composeReportSql, the same composer as the live safe runtime, so it
+    // carries the saved sort keys and the row key (RP-D5), renders joins from
+    // their structured form, and checks the source's allow-lists. It used to be
+    // built here with an optional ORDER BY and no row key (RP-7).
+    const composed = composeReportSql({
+      def,
+      filters: req.filters ?? [],
+      columns: req.columns,
+      sorts: (req.orderBy ?? []).map((o) => ({ field: o.field, direction: o.direction === 'desc' ? 'DESC' : 'ASC' })),
+      limit: req.limit,
+      offset: req.offset ?? 0,
+    }, buildCtx);
 
     // Execute. We do NOT directly run this against PrismaService here —
     // Phase 2.1 does NOT wire the runtime into AppModule. The execution
     // path is provided by the adapter that wraps `tenantPrisma.withTenant`.
-    return await this.executeViaAdapter(sql, countSql, where.params, def, cols);
+    return await this.executeViaAdapter(composed.sql, composed.countSql, composed.params, def, composed.columns.map((c) => c.key));
   }
 
   /**

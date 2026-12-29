@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { employeeWorkflowApi } from '../../services/api';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
+import { ProtectedImage } from '../../components/ui/protected-image';
 
 export function StageDetails() {
   const { t } = useTranslation('pages');
@@ -70,7 +71,8 @@ export function StageDetails() {
       lastName: a.lastName,
       email: a.email,
       nationality: a.nationality,
-      photo: a.photoUrl,
+      hasPhoto: !!(a.hasPhoto ?? a.photoUrl),
+      photoKind: 'applicant' as const,
       type: 'Applicant',
       jobType: a.jobType?.name,
       daysInStage: a.createdAt
@@ -85,7 +87,8 @@ export function StageDetails() {
       lastName: e.lastName,
       email: e.email,
       nationality: e.nationality,
-      photo: e.photoUrl,
+      hasPhoto: !!(e.hasPhoto ?? e.photoUrl),
+      photoKind: 'employee' as const,
       type: 'Employee',
       daysInStage: e.startedAt
         ? Math.floor((Date.now() - new Date(e.startedAt).getTime()) / 86400000)
@@ -255,13 +258,17 @@ export function StageDetails() {
                     {/* Person row */}
                     <div className="flex items-center justify-between p-4 hover:bg-[#F8FAFC] transition-colors">
                       <div className="flex items-center gap-4">
-                        {person.photo ? (
-                          <img src={person.photo} alt={person.firstName} className="w-12 h-12 rounded-full object-cover" />
-                        ) : (
-                          <div className="w-12 h-12 rounded-full bg-[#EFF6FF] flex items-center justify-center">
-                            <UserCircle className="w-7 h-7 text-[#2563EB]" />
-                          </div>
-                        )}
+                        <ProtectedImage
+                          imageRef={{ kind: person.photoKind, id: person.id }}
+                          has={person.hasPhoto}
+                          alt={person.firstName}
+                          className="w-12 h-12 rounded-full object-cover"
+                          fallback={(
+                            <div className="w-12 h-12 rounded-full bg-[#EFF6FF] flex items-center justify-center">
+                              <UserCircle className="w-7 h-7 text-[#2563EB]" />
+                            </div>
+                          )}
+                        />
                         <div>
                           <p className="font-medium text-[#0F172A]">{person.firstName} {person.lastName}</p>
                           <p className="text-sm text-muted-foreground">

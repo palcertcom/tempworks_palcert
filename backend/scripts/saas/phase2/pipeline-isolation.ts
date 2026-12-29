@@ -1,6 +1,10 @@
 /**
  * Phase 2.61 — Pipeline reads-first isolation harness.
  *
+ *   Phase 1.3 REV-043: updated to the approved tenant-authorization semantics —
+ *   cases 1, 3, 5, 8 (BD-05: owner-derived attribution of NULL-stamped rows, `28` §2) and 9 (BD-05: pilot-independent policy).
+ *   Each change is commented `Phase 1.3 REV-043` at the case.
+ *
  *   1.  tenant A getWorkflowCandidates returns only tenant A candidates
  *   2.  tenant A getWorkflowCandidates excludes tenant B candidates
  *   3.  tenant A getWorkflowCandidates excludes NULL-tenant assignments
@@ -27,6 +31,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { WorkflowService } from '../../../src/pipeline/pipeline.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { asWorkflowPrincipal, tenantPrincipal, candidateAssignmentTenants } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -80,6 +85,19 @@ async function main(): Promise<void> {
 
   const out: CaseResult[] = [];
   const PILOT = { TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'pipeline' };
+  const NULL_ASSIGN_ID = '00000000-0000-0000-0000-000000000aNN';
+  // Phase 1.3 REV-043 (BD-05, `28` §2): the WorkflowAccessPolicy attributes a
+  // legacy NULL-stamped assignment to its owner's tenant (the candidate's,
+  // else the workflow's) at read time — no row is rewritten, BD-09 is not
+  // invoked. "Belongs to tenant X" therefore means: stamped X, or unstamped
+  // with an owner in X. This helper returns the rows that are NOT tenant X's.
+  async function notOwnedBy(rows: any[], tenantId: string): Promise<string[]> {
+    const m = await candidateAssignmentTenants(url, rows.map((r) => r.id));
+    return rows.filter((r) => {
+      const t = m.get(r.id);
+      return !t || t.effective !== tenantId || (t.stamp !== null && t.stamp !== tenantId);
+    }).map((r) => r.id);
+  }
 
   // 1, 2, 3 — tenant A candidates
   await withFlags(PILOT, async () => {
@@ -90,12 +108,25 @@ async function main(): Promise<void> {
       const cands: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a'); return svc.getWorkflowCandidates(WORKFLOW_ID);
       });
-      const allA = cands.every((c) => c.tenantId === tA);
+      // Phase 1.3 REV-043 (BD-05, `28` §2): was `every c.tenantId === tA`
+      // (stamp-only pilot filter). Now: every row is tenant A's — stamped A,
+      // or NULL-stamped with an owner in A (owner-derived attribution).
+      const foreign = await notOwnedBy(cands, tA);
+      const allA = foreign.length === 0;
       const seesB = cands.some((c) => c.id === '00000000-0000-0000-0000-000000000b01');
-      const seesNull = cands.some((c) => c.id === '00000000-0000-0000-0000-000000000aNN');
-      out.push({ name: '1. tenant A getWorkflowCandidates returns only tenant A', ok: allA && cands.length >= 1, detail: `count=${cands.length}` });
+      const seesNull = cands.some((c) => c.id === NULL_ASSIGN_ID);
+      // Tenant B's view of the same NULL-stamped tenant-A row (must stay hidden).
+      const candsB: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tB, 'b'); return svc.getWorkflowCandidates(WORKFLOW_ID);
+      });
+      const bSeesNull = candsB.some((c) => c.id === NULL_ASSIGN_ID);
+      out.push({ name: '1. tenant A getWorkflowCandidates returns only tenant A (stamped A or owner-derived A)', ok: allA && cands.length >= 1, detail: `count=${cands.length} notA=${foreign.length}` });
       out.push({ name: '2. tenant A excludes tenant B candidates', ok: !seesB, detail: 'B excluded' });
-      out.push({ name: '3. tenant A excludes NULL-tenant assignments', ok: !seesNull, detail: 'NULL excluded' });
+      // Phase 1.3 REV-043 (BD-05, `28` §2): was "tenant A excludes the
+      // NULL-tenant assignment". That row's candidate is tenant A's, so the
+      // policy attributes it to A: A now sees it, and tenant B must NOT
+      // (new assertion; no cross-tenant exposure).
+      out.push({ name: '3. NULL-stamped assignment of a tenant-A candidate: visible to A (owner-derived), never to B', ok: seesNull && !bSeesNull, detail: `A.seesNull=${seesNull} B.seesNull=${bSeesNull}` });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -122,9 +153,14 @@ async function main(): Promise<void> {
       const sA: any = await withRequestContext({ requestId: newRequestId() }, async () => { attach(tA, 'a'); return svc.getWorkflowStats(WORKFLOW_ID); });
       const sB: any = await withRequestContext({ requestId: newRequestId() }, async () => { attach(tB, 'b'); return svc.getWorkflowStats(WORKFLOW_ID); });
       // tA seeded: 1 ACTIVE candidate + 1 COMPLETED candidate + 1 ACTIVE employee
+      //            + 1 ACTIVE NULL-stamped assignment of a tenant-A candidate
       // tB seeded: 1 ACTIVE candidate + 1 ACTIVE employee
-      out.push({ name: '5. tenant A getWorkflowStats counts only tenant A',
-        ok: sA.totalActive === 2 && sA.totalCompleted === 1, detail: `active=${sA.totalActive} completed=${sA.totalCompleted}` });
+      // Phase 1.3 REV-043 (BD-05, `28` §2): was totalActive === 2. The
+      // NULL-stamped tenant-A row is now attributed to A (owner-derived), so
+      // A's exact count is 3; B's exact count (case 6) is unchanged — the row
+      // never counts for B.
+      out.push({ name: '5. tenant A getWorkflowStats counts only tenant A (incl. owner-derived NULL-stamped row)',
+        ok: sA.totalActive === 3 && sA.totalCompleted === 1, detail: `active=${sA.totalActive} completed=${sA.totalCompleted}` });
       out.push({ name: '6. tenant B getWorkflowStats counts only tenant B',
         ok: sB.totalActive === 2 && sB.totalCompleted === 0, detail: `active=${sB.totalActive} completed=${sB.totalCompleted}` });
     } finally { await prisma.$disconnect(); }
@@ -155,25 +191,40 @@ async function main(): Promise<void> {
         withRequestContext({ requestId: newRequestId() }, async () => { attach(tA, 'a'); return svc.getWorkflowCandidates(WORKFLOW_ID); }),
         withRequestContext({ requestId: newRequestId() }, async () => { attach(tB, 'b'); return svc.getWorkflowCandidates(WORKFLOW_ID); }),
       ]);
-      const aOk = a.every((c: any) => c.tenantId === tA);
-      const bOk = b.every((c: any) => c.tenantId === tB);
+      // Phase 1.3 REV-043 (BD-05, `28` §2): was `every c.tenantId === tX`;
+      // now each frame's rows must be its own tenant's (stamped, or
+      // NULL-stamped with an owner in that tenant).
+      const aOk = (await notOwnedBy(a, tA)).length === 0;
+      const bOk = (await notOwnedBy(b, tB)).length === 0;
       out.push({ name: '8. concurrent ALS frames stay isolated for getWorkflowCandidates', ok: aOk && bOk, detail: `A=${a.length} B=${b.length}` });
     } finally { await prisma.$disconnect(); }
   });
 
-  // 9 — opt-out returns legacy union
+  // 9 — pilot opt-out (allow-list "nothing")
+  // Phase 1.3 REV-043 (BD-05): was "opt-out ⇒ legacy union (B + NULL
+  // visible)". The policy no longer depends on the pilot flag: with the pilot
+  // opted out the scope comes from the request principal. Stronger check:
+  //   (a) no principal ⇒ fail closed (0 rows);
+  //   (b) a tenant-A principal still sees only tenant A — B's row excluded,
+  //       A's own NULL-stamped row included (owner-derived), nothing foreign.
+  const principalA = await tenantPrincipal(url, tA);
   await withFlags({ TENANT_PRISMA_PILOT_ENABLED: 'true', TENANT_PRISMA_PILOT_MODULES: 'nothing' }, async () => {
     const prisma = new PrismaService(); const ff = new FeatureFlagsService();
     const pilot = new PilotPrismaAccessor(prisma, new TenantPrismaService(prisma, ff), ff);
     const svc = makeService(prisma, pilot, ff);
     try {
-      const cands: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
+      const noPrincipal: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a'); return svc.getWorkflowCandidates(WORKFLOW_ID);
       });
+      const cands: any[] = await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a'); return asWorkflowPrincipal(principalA, () => svc.getWorkflowCandidates(WORKFLOW_ID));
+      });
       const includesB = cands.some((c) => c.id === '00000000-0000-0000-0000-000000000b01');
-      const includesNull = cands.some((c) => c.id === '00000000-0000-0000-0000-000000000aNN');
-      out.push({ name: '9. allow-list "nothing" ⇒ legacy union (B + NULL visible)',
-        ok: includesB && includesNull, detail: `B=${includesB} NULL=${includesNull}` });
+      const includesNull = cands.some((c) => c.id === NULL_ASSIGN_ID);
+      const foreign = await notOwnedBy(cands, tA);
+      out.push({ name: '9. allow-list "nothing" ⇒ policy still isolates (no principal: 0 rows; tenant A principal: B hidden, own NULL-stamped row visible)',
+        ok: noPrincipal.length === 0 && !includesB && includesNull && foreign.length === 0 && cands.length >= 1,
+        detail: `noPrincipal=${noPrincipal.length} A=${cands.length} B=${includesB} NULL=${includesNull} notA=${foreign.length}` });
     } finally { await prisma.$disconnect(); }
   });
 

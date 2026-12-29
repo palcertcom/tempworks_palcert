@@ -1,0 +1,1609 @@
+{
+  "startedAt": "2026-12-07T09:24:34.202Z",
+  "artifact": {
+    "path": "dist",
+    "treeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+    "files": 1575,
+    "mainSha256": "6ac6be3b853856e0db624902e6a3e9d8b1d375a2350c520a67eff61c4d4a74c2",
+    "treeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+    "unchanged": true
+  },
+  "controls": [
+    {
+      "id": "NC-45",
+      "priority": "sync restores a revoked grant",
+      "gate": "reconciliation (P4) is read-only: a recorded revocation and an unknown absence are reported, never restored (D-07 / REV-078, A7-5 / A7-6)",
+      "mutation": "reconciliation runs read-write and re-grants every missing default",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-4/5/6/7"
+      ],
+      "caughtBy": [
+        "A7-4/5/6/7"
+      ],
+      "caughtHow": [
+        "A7-4/5/6/7:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-4/5/6/7",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-4/5/6/7:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-4/5/6/7",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "A7-7: the report changed the database"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-45",
+      "testsDistDir": "test/security/.work/nc/NC-45/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-45",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "a6b6087fbd7040f0670b670136da1ce6d2dec60f3e863e3a030886f70e756743"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 6
+    },
+    {
+      "id": "NC-31",
+      "priority": "reconciliation deletes a custom grant",
+      "gate": "reconciliation (P4) never removes a recorded custom grant or an extra grant of unknown origin (D-07, A7-4)",
+      "mutation": "reconciliation runs read-write and revokes every grant outside the defaults",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-4/5/6/7"
+      ],
+      "caughtBy": [
+        "A7-4/5/6/7"
+      ],
+      "caughtHow": [
+        "A7-4/5/6/7:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-4/5/6/7",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-4/5/6/7:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-4/5/6/7",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "A7-7: the report changed the database"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-31",
+      "testsDistDir": "test/security/.work/nc/NC-31/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-31",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "22ef56d733ed6c4bb804e845113166254427adbd469ba530357603e29c2d0b23"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 6
+    },
+    {
+      "id": "NC-32",
+      "priority": "permission registration grants access",
+      "gate": "registering a new permission definition (P2) grants it to nobody, System Admin included (A7-1 / A7-2)",
+      "mutation": "P2 grants every newly registered permission to System Admin (and the P2 grant-set invariant is disabled)",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-1/2/3"
+      ],
+      "caughtBy": [
+        "A7-1/2/3"
+      ],
+      "caughtHow": [
+        "A7-1/2/3:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-1/2/3",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-1/2/3:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-1/2/3",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "P2 changed a grant"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-32",
+      "testsDistDir": "test/security/.work/nc/NC-32/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-32",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "a36c9845a4954ca0e20a120355d21a16b2b48d7b72f568de565a23ca6b7bfeff"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 6
+    },
+    {
+      "id": "NC-33",
+      "priority": "own-account identity",
+      "gate": "own-account routes act on the authenticated identity only; a user id in the body never selects another account (S-1)",
+      "mutation": "PATCH /users/preferences targets body.userId (DTO validation bypassed)",
+      "testFiles": [
+        "65-phase7a-rbac-own-account.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-S1-IDENTITY-01"
+      ],
+      "caughtBy": [
+        "P7AR-S1-IDENTITY-01"
+      ],
+      "caughtHow": [
+        "P7AR-S1-IDENTITY-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-S1-IDENTITY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-S1-IDENTITY-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 6,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-S1-IDENTITY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PREFS_SELF_ONLY] another user's preferences were changed"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-33/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-33/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-33",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/users/users.controller.js",
+            "originalSha256": "283f8f81c2d176c29a37d8d84d70c8cf1af8efb717f8fb4e8900e31dbf279ef6",
+            "mutatedSha256": "3359b37cc9a9d9ed1fad7ac5a151a14b98611edfa734405bd3af05d17e239da7"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 28
+    },
+    {
+      "id": "NC-34",
+      "priority": "own-account restricted fields",
+      "gate": "role, status, agency (tenant), e-mail and security state cannot be written through own-account routes (S-1)",
+      "mutation": "the own-profile routes accept roleId, status, agencyId and email (DTO whitelist bypassed, fields stored)",
+      "testFiles": [
+        "65-phase7a-rbac-own-account.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-S1-RESTRICTED-FIELDS-01"
+      ],
+      "caughtBy": [
+        "P7AR-S1-RESTRICTED-FIELDS-01"
+      ],
+      "caughtHow": [
+        "P7AR-S1-RESTRICTED-FIELDS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-S1-RESTRICTED-FIELDS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-S1-RESTRICTED-FIELDS-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 6,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-S1-RESTRICTED-FIELDS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [RESTRICTED_FIELD_UNCHANGED] roleId changed through an own-account route"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-34/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-34/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-34",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/users/users.controller.js",
+            "originalSha256": "283f8f81c2d176c29a37d8d84d70c8cf1af8efb717f8fb4e8900e31dbf279ef6",
+            "mutatedSha256": "48b32786eb2a9798146237b887a820f4d0a666faa5004e6d6bf65acf529c9b65"
+          },
+          {
+            "file": "dist/src/users/users.service.js",
+            "originalSha256": "c3a9af1fdea6af02a49ca35e4e9ec0b3b52828e4d3586aab2cb90cc47c9d06c5",
+            "mutatedSha256": "4284d9c0a5bf3efb3594e3547d8a6dbc97034793fe7387ccf7347c4e5303f39f"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 28
+    },
+    {
+      "id": "NC-35",
+      "priority": "membership management permission",
+      "gate": "membership mutations need the dedicated tenants:manage-members (D-01); users:read / users:update is not membership authority",
+      "mutation": "the membership routes and their in-transaction requirement use users:read",
+      "testFiles": [
+        "66-phase7a-rbac-members.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-D01-NO-PERMISSION-01"
+      ],
+      "caughtBy": [
+        "P7AR-D01-NO-PERMISSION-01"
+      ],
+      "caughtHow": [
+        "P7AR-D01-NO-PERMISSION-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-D01-NO-PERMISSION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-D01-NO-PERMISSION-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 9,
+        "FAIL": 4
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-D01-NO-PERMISSION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PERMISSION_REQUIRED] System Admin without tenants:manage-members: 200,200,200,201"
+        },
+        {
+          "id": "P7AR-D01-FOREIGN-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNCHANGED] foreign admin changed tenant X"
+        },
+        {
+          "id": "P7AR-D01-AUDIT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ROLLED_BACK] membership change survived its failed audit"
+        },
+        {
+          "id": "P7AR-D01-STALE-PERMISSION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [STALE_REFUSED] parked revoke after the permission was removed → HTTP 200/null"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-35/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-35/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-35",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/tenants/tenant-members.controller.js",
+            "originalSha256": "f4fbbeed85a9d9c44f2b83993d5e53e0158f4bf2da0d986aaefcb4f2bb199210",
+            "mutatedSha256": "9ce0b89b10f38afd279577754d922c2a0f1d189938902452a6dd34518990a63d"
+          },
+          {
+            "file": "dist/src/tenants/tenants.service.js",
+            "originalSha256": "857a103e0198072309371098045aaf0a9e590d30cff0c736cee81bb85c8ccc22",
+            "mutatedSha256": "3e0c876bc3328d4a7751ded17238261fb30023bd7f6589a510b5afa222855ef6"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 30
+    },
+    {
+      "id": "NC-36",
+      "priority": "last administrator under concurrency",
+      "gate": "two concurrent removals cannot leave a tenant without an active administrator: the tenant-membership advisory lock serializes them (D-01)",
+      "mutation": "the exclusive tenant-membership lock is a shared lock (no serialization)",
+      "testFiles": [
+        "66-phase7a-rbac-members.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-D01-CONCURRENT-01"
+      ],
+      "caughtBy": [
+        "P7AR-D01-CONCURRENT-01"
+      ],
+      "caughtHow": [
+        "P7AR-D01-CONCURRENT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-D01-CONCURRENT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-D01-CONCURRENT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-D01-CONCURRENT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_REMOVAL_WINS] concurrent removals: 200,200 (null, null)"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-36/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-36/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-36",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/tenants/tenant-admin-invariant.js",
+            "originalSha256": "db5a73c58a6512ea9454f77dcb3449365df3e783deb3116a9a1cb7da785f687c",
+            "mutatedSha256": "92fbda16591bf09f1c6ef66f7780f9a8298846d805adfef7a9e466fe975fd01a"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 29
+    },
+    {
+      "id": "NC-37",
+      "priority": "user creation without membership",
+      "gate": "a created or bulk-imported user is committed together with its tenant membership, in one transaction (D-03)",
+      "mutation": "the membership insert is skipped (the user row still commits)",
+      "testFiles": [
+        "67-phase7a-rbac-user-creation.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-D03-BULK-01",
+        "P7AR-D03-SINGLE-01"
+      ],
+      "caughtBy": [
+        "P7AR-D03-BULK-01",
+        "P7AR-D03-SINGLE-01"
+      ],
+      "caughtHow": [
+        "P7AR-D03-BULK-01:FAIL:ASSERTION",
+        "P7AR-D03-SINGLE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-D03-BULK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-D03-SINGLE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-D03-BULK-01:ASSERTION, P7AR-D03-SINGLE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 7,
+        "PASS": 4
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-D03-SINGLE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_AUTHORIZED_MEMBERSHIP] memberships of the new user"
+        },
+        {
+          "id": "P7AR-D03-AGENCY-MANAGER-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [FORCED_ASSIGNMENT] Agency Manager creation not forced to own agency / Agency User / tenant A"
+        },
+        {
+          "id": "P7AR-D03-BULK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ROW_COMMITTED_WITH_MEMBERSHIP] row bulk-ok"
+        },
+        {
+          "id": "P7AR-D03-PLATFORM-TARGET-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONLY_TARGET_MEMBERSHIP] platform-created user memberships"
+        },
+        {
+          "id": "P7AR-D03-MEMBERSHIP-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [MEMBERSHIP_IN_TX] failing membership: single 201, bulk row [{\"row\":1,\"ok\":true,\"userId\":\"83e2e6e5-d240-45ee-a514-acea308791c1\"}]"
+        },
+        {
+          "id": "P7AR-D03-DUPLICATE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_USER_ONE_MEMBERSHIP] users: 1"
+        },
+        {
+          "id": "P7AR-D03-ACTIVATED-SCOPE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONLY_AUTHORIZED_TENANT] memberships of the activated user"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-37/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-37/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-37",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/users/users.service.js",
+            "originalSha256": "c3a9af1fdea6af02a49ca35e4e9ec0b3b52828e4d3586aab2cb90cc47c9d06c5",
+            "mutatedSha256": "3b685b5b7bd7c30c074e5ab772ef913dcd26e96b2572f50f16c388bbc167c596"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 28
+    },
+    {
+      "id": "NC-38",
+      "priority": "PlatformOnly composition",
+      "gate": "a PlatformOnly route also requires its declared roles and permissions (REV-081): platform level alone is not enough",
+      "mutation": "a satisfied platform level returns before the role and permission check",
+      "testFiles": [
+        "64-phase7a-rbac-authz.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-REV081-ROLE-ONLY-01",
+        "P7AR-REV081-TRUTH-TABLE-01",
+        "P7AR-REV081-TENANTLESS-PLATFORM-01"
+      ],
+      "caughtBy": [
+        "P7AR-REV081-ROLE-ONLY-01"
+      ],
+      "caughtHow": [
+        "P7AR-REV081-ROLE-ONLY-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-REV081-ROLE-ONLY-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-REV081-ROLE-ONLY-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-REV081-ROLE-ONLY-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [UNLISTED_ROLE_DENIED] platform level with an unlisted role → HTTP 200 null"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-38/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-38/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-38",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/auth/guards/roles.guard.js",
+            "originalSha256": "01d1b4890e5b313259185da7ed7bd70737a39d39cd3b3f78cefaf8adc0e70aad",
+            "mutatedSha256": "e346ea7721364423eae6bd1e6d0e19639989d1874c77c03ab47b6bf8d6c69352"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 27
+    },
+    {
+      "id": "NC-39",
+      "priority": "payroll lock permission",
+      "gate": "locking / unlocking payroll needs the explicit-only attendance:lock; attendance:create is not lock authority (R-02)",
+      "mutation": "the lock routes and the in-transaction requirement use attendance:create",
+      "testFiles": [
+        "68-phase7a-rbac-attendance-lock.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-R02-CREATE-NOT-LOCK-01",
+        "P7AR-R02-ADMIN-WITHOUT-GRANT-01"
+      ],
+      "caughtBy": [
+        "P7AR-R02-CREATE-NOT-LOCK-01",
+        "P7AR-R02-ADMIN-WITHOUT-GRANT-01"
+      ],
+      "caughtHow": [
+        "P7AR-R02-CREATE-NOT-LOCK-01:FAIL:ASSERTION",
+        "P7AR-R02-ADMIN-WITHOUT-GRANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-R02-CREATE-NOT-LOCK-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-R02-ADMIN-WITHOUT-GRANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-R02-CREATE-NOT-LOCK-01:ASSERTION, P7AR-R02-ADMIN-WITHOUT-GRANT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 4,
+        "FAIL": 3
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-R02-CREATE-NOT-LOCK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CREATE_NOT_LOCK] HR with attendance:create, no lock → employee lock HTTP 201 "
+        },
+        {
+          "id": "P7AR-R02-ADMIN-WITHOUT-GRANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ADMIN_NEEDS_GRANT] System Admin without the grant → HTTP 201 "
+        },
+        {
+          "id": "P7AR-R02-REVOCATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REVOCATION_EFFECTIVE] after revocation → HTTP 201 "
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-39/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-39/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-39",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/attendance/attendance.controller.js",
+            "originalSha256": "d89f531904a35d80f2039916e19f95e67661e336d2c801360eec53d8f80bc38f",
+            "mutatedSha256": "2c4823956aaac1a885e6ffa794cab3fa5dc36821a9edc3bf8e1a4c34f6fd55a4"
+          },
+          {
+            "file": "dist/src/attendance/attendance.service.js",
+            "originalSha256": "62af182e84e370b8edc0165ceb600ea5655b697066a3f98f6ad53ce1a391a16b",
+            "mutatedSha256": "79ba14a7e7d5fa39962197058351439855fb3bcdeae7acc6e33945e5be7cf6c9"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 27
+    },
+    {
+      "id": "NC-40",
+      "priority": "Finance document access",
+      "gate": "Finance has no blanket document access: attendance:read opens attendance proofs only (R-09)",
+      "mutation": "the attendance-proof rule applies to every document",
+      "testFiles": [
+        "69-phase7a-rbac-final-matrix.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-R09-FINANCE-DOCUMENTS-01"
+      ],
+      "caughtBy": [
+        "P7AR-R09-FINANCE-DOCUMENTS-01"
+      ],
+      "caughtHow": [
+        "P7AR-R09-FINANCE-DOCUMENTS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-R09-FINANCE-DOCUMENTS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-R09-FINANCE-DOCUMENTS-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 22,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-R09-FINANCE-DOCUMENTS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_BLANKET_DOCUMENT_ACCESS] list 403, detail 200, file 200, zip 403, compliance 403"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-40/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-40/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-40",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/documents/document-access.policy.js",
+            "originalSha256": "7fd1a1caa0e1e4192cd16dbb5de49f259f469da5f1c7e88bd28fb263f46bde23",
+            "mutatedSha256": "f71c6626a261b84b4ef83051974c18b5f59137d3a350f9fde7a54c1eb535e72d"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 30
+    },
+    {
+      "id": "NC-41",
+      "priority": "agency deletion request",
+      "gate": "an agency deletion request records a PENDING request only; it never deletes the candidate (R-10)",
+      "mutation": "submitting the request soft-deletes the candidate",
+      "testFiles": [
+        "69-phase7a-rbac-final-matrix.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-R10-SUBMIT-01"
+      ],
+      "caughtBy": [
+        "P7AR-R10-SUBMIT-01"
+      ],
+      "caughtHow": [
+        "P7AR-R10-SUBMIT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-R10-SUBMIT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-R10-SUBMIT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 2,
+        "PASS": 21
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-R10-SUBMIT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NOT_DELETED] the candidate was deleted by the request"
+        },
+        {
+          "id": "P7AR-R10-CONCURRENT-REVIEW-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [STATE_MATCHES_WINNER] {\"id\":\"1efcf346-fefe-4034-94ad-164bbd803651\",\"status\":\"REJECTED\",\"requestedById\":\"fd9f6b1e-6dc8-43ae-8334-b6cec23ea54b\",\"reviewedById\":\"840cdbc6-e390-481d-8db9-61ee90b94227\"}"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-41/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-41/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-41",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicants.service.js",
+            "originalSha256": "f8b55e4d69ec7712eb132bba1a7b17b99b136341d7a77a95f486555002e6be8e",
+            "mutatedSha256": "17203e887e9a9de7a6db808a4201399ce798a6c4468d66ed0832901be41baa7e"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 29
+    },
+    {
+      "id": "NC-42",
+      "priority": "Read Only automatic reads",
+      "gate": "Read Only holds exactly the reviewed allowlist: a newly registered :read permission is granted to nobody (R-11, A7-3)",
+      "mutation": "P2 grants every newly registered :read permission to Read Only (and the P2 grant-set invariant is disabled)",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-1/2/3"
+      ],
+      "caughtBy": [
+        "A7-1/2/3"
+      ],
+      "caughtHow": [
+        "A7-1/2/3:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-1/2/3",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-1/2/3:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-1/2/3",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "P2 changed a grant"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-42",
+      "testsDistDir": "test/security/.work/nc/NC-42/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-42",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "b6ce8a454c23a74ec4fbd1ee46f498e750b4a3af3771a4a6d803962c8689ca31"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 6
+    },
+    {
+      "id": "NC-43",
+      "priority": "deletion-request queue tenant scope",
+      "gate": "the deletion-request review queue lists only the session tenant's requests (R-10 / BD-05, E4 finding)",
+      "mutation": "the session-tenant predicate is dropped from the queue (the pre-fix behaviour with the pilot scope off)",
+      "testFiles": [
+        "69-phase7a-rbac-final-matrix.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-R10-QUEUE-TENANT-01"
+      ],
+      "caughtBy": [
+        "P7AR-R10-QUEUE-TENANT-01"
+      ],
+      "caughtHow": [
+        "P7AR-R10-QUEUE-TENANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-R10-QUEUE-TENANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-R10-QUEUE-TENANT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 22,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-R10-QUEUE-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NO_FOREIGN_REQUEST] tenant-A System Admin lists a tenant-B request: [\"a215f683-77da-4895-aad9-500807d722b0\",\"138822e4-b42b-42f6-acb5-76ab8208e68a\"]"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-43/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-43/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-43",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicants.service.js",
+            "originalSha256": "f8b55e4d69ec7712eb132bba1a7b17b99b136341d7a77a95f486555002e6be8e",
+            "mutatedSha256": "1c10bc440a0c590175505be2a60e3df1af7591282b5e5aa0a6c5db1f44b89747"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 28
+    },
+    {
+      "id": "NC-44",
+      "priority": "applicant by-id tenant gate",
+      "gate": "a by-id applicant route answers 404 for a record of another tenant (BD-05, E3 finding)",
+      "mutation": "the ApplicantTenantInterceptor never refuses",
+      "testFiles": [
+        "69-phase7a-rbac-final-matrix.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-APPLICANT-TENANT-01"
+      ],
+      "caughtBy": [
+        "P7AR-APPLICANT-TENANT-01"
+      ],
+      "caughtHow": [
+        "P7AR-APPLICANT-TENANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-APPLICANT-TENANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-APPLICANT-TENANT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 22,
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-APPLICANT-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [TENANT_OWNERSHIP] tenant-A System Admin GET /applicants/B → HTTP 403"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-44/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-44/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-44",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/applicants/applicant-tenant.interceptor.js",
+            "originalSha256": "5fb0f14a60e6efb4620027f4e5bfc377745cc4bbd6531675781f1bb5caa1b9e9",
+            "mutatedSha256": "0573bc9f5deeb38e0ecf16be90c3c53485736fcb6cc5f14ef3afd57b6f5ae354"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 27
+    },
+    {
+      "id": "NC-46",
+      "priority": "last administrator via user administration",
+      "gate": "deactivating, soft-deleting or changing the role / agency of a user can never remove the last active administrator of any tenant it administers (D-01 completed by REV-082)",
+      "mutation": "the user-account transaction skips the last-administrator re-evaluation (update and soft delete)",
+      "testFiles": [
+        "71-phase7a-rbac-rev082-last-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-REV082-DEACTIVATE-LAST-01",
+        "P7AR-REV082-DELETE-LAST-01",
+        "P7AR-REV082-ROLE-LAST-01",
+        "P7AR-REV082-MULTI-TENANT-01"
+      ],
+      "caughtBy": [
+        "P7AR-REV082-DEACTIVATE-LAST-01",
+        "P7AR-REV082-DELETE-LAST-01",
+        "P7AR-REV082-ROLE-LAST-01",
+        "P7AR-REV082-MULTI-TENANT-01"
+      ],
+      "caughtHow": [
+        "P7AR-REV082-DEACTIVATE-LAST-01:FAIL:ASSERTION",
+        "P7AR-REV082-DELETE-LAST-01:FAIL:ASSERTION",
+        "P7AR-REV082-ROLE-LAST-01:FAIL:ASSERTION",
+        "P7AR-REV082-MULTI-TENANT-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-REV082-DEACTIVATE-LAST-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-REV082-DELETE-LAST-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-REV082-ROLE-LAST-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-REV082-MULTI-TENANT-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-REV082-DEACTIVATE-LAST-01:ASSERTION, P7AR-REV082-DELETE-LAST-01:ASSERTION, P7AR-REV082-ROLE-LAST-01:ASSERTION, P7AR-REV082-MULTI-TENANT-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 13,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-REV082-DEACTIVATE-LAST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] deactivations of the last administrator: 200/, 200/, 200/, 401/AUTH.ACCOUNT_STATUS"
+        },
+        {
+          "id": "P7AR-REV082-DELETE-LAST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] soft deletion of the last administrator: 200/, 401/AUTH.USER_NOT_FOUND"
+        },
+        {
+          "id": "P7AR-REV082-ROLE-LAST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] role / agency changes of the last administrator: 404/USER.NOT_FOUND, 404/USER.NOT_FOUND, 404/USER.NOT_FOUND"
+        },
+        {
+          "id": "P7AR-REV082-NON-LAST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [NOW_LAST_KEPT] the now-last administrator deactivated itself: 200/"
+        },
+        {
+          "id": "P7AR-REV082-LEGIT-USER-MGMT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "System Admin soft-deletes a non-administrator: expected 2xx, got HTTP 401 {\"statusCode\":401,\"error\":\"Unauthorized\",\"code\":\"AUTH.ACCOUNT_STATUS\",\"message\":\"Account is inactive\",\"params\":{\"status\":\"inactive\"},\"timestamp\":\"2026-12-07T09:30:34."
+        },
+        {
+          "id": "P7AR-REV082-MULTI-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [PROTECTED_IN_R2] deactivation / deletion of R2's only administrator by an R1 administrator: 200/, 200/"
+        },
+        {
+          "id": "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_WINS] deactivation 200/, revocation 200/"
+        },
+        {
+          "id": "P7AR-REV082-CONCURRENT-USERS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [ONE_WINS] deactivation 200/, demotion 200/"
+        },
+        {
+          "id": "P7AR-REV082-FOREIGN-TENANT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [CROSS_TENANT_AGENCY] reassignment into a foreign agency: 401/AUTH.USER_NOT_FOUND"
+        },
+        {
+          "id": "P7AR-REV082-REVOKED-ACTOR-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "the account change never waited on the tenant-membership lock"
+        },
+        {
+          "id": "P7AR-REV082-AUDIT-ROLLBACK-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [AUDIT_IN_TX] changes with a failing audit: 401/AUTH.SESSION_ENDED, 401/AUTH.SESSION_ENDED, 401/AUTH.SESSION_ENDED"
+        },
+        {
+          "id": "P7AR-REV082-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] membership removal / demotion of R2's only administrator: 200/, 200/"
+        },
+        {
+          "id": "P7AR-REV082-AGENCY-OVERRIDE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] override removing the last administrator: 401/AUTH.USER_NOT_FOUND, 201/"
+        },
+        {
+          "id": "P7AR-REV082-GLOBAL-IMPACT-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [IMPACT_REPORTED] the impact tool did not name the synthetic companies"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-46/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-46/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-46",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/users/users.service.js",
+            "originalSha256": "c3a9af1fdea6af02a49ca35e4e9ec0b3b52828e4d3586aab2cb90cc47c9d06c5",
+            "mutatedSha256": "abc26469b1b543d1ddfba13bc68235faf098462bf5852ff04fb39695a06e58c9"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 35
+    },
+    {
+      "id": "NC-47",
+      "priority": "last administrator via user administration under concurrency",
+      "gate": "a user-account change that can remove an administrator takes the D-01 membership lock of every related tenant, so it serializes with membership changes and other account changes (REV-082)",
+      "mutation": "the user-account transaction takes no tenant-membership lock",
+      "testFiles": [
+        "71-phase7a-rbac-rev082-last-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-REV082-CONCURRENT-USERS-01"
+      ],
+      "caughtBy": [
+        "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-REV082-CONCURRENT-USERS-01"
+      ],
+      "caughtHow": [
+        "P7AR-REV082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION",
+        "P7AR-REV082-CONCURRENT-USERS-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-REV082-CONCURRENT-USERS-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-REV082-CONCURRENT-MEMBERSHIP-01:ASSERTION, P7AR-REV082-CONCURRENT-USERS-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 11,
+        "FAIL": 2,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-REV082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the user deactivation and the membership revocation did not both wait on the tenant-membership lock"
+        },
+        {
+          "id": "P7AR-REV082-CONCURRENT-USERS-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the two account changes did not both wait on the tenant-membership lock"
+        },
+        {
+          "id": "P7AR-REV082-REVOKED-ACTOR-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "the account change never waited on the tenant-membership lock"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-47/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-47/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-47",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/users/users.service.js",
+            "originalSha256": "c3a9af1fdea6af02a49ca35e4e9ec0b3b52828e4d3586aab2cb90cc47c9d06c5",
+            "mutatedSha256": "01c566a8a07e533850d13f5716d08fff23e1231514cb352abff0dbdd6d824ac1"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 52
+    },
+    {
+      "id": "NC-48",
+      "priority": "global revocation removes the last administrator (Roles UI)",
+      "gate": "a Roles UI revocation of tenants:manage-members that would leave a previously administered active company without an administrator is refused in its transaction (PD-REV082-01)",
+      "mutation": "the Roles UI applies the requested grant difference without the last-administrator evaluation",
+      "testFiles": [
+        "72-pd-rev082-01-global-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01"
+      ],
+      "caughtBy": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01"
+      ],
+      "caughtHow": [
+        "P7AR-PD082-ROLES-UI-REFUSED-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-PD082-ROLES-UI-REFUSED-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-PD082-ROLES-UI-REFUSED-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 8,
+        "PASS": 3,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-PD082-ROLES-UI-REFUSED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [REFUSED] global revocation of the administrator capability: 200/"
+        },
+        {
+          "id": "P7AR-PD082-SAFE-REVOCATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [IMPACT_AUDITED] the safe revocation audit lacks the evaluated impact"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] deactivation 200/, global revocation 200/"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the membership revocation"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] override 201/, global revocation 200/"
+        },
+        {
+          "id": "P7AR-PD082-GLOBAL-FIRST-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [OUTCOMES] last administrator 200/, non-administrator 200/"
+        },
+        {
+          "id": "P7AR-PD082-UNAUTHORIZED-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [DENIED] company administrator, global revocation: 401/AUTH.ACCOUNT_STATUS"
+        },
+        {
+          "id": "P7AR-PD082-TENANT-LOCAL-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "login of G2_ADMIN failed: HTTP 401"
+        },
+        {
+          "id": "P7AR-PD082-AGENCY-REASSIGN-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [LAST_ADMIN_KEPT] agency reassignment removing K's only administrator: 200/"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-48/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-48/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-48",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/roles/roles.service.js",
+            "originalSha256": "8b03dfadc9b5ab34f73eb385b1c276287d1b16e1adad6bbd10736b7af85e1de3",
+            "mutatedSha256": "1151f24effb0617c95f2494cad06a1679daade115626ccf3a32382aeb70506b4"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 36
+    },
+    {
+      "id": "NC-49",
+      "priority": "global revocation removes the last administrator (change set)",
+      "gate": "a permission change set that would leave a previously administered active company without an administrator is refused on its final state and rolled back completely (PD-REV082-01, A7-17)",
+      "mutation": "permission-core applies the change-set entries without the administration guard",
+      "testFiles": [
+        "scripts/permissions/tests/permission-safety.test.mjs"
+      ],
+      "expectedToCatch": [
+        "A7-17"
+      ],
+      "caughtBy": [
+        "A7-17"
+      ],
+      "caughtHow": [
+        "A7-17:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "A7-17",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "A7-17:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "FAIL": 1
+      },
+      "notPassing": [
+        {
+          "id": "A7-17",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "{\"operation\":\"P5_APPLY_CHANGE_SET\",\"id\":\"cs-pd-last-admin\",\"checksum\":\"518312cb5db09fd447ad18e9e31f67eadcb5dc0da8fbe3c09baf2f882b06fb6f\",\"applied\":3,\"administrationImpact\":null,\"before\":{\"a8f5217f-c451-4e95-87ba-c37137f00f3c\":[\"agencies:rea"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-49",
+      "testsDistDir": "test/security/.work/nc/NC-49/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-49",
+        "copyBaseSha256": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "mutations": [
+          {
+            "file": "prisma/permissions/permission-core.cjs",
+            "originalSha256": "e25c089b7dae19559ac72c9190f181310253899941349c976c34ff70a7c394d8",
+            "mutatedSha256": "3101a8e56af8fad139c7d252f16dd58390c4756c8b6882dccac16349985c0943"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeTreeSha256After": "b95703a2d99d2e3a7674cf0aa2971417b1664b352d1c07a6ff373806423e8757",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 5
+    },
+    {
+      "id": "NC-50",
+      "priority": "global and tenant-local administration changes interleave",
+      "gate": "tenant-local administration changes take the administration lock SHARED before their company locks, so a global grant change (EXCLUSIVE) waits for them and is evaluated on the committed state (PD-REV082-01 coordination)",
+      "mutation": "lockTenantMembers no longer takes the shared administration lock",
+      "testFiles": [
+        "72-pd-rev082-01-global-admin.test.mjs"
+      ],
+      "expectedToCatch": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01"
+      ],
+      "caughtBy": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01"
+      ],
+      "caughtHow": [
+        "P7AR-PD082-CONCURRENT-DEACTIVATION-01:FAIL:ASSERTION",
+        "P7AR-PD082-CONCURRENT-MEMBERSHIP-01:FAIL:ASSERTION",
+        "P7AR-PD082-CONCURRENT-OVERRIDE-01:FAIL:ASSERTION"
+      ],
+      "evidence": [
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "class": "ASSERTION"
+        }
+      ],
+      "verdict": "CAUGHT",
+      "verdictReason": "P7AR-PD082-CONCURRENT-DEACTIVATION-01:ASSERTION, P7AR-PD082-CONCURRENT-MEMBERSHIP-01:ASSERTION, P7AR-PD082-CONCURRENT-OVERRIDE-01:ASSERTION",
+      "evidenceLayer": "APPLICATION_ASSERTION",
+      "applicationResponse": null,
+      "databaseEvidence": null,
+      "counts": {
+        "PASS": 8,
+        "FAIL": 3,
+        "SETUP_ERROR": 1
+      },
+      "notPassing": [
+        {
+          "id": "P7AR-PD082-CONCURRENT-DEACTIVATION-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the tenant-local change"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-MEMBERSHIP-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the membership revocation"
+        },
+        {
+          "id": "P7AR-PD082-CONCURRENT-OVERRIDE-01",
+          "outcome": "FAIL",
+          "violation": null,
+          "reason": "undeclared security violation: [SERIALIZED] the global revocation did not wait for the agency override"
+        },
+        {
+          "id": "P7AR-PD082-GLOBAL-FIRST-01",
+          "outcome": "SETUP_ERROR",
+          "violation": null,
+          "reason": "the tenant-local changes did not wait for the exclusive administration lock"
+        }
+      ],
+      "loadFailures": 0,
+      "servedFrom": "test/security/.work/nc/NC-50/dist/src/main.js",
+      "testsDistDir": "test/security/.work/nc/NC-50/dist",
+      "artifact": {
+        "copy": "test/security/.work/nc/NC-50",
+        "copyBaseSha256": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "mutations": [
+          {
+            "file": "dist/src/tenants/tenant-admin-invariant.js",
+            "originalSha256": "db5a73c58a6512ea9454f77dcb3449365df3e783deb3116a9a1cb7da785f687c",
+            "mutatedSha256": "6d613d7bd8517ef91513388fa0b61c5a501729e0fbc787abc4e3caa6a2cf1df1"
+          }
+        ],
+        "mutationsIntact": true,
+        "disposed": true,
+        "authoritativeTreeSha256Before": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeTreeSha256After": "d819e6fdf1aa57a8d1a3cc41bcdade740224848b17ca719d1fd5bfb4e6627ac9",
+        "authoritativeUnchanged": true
+      },
+      "seconds": 68
+    }
+  ],
+  "restored": {
+    "note": "run on the authoritative, never-mutated dist",
+    "testFiles": [
+      "64-phase7a-rbac-authz.test.mjs",
+      "65-phase7a-rbac-own-account.test.mjs",
+      "66-phase7a-rbac-members.test.mjs",
+      "67-phase7a-rbac-user-creation.test.mjs",
+      "68-phase7a-rbac-attendance-lock.test.mjs",
+      "69-phase7a-rbac-final-matrix.test.mjs",
+      "71-phase7a-rbac-rev082-last-admin.test.mjs",
+      "72-pd-rev082-01-global-admin.test.mjs"
+    ],
+    "counts": {
+      "PASS": 100
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "green": true
+  },
+  "restoredSource": {
+    "note": "run on the authoritative, never-mutated source",
+    "testFiles": [
+      "scripts/permissions/tests/permission-safety.test.mjs"
+    ],
+    "counts": {
+      "PASS": 21
+    },
+    "notPassing": [],
+    "loadFailures": 0,
+    "sourceUnchanged": true,
+    "green": true
+  },
+  "restoredSourceCopy": {
+    "note": "run in an unmutated disposable source copy",
+    "testFiles": [
+      "scripts/permissions/tests/permission-safety.test.mjs"
+    ],
+    "counts": {
+      "PASS": 21
+    },
+    "notPassing": [],
+    "error": null,
+    "disposed": true,
+    "authoritativeUnchanged": true,
+    "green": true
+  },
+  "finishedAt": "2026-12-07T09:34:46.765Z",
+  "finishReason": "end of run",
+  "copiesDisposed": true
+}

@@ -1,0 +1,184 @@
+PASS [en] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [en] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [en] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [en] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [en] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [en] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [en] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [en] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [en] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [en] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [en] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [en] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [en] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [en] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [en] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [en] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [en] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [en] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [ar] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [ar] AUTH.INVALID_CREDENTIALS is not the English text
+PASS [ar] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [ar] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [ar] AUTH.PLATFORM_AUTHORITY_REVOKED is not the English text
+PASS [ar] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [ar] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [ar] DOCUMENT.RENEWAL_FILE_REQUIRED is not the English text
+PASS [ar] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [ar] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [ar] WORKFLOW.REQUIRED_DOCUMENTS_MISSING is not the English text
+PASS [ar] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [ar] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [ar] APPLICANT.CONVERT_MISSING_NATIONALITY is not the English text
+PASS [ar] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [ar] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [ar] ATTENDANCE.PERIOD_LOCKED is not the English text
+PASS [ar] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [ar] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [ar] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING is not the English text
+PASS [ar] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [ar] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [ar] FINANCE.PERIOD_LOCKED is not the English text
+PASS [ar] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [ar] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [ar] FINANCE.BULK_AMOUNT_INVALID is not the English text
+PASS [ar] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [de] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [de] AUTH.INVALID_CREDENTIALS is not the English text
+PASS [de] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [de] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [de] AUTH.PLATFORM_AUTHORITY_REVOKED is not the English text
+PASS [de] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [de] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [de] DOCUMENT.RENEWAL_FILE_REQUIRED is not the English text
+PASS [de] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [de] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [de] WORKFLOW.REQUIRED_DOCUMENTS_MISSING is not the English text
+PASS [de] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [de] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [de] APPLICANT.CONVERT_MISSING_NATIONALITY is not the English text
+PASS [de] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [de] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [de] ATTENDANCE.PERIOD_LOCKED is not the English text
+PASS [de] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [de] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [de] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING is not the English text
+PASS [de] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [de] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [de] FINANCE.PERIOD_LOCKED is not the English text
+PASS [de] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [de] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [de] FINANCE.BULK_AMOUNT_INVALID is not the English text
+PASS [de] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [sk] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [sk] AUTH.INVALID_CREDENTIALS is not the English text
+PASS [sk] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [sk] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [sk] AUTH.PLATFORM_AUTHORITY_REVOKED is not the English text
+PASS [sk] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [sk] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [sk] DOCUMENT.RENEWAL_FILE_REQUIRED is not the English text
+PASS [sk] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [sk] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [sk] WORKFLOW.REQUIRED_DOCUMENTS_MISSING is not the English text
+PASS [sk] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [sk] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [sk] APPLICANT.CONVERT_MISSING_NATIONALITY is not the English text
+PASS [sk] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [sk] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [sk] ATTENDANCE.PERIOD_LOCKED is not the English text
+PASS [sk] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [sk] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [sk] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING is not the English text
+PASS [sk] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [sk] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [sk] FINANCE.PERIOD_LOCKED is not the English text
+PASS [sk] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [sk] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [sk] FINANCE.BULK_AMOUNT_INVALID is not the English text
+PASS [sk] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [ru] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [ru] AUTH.INVALID_CREDENTIALS is not the English text
+PASS [ru] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [ru] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [ru] AUTH.PLATFORM_AUTHORITY_REVOKED is not the English text
+PASS [ru] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [ru] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [ru] DOCUMENT.RENEWAL_FILE_REQUIRED is not the English text
+PASS [ru] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [ru] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [ru] WORKFLOW.REQUIRED_DOCUMENTS_MISSING is not the English text
+PASS [ru] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [ru] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [ru] APPLICANT.CONVERT_MISSING_NATIONALITY is not the English text
+PASS [ru] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [ru] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [ru] ATTENDANCE.PERIOD_LOCKED is not the English text
+PASS [ru] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [ru] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [ru] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING is not the English text
+PASS [ru] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [ru] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [ru] FINANCE.PERIOD_LOCKED is not the English text
+PASS [ru] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [ru] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [ru] FINANCE.BULK_AMOUNT_INVALID is not the English text
+PASS [ru] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [tr] AUTH.INVALID_CREDENTIALS → localized catalog text
+PASS [tr] AUTH.INVALID_CREDENTIALS is not the English text
+PASS [tr] AUTH.INVALID_CREDENTIALS: apiError() of the thrown error equals its message
+PASS [tr] AUTH.PLATFORM_AUTHORITY_REVOKED → localized catalog text
+PASS [tr] AUTH.PLATFORM_AUTHORITY_REVOKED is not the English text
+PASS [tr] AUTH.PLATFORM_AUTHORITY_REVOKED: apiError() of the thrown error equals its message
+PASS [tr] DOCUMENT.RENEWAL_FILE_REQUIRED → localized catalog text
+PASS [tr] DOCUMENT.RENEWAL_FILE_REQUIRED is not the English text
+PASS [tr] DOCUMENT.RENEWAL_FILE_REQUIRED: apiError() of the thrown error equals its message
+PASS [tr] WORKFLOW.REQUIRED_DOCUMENTS_MISSING → localized catalog text
+PASS [tr] WORKFLOW.REQUIRED_DOCUMENTS_MISSING is not the English text
+PASS [tr] WORKFLOW.REQUIRED_DOCUMENTS_MISSING: apiError() of the thrown error equals its message
+PASS [tr] APPLICANT.CONVERT_MISSING_NATIONALITY → localized catalog text
+PASS [tr] APPLICANT.CONVERT_MISSING_NATIONALITY is not the English text
+PASS [tr] APPLICANT.CONVERT_MISSING_NATIONALITY: apiError() of the thrown error equals its message
+PASS [tr] ATTENDANCE.PERIOD_LOCKED → localized catalog text
+PASS [tr] ATTENDANCE.PERIOD_LOCKED is not the English text
+PASS [tr] ATTENDANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [tr] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING → localized catalog text
+PASS [tr] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING is not the English text
+PASS [tr] NOTIFICATIONS.DIGEST_SEND_ALL_RUNNING: apiError() of the thrown error equals its message
+PASS [tr] FINANCE.PERIOD_LOCKED → localized catalog text
+PASS [tr] FINANCE.PERIOD_LOCKED is not the English text
+PASS [tr] FINANCE.PERIOD_LOCKED: apiError() of the thrown error equals its message
+PASS [tr] FINANCE.BULK_AMOUNT_INVALID → localized catalog text
+PASS [tr] FINANCE.BULK_AMOUNT_INVALID is not the English text
+PASS [tr] FINANCE.BULK_AMOUNT_INVALID: apiError() of the thrown error equals its message
+PASS [ar] Arabic text is right-to-left script (contains Arabic letters)
+PASS [ar] params are interpolated into the Arabic message
+PASS unknown code → localized generic of the status (de), server text not shown
+PASS missing translation (ar) → English catalog text
+PASS code without any translation → localized generic of the status (sk)
+PASS legacy plain-text 4xx (GENERIC.BAD_REQUEST) keeps the controlled server text
+PASS legacy text that looks internal (stack) → localized generic
+PASS [ar] framework default text "Forbidden resource" (403) → localized GENERIC.FORBIDDEN
+PASS [ar] framework default text "Cannot GET /api/v1/nope" (404) → localized GENERIC.NOT_FOUND
+PASS [ar] framework default text "Unauthorized" (401) → localized GENERIC.UNAUTHORIZED
+PASS [ar] framework default text "ThrottlerException: Too Many Requests" (429) → localized GENERIC.RATE_LIMITED
+PASS [de] framework default text "Forbidden resource" (403) → localized GENERIC.FORBIDDEN
+PASS [de] framework default text "Cannot GET /api/v1/nope" (404) → localized GENERIC.NOT_FOUND
+PASS [de] framework default text "Unauthorized" (401) → localized GENERIC.UNAUTHORIZED
+PASS [de] framework default text "ThrottlerException: Too Many Requests" (429) → localized GENERIC.RATE_LIMITED
+PASS 5xx → localized "unexpected"
+PASS non-JSON 502 body → GENERIC.UNEXPECTED, localized (ru), body not shown
+PASS JSON array body → status code generic (ru NOT_FOUND)
+PASS wrong-typed code/message/params/fields → generic, no params, no fields
+PASS unsafe params (SQL text, nested object, bad key, storage locator) are dropped; safe ones kept
+PASS empty body → GENERIC.UNAUTHORIZED localized
+PASS validation fields preserved (valid entries only) and fieldErrors() localizes them
+PASS isValidationError() still recognizes the structured envelope
+PASS apiFetch: status, code, params, path kept; message localized (tr)
+PASS apiFetch: thrown error is recognized by isApiError()
+PASS apiFetch: non-JSON 503 → GENERIC.UNEXPECTED, localized (tr)
+PASS apiFetch: network failure → NETWORK.UNREACHABLE localized, library text not shown
+PASS apiFetch: offline → NETWORK.OFFLINE localized
+PASS apiFetch: a 2xx response is unchanged
+PASS apiFetch: Nest array message (legacy) joined and kept
+api-error localization check: 183 passed, 0 failed

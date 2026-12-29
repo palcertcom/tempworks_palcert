@@ -1,0 +1,16 @@
+✔ PGENV-01 a passwordless URL takes PGPASSWORD from the environment (the Windows procedure) (1.42339ms)
+✔ PGENV-02 a password in the URL wins over PGPASSWORD and is percent-decoded (0.299025ms)
+✔ PGENV-03 no password anywhere: no PGPASSWORD key; PGPASSFILE and the default pgpass locations are passed through (0.204492ms)
+✔ PGENV-04 an empty PGPASSWORD is treated as absent (0.105375ms)
+✔ PGENV-05 Windows: SystemRoot, TEMP and the Path spelling are passed through; nothing else leaks (0.227015ms)
+✔ PGENV-06 redaction removes the raw and the percent-encoded password (0.190628ms)
+✔ PGENV-07 every client program has a no-prompt flag (0.124852ms)
+✔ PGENV-08 live, scram-sha-256 server: passwordless URL + PGPASSWORD → pg_dump, pg_restore and psql succeed; without a password they fail at once (no prompt) and never print a password (1470.158042ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1531.567837

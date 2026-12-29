@@ -1,0 +1,22 @@
+{
+  "replay": {
+    "outcome": "REFUSED",
+    "refusal": {
+      "code": "CHANGE_SET_ALREADY_APPLIED",
+      "detail": {
+        "id": "EXAMPLE-PROPOSAL-1"
+      }
+    }
+  },
+  "staleAfterConcurrentChange": {
+    "outcome": "REFUSED",
+    "refusal": {
+      "code": "STALE_CHANGE_SET",
+      "detail": {
+        "reason": "the affected roles changed since the change set was reviewed",
+        "expected": "37f953d8885704ecaf6820ef9070297133416ec57fac2bfa95fec1e5e9c0f3f0",
+        "found": "35a9fc92ed000295713d2ade130f90d1d4171381aa9f07d00406ae4ee4af765d"
+      }
+    }
+  }
+}

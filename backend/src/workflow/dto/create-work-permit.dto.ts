@@ -1,5 +1,5 @@
 import { IsString, IsOptional, IsEnum, IsDateString, IsUUID } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 
 export enum WorkPermitStatusEnum {
   PENDING = 'PENDING', APPLIED = 'APPLIED', APPROVED = 'APPROVED',
@@ -17,3 +17,8 @@ export class CreateWorkPermitDto {
   @ApiPropertyOptional() @IsOptional() @IsString() issuingAuthority?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
 }
+
+/** Phase 1.3 (SEC-21 inventory): validated update body. The owning employee
+ *  is fixed at creation (no re-parenting to another — possibly foreign —
+ *  employee); tenant / audit fields are not writable. */
+export class UpdateWorkPermitDto extends PartialType(OmitType(CreateWorkPermitDto, ['employeeId'] as const)) {}

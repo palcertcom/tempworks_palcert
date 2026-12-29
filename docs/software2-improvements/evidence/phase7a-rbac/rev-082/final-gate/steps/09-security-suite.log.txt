@@ -1,0 +1,45 @@
+Phase 1.0-R security baseline runner
+  [ok] exclusive fixture lock acquired
+  [ok] manifest: 841 tests declared, 841 found in tests/; RBAC profile A executes 828
+  [ok] self-tests (pure): 181 pass, 0 fail
+Generated test-only credentials → test/security/.work/secfix.env (git-ignored, mode 600)
+  [ok] dedicated PostgreSQL instance on 127.0.0.1:54329 (system id 7716411389099762944, /usr/lib/postgresql/16/bin)
+  [ok] role tw_secfix (NOSUPERUSER, marked) and NEW databases tw_secfix_main, tw_secfix_migrate, tw_secfix_dbpush
+Mode A — pure migration-path validation: empty database + release-migrate install (supported fresh-install path)
+  [ok] A: install OK; readiness READY
+Mode C — DIAGNOSTIC ONLY: prisma db push schema for comparison (not used by tests)
+  [ok] C: prisma db push (diagnostic comparison only)
+Mode B — production-shaped compatibility fixture (tw_secfix_main)
+  [ok] B1–B3: original imported schema rebuilt with its own recipe
+  [ok] B4: release-migrate upgrade
+  … booting the real server once (read-only schema readiness; no DDL)
+  [ok] B5: Schema ready: 26 migrations verified, 98 tables checked (read-only).
+  [ok] B6: canonical seed (prisma/seed.ts: roles, permissions, owner tenant, platform admin)
+  [ok] B7: read-only permission reconciliation report (P4, prisma/sync-permissions.ts; changes nothing)
+  [ok] B8: deterministic security seed — RBAC profile A: 268 built-in grants, sha256 15d38b6fd6e47915… (approved defaults 1d19d7e5fd6d10b7…, equal: false)
+Schema diff (db push diagnostic vs production-shaped): +716 / -28 lines
+Fixture status: qualified
+  qualification B3:saas_phase249_attendance_locked_period_tenant: verified-postconditions (areas: none)
+  [ok] fixture build (exit 0)
+  [ok] fixture status: qualified
+  [ok] database identity: tw_secfix_main as tw_secfix on 127.0.0.1/32:54329 (PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)), marker + instance token verified
+  [ok] self-tests (live): 14 pass, 0 fail
+  [ok] server http://127.0.0.1:39123 (NODE_ENV=production, pilot flags absent, egress guard on); listening sockets: 127.0.0.1:39123
+  [ok] node --test exit 0
+
+──────── Phase 1.0-R security baseline ────────
+RBAC fixture profile A: 268 built-in grants, sha256 15d38b6fd6e479151fa7dcfe374181951548816d1b2d12d049c3397e3a4bf988, equals approved defaults: false
+manifest: 828 declared / 828 executed / missing 0 / unexpected 0 / duplicates 0
+PASS         825
+XFAIL        0
+FAIL         0
+XPASS        0
+SETUP_ERROR  0
+INFRA_ERROR  0
+OBSERVED     3
+BLOCKED      0
+distinct findings reproduced (XFAIL): 0 — 
+egress: 8 blocked, 5 listen rebinds; tcp-connect 198.51.100.7:443; udp-send 198.51.100.7; dns-resolve4 example.org; tcp-connect 192.0.2.1:443; dns-promises-lookup example.com
+node --test exit code: 0
+runner exit code: 0
+Evidence: test/security/.work/evidence/

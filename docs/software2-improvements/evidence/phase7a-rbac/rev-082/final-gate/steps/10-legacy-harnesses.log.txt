@@ -1,0 +1,26 @@
+== disposable cluster on 127.0.0.1:33081
+== schema: release-migrate install (supported path)
+== canonical + synthetic seed
+PASS | saas:phase2-workflow-equivalence | exit=0 | workflow-equivalence: 12/12 cases PASS
+PASS | saas:phase2-workflow-isolation | exit=0 | workflow-isolation: 11/11 cases PASS
+PASS | saas:phase2-workflow-mutation-equivalence | exit=0 | workflow-mutation-equivalence: 11/11 cases PASS
+PASS | saas:phase2-workflow-mutation-isolation | exit=0 | workflow-mutation-isolation: 11/11 cases PASS
+PASS | saas:phase261-pipeline-equivalence | exit=0 | [pipeline-equivalence] 12/12 PASS
+PASS | saas:phase261-pipeline-isolation | exit=0 | [pipeline-isolation] 12/12 PASS
+PASS | saas:phase262-pipeline-mutation-isolation | exit=0 | [pipeline-mutation-isolation] 17/17 PASS
+PASS | saas:phase263-workflow-config-isolation | exit=0 | [workflow-config-isolation] 19/19 PASS
+PASS | saas:phase247-attendance-equivalence | exit=0 | [attendance-equivalence] 12/12 PASS
+PASS | saas:phase247-attendance-isolation | exit=0 | [attendance-isolation] 12/12 PASS
+PASS | saas:phase248-attendance-mutation-isolation | exit=0 | [attendance-mutation-isolation] 17/17 PASS
+PASS | saas:phase249-attendance-lock-period-isolation | exit=0 | [attendance-lock-period-isolation] 14/14 PASS
+PASS | saas:phase252-audit-log-read-equivalence | exit=0 | [audit-log-read-equivalence] 14/14 PASS
+PASS | saas:phase252-audit-log-read-isolation | exit=0 | [audit-log-read-isolation] 10/10 PASS
+PASS | saas:phase256-audit-log-rbac-tenant-binding | exit=0 | [audit-log-rbac-tenant-binding] 15/15 PASS
+PASS | saas:phase258-audit-log-export-csv | exit=0 | [audit-log-export-csv] 17/17 PASS
+PASS | saas:phase257-audit-log-http-endpoints | exit=0 | [audit-log-http-endpoints] 19/19 PASS
+PASS | saas:phase259-audit-log-http-rate-limit | exit=0 | [audit-log-http-rate-limit] 17/17 PASS
+PASS | saas:phase260-audit-log-http-rate-limit-envelope | exit=0 | [audit-log-http-rate-limit-envelope] 17/17 PASS
+PASS | saas:phase2-notifications-equivalence | exit=0 | notifications-equivalence: 11/11 cases PASS
+PASS | saas:phase2-notifications-isolation | exit=0 | notifications-isolation: 11/11 cases PASS
+PASS | saas:phase230-audit-log-harness | exit=0 | [audit-log-tenancy-harness] 8/8 PASS
+legacy harnesses: 22/22 passed

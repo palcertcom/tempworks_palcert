@@ -1,7 +1,8 @@
+import { ScreenTools } from '../../components/ao/ScreenTools';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Download, FileText, CheckCircle2, XCircle, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, CheckCircle2, XCircle, Edit, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -13,43 +14,39 @@ import {
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { documentsApi } from '../../services/api';
+import { openProtectedFile } from '../../services/protectedFiles';
+import { DocumentFilePreview } from '../../components/documents/DocumentFilePreview';
+import { useReturnContext } from '../../hooks/useNavigationContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { apiError } from '../../../i18n/apiError';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 import { ErrorBanner } from '../../components/ui/error-banner';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
-/**
- * Build a fetchable URL from whatever shape the DB has.
- *  - Already-absolute URLs are returned as-is.
- *  - Legacy malformed values like
- *      "https://api.example.comhttps://spaces.example.com/foo.jpg"
- *    (an older bug saved API_BASE + absolute URL into the DB) are
- *    repaired by stripping everything before the second protocol.
- *  - Bare paths get the API base prepended.
- */
-const getFileUrl = (fileUrl: string) => {
-  if (!fileUrl) return '';
-  // Repair legacy double-prefix rows.
-  const dbl = fileUrl.search(/https?:\/\/.*?(https?:\/\/)/);
-  if (dbl !== -1) {
-    return fileUrl.slice(fileUrl.indexOf('http', 1));
-  }
-  return /^https?:\/\//i.test(fileUrl) ? fileUrl : `${API_BASE}${fileUrl}`;
-};
-
+// Phase 1.1-C (REV-026): confidential document bytes come only from the
+// authorised file route (protectedFiles.ts), never from the stored locator.
 export function DocumentPreview() {
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { id } = useParams();
   const navigate = useNavigate();
   const { canEdit, canDelete, can } = usePermissions();
+  // Phase 2 (TW-003, BD-18): Back and Delete return to the page the document
+  // was opened from (validated internal route), else to the global list.
+  const nav = useReturnContext('/dashboard/documents-compliance');
 
   const [document, setDocument] = useState<any>(null);
   const [loading, setLoading]   = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+
+  // Phase 1.1-C (REV-026) / Phase 2 (TW-004): the preview pane is the shared
+  // DocumentFilePreview (authorised file route, blob URL revoked on unmount).
+  const downloadFile = () => {
+    if (!id) return;
+    openProtectedFile({ kind: 'document', id }, { download: true, filename: document?.name })
+      .catch((e) => toast.error(apiError(e)));
+  };
 
   // Rejection dialog
   const [rejectOpen, setRejectOpen]       = useState(false);
@@ -109,7 +106,7 @@ export function DocumentPreview() {
     try {
       await documentsApi.delete(id!);
       toast.success(t('documents.preview.deleteSuccess'));
-      navigate('/dashboard/documents-compliance');
+      navigate(nav.returnTo, { state: nav.returnState });
     } catch (err: any) {
       toast.error(apiError(err, t('documents.preview.deleteFailed')));
     }
@@ -130,10 +127,10 @@ export function DocumentPreview() {
   if (loadError || !document) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Button variant="ghost" size="icon" asChild>
-            <Link to="/dashboard/documents-compliance">
-              <ArrowLeft className="w-5 h-5" />
+            <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
+              <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
             </Link>
           </Button>
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.preview.pageTitle')}</h1>
@@ -148,35 +145,31 @@ export function DocumentPreview() {
     );
   }
 
-  const isImage = document.mimeType?.startsWith('image/');
-
   return (
     <div className="space-y-6">
       {/* Page header */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/dashboard/documents-compliance">
-            <ArrowLeft className="w-5 h-5" />
+          <Link to={nav.returnTo} state={nav.returnState} aria-label={tc('actions.back')}>
+            <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
           </Link>
         </Button>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('documents.preview.pageTitle')}</h1>
           <p className="text-muted-foreground mt-1">
             {document.documentType?.name} — {getDocumentDisplayName(document.name, document.documentType?.name)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           {canEdit('documents') && (
             <Button variant="outline" asChild>
-              <Link to={`/dashboard/documents/${id}/edit`}>
-                <Edit className="w-4 h-4 me-2" />Edit
+              <Link to={`/dashboard/documents/${id}/edit${nav.suffix}`} state={{ fromPreview: true }}>
+                <Edit className="w-4 h-4 me-2" />{tc('actions.edit')}
               </Link>
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <a href={getFileUrl(document.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-              <Download className="w-4 h-4 me-2" />Download
-            </a>
+          <Button variant="outline" onClick={downloadFile} disabled={!(document.hasFile ?? !!(document as any).fileUrl)}>
+            <Download className="w-4 h-4 me-2" />{tc('actions.download')}
           </Button>
           {canDelete('documents') && (
             <Button
@@ -184,45 +177,23 @@ export function DocumentPreview() {
               className="text-[#EF4444] border-[#EF4444]"
               onClick={handleDelete}
             >
-              <Trash2 className="w-4 h-4 me-2" />Delete
+              <Trash2 className="w-4 h-4 me-2" />{tc('actions.delete')}
             </Button>
           )}
         </div>
       </div>
+      <ScreenTools scope="document" id={id} />
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Preview pane */}
-        <div className="col-span-2">
-          <Card className="h-[600px] flex items-center justify-center overflow-hidden">
-            {isImage ? (
-              <img
-                src={getFileUrl(document.fileUrl)}
-                alt={document.name}
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : document.mimeType === 'application/pdf' ? (
-              <iframe
-                src={getFileUrl(document.fileUrl)}
-                title={document.name}
-                className="w-full h-full"
-              />
-            ) : (
-              <div className="text-center">
-                <FileText className="w-24 h-24 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">{t('documents.preview.previewNotAvailable')}</p>
-                <p className="text-sm text-muted-foreground mt-2">{getDocumentDisplayName(document.name, document.documentType?.name)}</p>
-                <Button variant="outline" className="mt-4" asChild>
-                  <a href={getFileUrl(document.fileUrl)} target="_blank" rel="noopener noreferrer" download>
-                    <Download className="w-4 h-4 me-2" />{t('documents.preview.downloadToView')}
-                  </a>
-                </Button>
-              </div>
-            )}
+        <div className="min-w-0 lg:col-span-2">
+          <Card className="h-[55dvh] lg:h-[600px] overflow-hidden">
+            <DocumentFilePreview doc={{ ...document, id: id! }} className="h-full" />
           </Card>
         </div>
 
         {/* Details pane */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0 [overflow-wrap:anywhere]">
           <Card>
             <CardHeader><CardTitle>{t('documents.preview.details')}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -306,7 +277,7 @@ export function DocumentPreview() {
               )}
               {document.notes && (
                 <div>
-                  <p className="text-sm text-muted-foreground">Notes</p>
+                  <p className="text-sm text-muted-foreground">{t('documents.preview.notes')}</p>
                   <p className="font-medium mt-1 whitespace-pre-line">{document.notes}</p>
                 </div>
               )}
@@ -326,7 +297,7 @@ export function DocumentPreview() {
                 disabled={verifying}
               >
                 <CheckCircle2 className="w-4 h-4 me-2" />
-                {verifying ? 'Processing…' : 'Approve Document'}
+                {verifying ? t('documents.preview.processing') : t('documents.preview.approve')}
               </Button>
               <Button
                 variant="outline"
@@ -335,7 +306,7 @@ export function DocumentPreview() {
                 disabled={verifying}
               >
                 <XCircle className="w-4 h-4 me-2" />
-                Reject Document
+                {t('documents.preview.reject')}
               </Button>
             </div>
           )}
@@ -346,20 +317,20 @@ export function DocumentPreview() {
       <Dialog open={rejectOpen} onOpenChange={open => !open && setRejectOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reject Document</DialogTitle>
+            <DialogTitle>{t('documents.preview.reject')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Rejecting:{' '}
+              {t('documents.preview.rejecting')}{' '}
               <span className="font-medium text-[#0F172A]">{getDocumentDisplayName(document.name, document.documentType?.name)}</span>
             </p>
             <div className="space-y-2">
               <Label htmlFor="reject-reason-preview">
-                Rejection Reason <span className="text-[#EF4444]">*</span>
+                {t('documents.preview.reason')} <span className="text-[#EF4444]">*</span>
               </Label>
               <Textarea
                 id="reject-reason-preview"
-                placeholder="Explain why this document is being rejected…"
+                placeholder={t('documents.preview.explain')}
                 value={rejectionReason}
                 onChange={e => setRejectionReason(e.target.value)}
                 rows={4}
@@ -368,7 +339,7 @@ export function DocumentPreview() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectOpen(false)}>
-              Cancel
+              {tc('actions.cancel')}
             </Button>
             <Button
               className="bg-[#EF4444] hover:bg-[#DC2626] text-white"
@@ -376,7 +347,7 @@ export function DocumentPreview() {
               disabled={verifying || !rejectionReason.trim()}
             >
               <XCircle className="w-4 h-4 me-2" />
-              {verifying ? 'Rejecting…' : 'Confirm Rejection'}
+              {verifying ? t('documents.preview.processing') : t('documents.preview.confirmReject')}
             </Button>
           </DialogFooter>
         </DialogContent>

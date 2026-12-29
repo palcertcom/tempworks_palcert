@@ -1,0 +1,271 @@
+{
+  "tool": "startup-safety-container",
+  "releaseSha": "e280c265d96a9f484e9f7cbf7e4ed5f00d9a847d",
+  "image": {
+    "tag": "tempworks-backend:p7a-local",
+    "id": "sha256:a268ada0f0f4998cb5500b0ff35dddb824a55161f0a341d022a3c9a1179614bb"
+  },
+  "at": "2026-12-05T16:43:21.436Z",
+  "passed": 40,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "T8",
+      "name": "older backup restored into a scratch database (pg_dump / pg_restore)",
+      "ok": true,
+      "dump": "",
+      "restore": ""
+    },
+    {
+      "id": "T1",
+      "name": "compatible schema: the container starts and answers HTTP",
+      "ok": true,
+      "tail": "ery 6 hours)\u001b[39m\n\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[NotificationEmailWorker] \u001b[39m\u001b[32mNotification email worker started (every 60s)\u001b[39m\n\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[DocumentDigestCron] \u001b[39m\u001b[32m[document-digest] scheduled at 08:00 Europe/Bratislava (cron \"0 8 * * *\")\u001b[39m\n\u001b[33m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[33m   WARN\u001b[39m \u001b[38;5;3m[BackupSchedule] \u001b[39m\u001b[33mScheduled backups are DISABLED (BACKUP_SCHEDULE_CRON is not set).\u001b[39m\n\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[NestApplication] \u001b[39m\u001b[32mNest application successfully started\u001b[39m\u001b[38;5;3m +26ms\u001b[39m\n🚀 TempWorks API running on: http://localhost:39501/api/v1\n📚 Swagger docs: http://localhost:39501/api/docs\n"
+    },
+    {
+      "id": "T1",
+      "name": "the start log reports the read-only readiness result",
+      "ok": true
+    },
+    {
+      "id": "T3",
+      "name": "no automatic migration: the entrypoint runs no migration tool",
+      "ok": true
+    },
+    {
+      "id": "T3",
+      "name": "history and catalog unchanged by the start",
+      "ok": true
+    },
+    {
+      "id": "T4",
+      "name": "no DDL statement from the application during the start",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "older database (release migrations missing / no history): refused, exit 1",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "employment_contracts.employment_contracts_terminationDocumentId_fkey, employment_contracts.employment_contracts_termination_not_contract_doc_chk, financial_records.financial_records_batchId_fkey, notification_email_outbox.notification_email_outbox_deferral_chk, profile_notes.profile_notes_original_owner_chk, profile_notes.profile_notes_source_type_chk, profile_notes.profile_notes_stage_source_chk. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "older database unchanged (nothing migrated)",
+      "ok": true
+    },
+    {
+      "id": "T2",
+      "name": "nohist: refused with HISTORY_MISSING",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "5)\n[entrypoint] starting dist/src/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:39 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): HISTORY_MISSING (1): _prisma_migrations. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "nohist: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "nocol: refused with COLUMN_MISSING",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "\u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (3 problem(s)): COLUMN_MISSING (1): documents.notificationsMutedAt; CONSTRAINT_MISSING (1): documents.documents_notification_mute_chk; INDEX_MISSING (1): documents.documents_notificationsMutedAt_idx. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "nocol: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "notable: refused with TABLE_MISSING",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "2+5)\n[entrypoint] starting dist/src/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:43 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): TABLE_MISSING (1): appointment_events. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "notable: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "noidx: refused with INDEX_MISSING",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "nly schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:46 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): INDEX_MISSING (1): attendance_locked_periods.attendance_locked_periods_employee_month_uq. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "noidx: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "badidx: refused with INDEX_INCOMPATIBLE",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "chema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:48 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): INDEX_INCOMPATIBLE (1): attendance_locked_periods.attendance_locked_periods_employee_month_uq. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "badidx: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "invalidx: refused with INDEX_INVALID",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 6  - \u001b[39m12/05/2026, 4:42:51 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): INDEX_INVALID (1): attendance_locked_periods.attendance_locked_periods_tenant_month_uq. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "invalidx: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "nocon: refused with CONSTRAINT_MISSING",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "ist/src/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:53 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): CONSTRAINT_MISSING (1): documents.documents_notification_mute_chk. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "nocon: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "novalid: refused with CONSTRAINT_",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "c/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:55 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): CONSTRAINT_NOT_VALIDATED (1): documents.documents_notification_mute_chk. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "novalid: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "enum: refused with ENUM_INCOMPATIBLE",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "iness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:57 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (2 problem(s)): ENUM_INCOMPATIBLE (1): DocumentProcurementStatus; COLUMN_INCOMPATIBLE (1): document_procurements.status. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "enum: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "checksum: refused with MIGRATION_CHECKSUM_MISMATCH",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "arting dist/src/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:42:59 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): MIGRATION_CHECKSUM_MISMATCH (1): saas_twp6_4_appointments. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "checksum: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T2",
+      "name": "failedrow: refused with UNKNOWN_MIGRATION_IN_HISTORY",
+      "ok": true,
+      "exitCode": 1,
+      "tail": "rting dist/src/main.js (read-only schema readiness check first; no migrations)\n\u001b[31m[Nest] 7  - \u001b[39m12/05/2026, 4:43:02 PM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[31mDatabase schema is NOT ready for this release (1 problem(s)): UNKNOWN_MIGRATION_IN_HISTORY (1): saas_twp7_future_unknown. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.\u001b[39m\n"
+    },
+    {
+      "id": "T3",
+      "name": "failedrow: unchanged, no DDL",
+      "ok": true,
+      "ddl": []
+    },
+    {
+      "id": "T5",
+      "name": "three instances started at the same time all start",
+      "ok": true,
+      "outs": [
+        "started",
+        "started",
+        "started"
+      ]
+    },
+    {
+      "id": "T5",
+      "name": "nothing changed and no DDL",
+      "ok": true
+    },
+    {
+      "id": "T6",
+      "name": "restart: started twice, history and catalog unchanged each time",
+      "ok": true
+    },
+    {
+      "id": "T7",
+      "name": "no bypass with SKIP_MIGRATIONS",
+      "ok": true,
+      "exitCode": 1
+    },
+    {
+      "id": "T7",
+      "name": "no bypass with SKIP_SCHEMA_CHECK+SCHEMA_READINESS",
+      "ok": true,
+      "exitCode": 1
+    },
+    {
+      "id": "T7",
+      "name": "no bypass with NODE_ENV",
+      "ok": true,
+      "exitCode": 1
+    },
+    {
+      "id": "T8",
+      "name": "a database restored from an older backup is refused at start-up",
+      "ok": true,
+      "exitCode": 1
+    },
+    {
+      "id": "T8",
+      "name": "the DR scripts contain no migration command and no start-up bypass",
+      "ok": true,
+      "offending": []
+    },
+    {
+      "id": "T3",
+      "name": "docker-entrypoint.sh (executable lines) invokes no migration tool and reads no skip flag",
+      "ok": true
+    },
+    {
+      "id": "T3",
+      "name": "the image carries the same entrypoint",
+      "ok": true
+    }
+  ],
+  "results": {
+    "readyLog": [
+      "[entrypoint] v22.23.4; pg_dump (PostgreSQL) 18.7 (Debian 18.7-1.pgdg12+5)",
+      "[entrypoint] starting dist/src/main.js (read-only schema readiness check first; no migrations)",
+      "\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[SchemaReadiness] \u001b[39m\u001b[32mSchema ready: 26 migrations verified, 98 tables checked (read-only).\u001b[39m",
+      "\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[NestFactory] \u001b[39m\u001b[32mStarting Nest application...\u001b[39m\u001b[38;5;3m +5ms\u001b[39m",
+      "\u001b[32m[Nest] 7  - \u001b[39m12/05/2026, 4:42:35 PM \u001b[32m    LOG\u001b[39m \u001b[38;5;3m[NestApplication] \u001b[39m\u001b[32mNest application successfully started\u001b[39m\u001b[38;5;3m +26ms\u001b[39m"
+    ]
+  }
+}

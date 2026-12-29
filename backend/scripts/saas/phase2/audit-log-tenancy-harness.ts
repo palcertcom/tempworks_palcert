@@ -3,7 +3,8 @@
  *
  * Verifies the shared `TenantAuditLogService`:
  *
- *   1. Pilot OFF: writes a row with `tenantId = NULL`.
+ *   1. Pilot OFF + ALS frame for tenant A: writes `tenantId = A` (the pilot
+ *      gate is gone); pilot OFF without ALS / explicit tenant: `tenantId = NULL`.
  *   2. Pilot ON + ALS frame for tenant A: writes `tenantId = A`.
  *   3. Pilot ON + ALS frame for tenant B: writes `tenantId = B`.
  *   4. Pilot ON without ALS frame: falls back to `tenantId = NULL`.
@@ -17,6 +18,14 @@
  *      applicants).
  *
  * Output: backend/reports/saas/phase2/audit-log-tenancy-harness.{json,md}
+ *
+ * Phase 2 Package E (legacy harness): the actor was a fixed id from
+ * `phase220-documents-seed.sql`, which is not applied here, so every write hit
+ * the users FK and was swallowed (cases 1-5 saw no row). The actor is now a
+ * real user. Case 1 expected the pilot-OFF write to drop the ALS tenant; the
+ * service stamps explicit > ALS > NULL regardless of the old pilot gate, so a
+ * row written in tenant A's frame is attributed to A (and stays readable by
+ * tenant A under SEC-30); the NULL fallback is still asserted without a frame.
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -53,7 +62,8 @@ async function withFlags<T>(env: Record<string, string | undefined>, fn: () => P
 }
 
 const ENTITY = 'AuditTenancyHarness';
-const SYS_USER = '00000000-0000-0000-0000-00000000us01';
+// Phase 2 Package E (legacy harness): fixture error — was the phase220 seed user `…us01`, absent on this fixture (FK failure swallowed, no row written); now a real user resolved in main() (phase220 fixture)
+let SYS_USER = '';
 
 async function fetchRow(prisma: PrismaService, entityId: string): Promise<{ tenantId: string | null } | null> {
   const r: any = await (prisma as any).auditLog.findFirst({
@@ -77,8 +87,10 @@ async function main(): Promise<void> {
   await c.connect();
   const ts = await c.query<{ id: string }>(`SELECT id FROM tenants ORDER BY name LIMIT 2`);
   const tA = ts.rows[0]?.id; const tB = ts.rows[1]?.id;
+  SYS_USER = (await c.query<{ id: string }>(`SELECT id FROM users WHERE "deletedAt" IS NULL ORDER BY email LIMIT 1`)).rows[0]?.id ?? '';
   await c.end();
   if (!tA || !tB) { console.error('need two tenants'); process.exit(3); }
+  if (!SYS_USER) { console.error('need one user'); process.exit(3); }
 
   const out: CaseResult[] = [];
 
@@ -94,7 +106,13 @@ async function main(): Promise<void> {
         await svc.write({ userId: SYS_USER, action: 'TEST', entity: ENTITY, entityId: id });
       });
       const r = await fetchRow(prisma, id);
-      out.push({ name: '1. pilot OFF: tenantId is NULL', ok: r !== null && r.tenantId === null, detail: `tenantId=${r?.tenantId}` });
+      // Phase 2 Package E (legacy harness): was "pilot OFF ⇒ tenantId NULL" even inside tenant A's frame; the shared emitter stamps explicit > ALS > NULL with no pilot gate, so the row is attributed to A, and only a write with neither source stays NULL (tenant-audit-log.service.ts write/resolveTenantId; 03-CURRENT-IMPLEMENTATION-AUDIT.md §TenantAuditLogService; SEC-30)
+      const idNoCtx = `case1b-${Date.now()}`;
+      await svc.write({ userId: SYS_USER, action: 'TEST', entity: ENTITY, entityId: idNoCtx });
+      const rNoCtx = await fetchRow(prisma, idNoCtx);
+      out.push({ name: '1. pilot OFF: ALS A ⇒ tenantId=A; no ALS / no explicit tenant ⇒ tenantId NULL',
+        ok: r !== null && r.tenantId === tA && rNoCtx !== null && rNoCtx.tenantId === null,
+        detail: `alsA.tenantId=${r?.tenantId} noCtx.tenantId=${rNoCtx === null ? 'no-row' : rNoCtx.tenantId}` });
     } finally { await prisma.$disconnect(); }
   });
 

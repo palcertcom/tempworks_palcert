@@ -42,6 +42,18 @@ export class AuditLogService {
     );
   }
 
+  /**
+   * Phase 7A-RBAC (D-07, A4): write an audit entry INSIDE the caller's
+   * transaction. Unlike log(), this THROWS: a failed audit write rolls back
+   * the change it describes (role-permission changes must be audited
+   * atomically). Same tenant attribution rules as log(). No broadcast.
+   */
+  async logInTx(tx: { auditLog: { create: (args: any) => Promise<unknown> } }, data: AuditLogData): Promise<void> {
+    const { tenantId, ...rest } = data;
+    const resolvedTenantId = tenantId === undefined ? (TenantContext.optional?.()?.id ?? null) : tenantId;
+    await tx.auditLog.create({ data: { ...rest, ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}) } });
+  }
+
   /** Create an audit log entry. Never throws – logging must not break the main flow. */
   async log(data: AuditLogData): Promise<void> {
     try {
@@ -88,8 +100,13 @@ export class AuditLogService {
     const title = `Critical action: ${data.action}`;
     const message = `User ${data.userEmail ?? data.userId ?? 'unknown'} performed "${data.action}" on ${data.entity}${data.entityId ? ` (${data.entityId})` : ''}.`;
     try {
-      await notifications.notifyAllUsers(
-        tenantId ?? undefined,
+      // Phase 1.3 (SEC-06): a critical action is announced to the users of
+      // ITS tenant only; an action with no tenant is a platform event and
+      // reaches only platform recipients — never every tenant's users.
+      const send = tenantId
+        ? (...a: any[]) => notifications.notifyAllUsers(tenantId, ...a)
+        : (...a: any[]) => notifications.notifyPlatformRecipients(...a);
+      await send(
         'SYSTEM_AUDIT_ALERT',
         title,
         message,

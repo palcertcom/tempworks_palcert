@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { tenantsApi, usersApi, getCurrentUser, type TenantRecord } from '../../services/api';
+import { tenantsApi, usersApi, rolesApi, getCurrentUser, type TenantRecord } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
@@ -23,13 +23,17 @@ export function TenantDetails() {
   const level = me?.platformAdmin?.level ?? 'NONE';
   const isSuper = level === 'SUPER';
   const canWrite = level === 'SUPER' || level === 'OPERATOR';
-  // Phase 3.17 — a tenant's own System Admin can also manage that tenant's
-  // memberships. Backend re-checks this on every membership endpoint; the
-  // UI predicate just decides whether to render the grant/revoke controls.
+  // Phase 7A-RBAC (D-01): membership administration needs the System Admin
+  // role AND the tenants:manage-members permission (as listed by /auth/me for
+  // the selected tenant), and either this tenant selected with an ACTIVE
+  // membership, or platform level SUPER. The server re-checks all of it.
+  const holdsMembersCapability =
+    me?.role === 'System Admin' && (me?.permissions ?? []).includes('tenants:manage-members');
   const isSystemAdminOfThis =
-    me?.role === 'System Admin' &&
+    holdsMembersCapability &&
+    (me as any)?.activeTenantId === id &&
     !!me?.memberships?.some((m) => m.tenantId === id && m.status === 'ACTIVE');
-  const canManageMembers = isSuper || isSystemAdminOfThis;
+  const canManageMembers = (isSuper && holdsMembersCapability) || isSystemAdminOfThis;
 
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [stats, setStats] = useState<Record<string, any> | null>(null);
@@ -59,7 +63,7 @@ export function TenantDetails() {
     catch (err) { toast.error(apiError(err)); }
   };
   const onDelete = async () => {
-    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), variant: 'destructive' })) return;
+    if (!await confirm({ title: t('tenants.confirmDeleteTitle'), description: t('tenants.confirmDeleteDesc'), tone: 'destructive' })) return;
     try { await tenantsApi.remove(tenant.id); toast.success(t('tenants.toastDeleted')); load(); }
     catch (err) { toast.error(apiError(err)); }
   };
@@ -211,11 +215,30 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
   // target's membership. Backend re-checks this; the UI just hides the
   // X to keep the contract obvious.
   const viewerIsSuper = (getCurrentUser()?.platformAdmin?.level ?? 'NONE') === 'SUPER';
+  // Phase 7A-RBAC (D-01): nobody changes their own membership or role.
+  const viewerId = getCurrentUser()?.id;
   const [rows, setRows] = useState<MembershipRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [candidates, setCandidates] = useState<any[]>([]);
   const [grantingId, setGrantingId] = useState<string | null>(null);
+  const [roles, setRoles] = useState<Array<{ id: string; name: string }>>([]);
+
+  // Phase 1.2 (BD-05): roles that can be held in this tenant.
+  useEffect(() => {
+    if (!canManage) return;
+    rolesApi.list()
+      .then((list: any[]) => setRoles((list ?? []).map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch(() => setRoles([]));
+  }, [canManage]);
+
+  const setTenantRole = async (row: MembershipRow, roleId: string) => {
+    try {
+      await tenantsApi.setMembershipRole(tenantId, row.userId, roleId || null);
+      toast.success(t('tenants.members.toastRoleSet', { defaultValue: 'Tenant role updated' }));
+      load();
+    } catch (err) { toast.error(apiError(err)); }
+  };
 
   const load = () => {
     setLoading(true);
@@ -260,7 +283,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
     if (!await confirm({
       title: t('tenants.members.confirmRevokeTitle', { defaultValue: 'Revoke tenant access?' }),
       description: t('tenants.members.confirmRevokeDesc', { defaultValue: `${name} will no longer be able to sign in to this tenant.` }),
-      variant: 'destructive',
+      tone: 'destructive',
     })) return;
     try {
       await tenantsApi.revokeMembership(tenantId, row.userId);
@@ -328,6 +351,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
             <TableRow>
               <TableHead>{t('tenants.members.cols.user', { defaultValue: 'User' })}</TableHead>
               <TableHead>{t('tenants.members.cols.email', { defaultValue: 'Email' })}</TableHead>
+              <TableHead>{t('tenants.members.cols.tenantRole', { defaultValue: 'Role in this tenant' })}</TableHead>
               <TableHead>{t('tenants.members.cols.status', { defaultValue: 'Status' })}</TableHead>
               <TableHead>{t('tenants.members.cols.joinedAt', { defaultValue: 'Joined' })}</TableHead>
               <TableHead className="text-end">{t('tenants.members.cols.actions', { defaultValue: 'Actions' })}</TableHead>
@@ -335,14 +359,15 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
           </TableHeader>
           <TableBody>
             {loading && (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
             )}
             {!loading && rows.length === 0 && (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
             )}
             {!loading && rows.map((r) => {
               const targetIsSuper = r.platformAdminLevel === 'SUPER';
-              const canRevokeRow  = canManage && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);
+              const isSelf = r.userId === viewerId;
+              const canRevokeRow  = canManage && !isSelf && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);
               return (
                 <TableRow key={r.id} className={r.status === 'REMOVED' ? 'opacity-60' : ''}>
                   <TableCell className="font-medium">
@@ -354,6 +379,32 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">{r.user?.email ?? '—'}</TableCell>
+                  <TableCell className="text-sm">
+                    {canManage && !isSelf && r.status === 'ACTIVE' && roles.length > 0 ? (
+                      <select
+                        className="border rounded-md px-2 py-1 text-sm bg-white"
+                        value={r.tenantRole?.id ?? ''}
+                        onChange={(e) => setTenantRole(r, e.target.value)}
+                        aria-label={t('tenants.members.cols.tenantRole', { defaultValue: 'Role in this tenant' })}
+                      >
+                        <option value="">
+                          {r.isHomeTenant && r.homeRole
+                            ? t('tenants.members.homeRole', { defaultValue: 'Home role: {{role}}', role: r.homeRole.name })
+                            : t('tenants.members.noTenantRole', { defaultValue: 'No role (access only)' })}
+                        </option>
+                        {roles.map((role) => (
+                          <option key={role.id} value={role.id}>{role.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>
+                        {r.tenantRole?.name
+                          ?? (r.isHomeTenant && r.homeRole
+                            ? t('tenants.members.homeRole', { defaultValue: 'Home role: {{role}}', role: r.homeRole.name })
+                            : t('tenants.members.noTenantRole', { defaultValue: 'No role (access only)' }))}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Badge className={
                       r.status === 'ACTIVE'    ? 'bg-green-500' :

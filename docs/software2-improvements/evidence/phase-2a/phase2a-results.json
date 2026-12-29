@@ -1,0 +1,587 @@
+{
+ "counts": {
+  "inventory": {
+   "applicants": [
+    133,
+    76,
+    72,
+    4,
+    0
+   ],
+   "attendance_records": [
+    4919,
+    4919,
+    4767,
+    152,
+    0
+   ],
+   "compliance_alerts": [
+    18,
+    18,
+    18,
+    0,
+    0
+   ],
+   "documents": [
+    913,
+    284,
+    274,
+    10,
+    111
+   ],
+   "employees": [
+    70,
+    5,
+    4,
+    1,
+    0
+   ],
+   "financial_records": [
+    69,
+    2,
+    2,
+    0,
+    14
+   ],
+   "maintenance_records": [
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   "vehicles": [
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "documents33": {
+    "nonDeleted": 868,
+    "deleted": 45,
+    "conflictNonDeleted": 107,
+    "conflictDeleted": 4,
+    "empAgree": 314,
+    "empConflict": 100,
+    "empVia": 72,
+    "appAgree": 164,
+    "appConflict": 7,
+    "appVia": 191,
+    "appUndeterminable": 10,
+    "attAgree": 8,
+    "attStoredOnly": 2
+   },
+   "owners33": {
+    "liveEmp": 15,
+    "liveEmpDocs": 86,
+    "liveEmpAll": 5,
+    "delEmp": 4,
+    "delEmpDocs": 14,
+    "delEmpAll": 3,
+    "liveApp": 5,
+    "liveAppDocs": 7,
+    "liveAppAll": 0
+   },
+   "finance34": {
+    "live": 68,
+    "del": 1,
+    "agrees": 52,
+    "conflicts": 14,
+    "via": 2,
+    "conflict_emps": 6,
+    "deleted_parent": 1
+   },
+   "orphans36": {
+    "att": 152,
+    "att_parents": 3,
+    "cwa": 4,
+    "esa": 6,
+    "ewa": 3,
+    "ec_doc": 1,
+    "ec_emp": 1
+   },
+   "orphanTotal": 167
+  },
+  "A01": {
+   "historicalSynthetic": 68,
+   "historicalTotal": 104,
+   "seed": 36
+  },
+  "A02": {
+   "http": 68,
+   "total": 104
+  },
+  "A03": {
+   "fin": 52
+  },
+  "A10_R6": {
+   "export": 104,
+   "run": 104,
+   "synthetic": 68
+  },
+  "A10_R7": {
+   "export": 52,
+   "run": 52,
+   "synthetic": 52
+  },
+  "C01": {
+   "def SYSADMIN@R": {
+    "parents": 49,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "safe SYSADMIN@R": {
+    "parents": 44,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "def O_HR@O": {
+    "parents": 15,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "safe O_HR@O": {
+    "parents": 15,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   }
+  },
+  "C02": {
+   "def HR@R": {
+    "parents": 108,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "safe HR@R": {
+    "parents": 108,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "def O_HR@O": {
+    "parents": 21,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   },
+   "safe O_HR@O": {
+    "parents": 21,
+    "parentsMissing": 0,
+    "parentsExtra": 0,
+    "docsMissing": 0,
+    "docsExtra": 0,
+    "equal": true
+   }
+  },
+  "C03": {
+   "def SYSADMIN@R": 375,
+   "safe SYSADMIN@R": 375,
+   "def O_HR@O": 11,
+   "safe O_HR@O": 11
+  },
+  "C05": {
+   "safeEmployees": 6,
+   "grantedEmployeeJoinedDocs": 9,
+   "documentsListed": 9
+  },
+  "E01": {
+   "historical": 4919,
+   "def CREATOR@R": {
+    "rows": 4767,
+    "orphans": {
+     "count": 152,
+     "workingHours": 870,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately.",
+     "withoutTenantOwnership": 152
+    }
+   },
+   "def HR@R": {
+    "rows": 4500,
+    "orphans": {
+     "count": 0,
+     "workingHours": 0,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+    }
+   },
+   "def O_HR@O": {
+    "rows": 267,
+    "orphans": {
+     "count": 0,
+     "workingHours": 0,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+    }
+   },
+   "safe CREATOR@R": {
+    "rows": 4500,
+    "orphans": {
+     "count": 0,
+     "workingHours": 0,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+    }
+   },
+   "safe HR@R": {
+    "rows": 4500,
+    "orphans": {
+     "count": 0,
+     "workingHours": 0,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+    }
+   },
+   "safe O_HR@O": {
+    "rows": 267,
+    "orphans": {
+     "count": 0,
+     "workingHours": 0,
+     "explanationCode": "REPORT.HISTORICAL_ORPHANS_SEPARATE",
+     "explanation": "Historical attendance records whose employee no longer exists are kept unchanged. They are not attributed to any employee, so they are excluded from the employee-based rows and totals above and are never used for payroll; their count and hours are shown here separately."
+    }
+   }
+  }
+ },
+ "http": {
+  "personaMatrix": [
+   "CREATOR/finance:201/104",
+   "SUPPORT/finance:201/104",
+   "SUPER/finance:201/104",
+   "SYSADMIN/finance:201/52",
+   "TADMIN/finance:201/52",
+   "HR/finance:201/52",
+   "FIN/finance:201/52",
+   "AGHR/finance:201/52",
+   "MULTI/finance:201/52",
+   "MULTI_O/finance:201/2",
+   "O_HR/finance:201/2",
+   "REC/finance:403/REPORT.SOURCE_FORBIDDEN",
+   "RO/finance:403/REPORT.SOURCE_FORBIDDEN",
+   "PA_REC/finance:403/REPORT.SOURCE_FORBIDDEN",
+   "NOTENANT/finance:403/TENANT.ASSOCIATION_REQUIRED",
+   "FIN/employees_documents:403/REPORT.SOURCE_FORBIDDEN",
+   "FIN/documents_with_type:403/REPORT.SOURCE_FORBIDDEN",
+   "REC/employees_documents:201/374",
+   "RO/documents_with_type:201/375",
+   "RO/export:403",
+   "REC/export:403"
+  ]
+ },
+ "safe": {
+  "finance": {
+   "CREATOR@R": 52,
+   "SUPPORT@R": 52,
+   "SUPER@R": 52,
+   "TADMIN@R": 52,
+   "FIN@R": 52,
+   "AGHR@R": 52,
+   "O_HR@O": 2,
+   "MULTI@O": 2
+  }
+ },
+ "diffs": {
+  "financePlatform": {
+   "historical": 68,
+   "default": 68,
+   "safe": 52
+  },
+  "historicalGroupedWithoutSort": {
+   "status": 500,
+   "sqlstate": "42803"
+  },
+  "defaultGroupedWithoutSort": {
+   "rows": 3
+  },
+  "crossTenantShareListing": {
+   "status": 200,
+   "listed": true
+  },
+  "agencyScope": {
+   "default": 49,
+   "safe": 6
+  }
+ },
+ "preservation": {
+  "before": {
+   "tables": {
+    "tenants": {
+     "n": 6,
+     "sha": "a610e177fac8e2fff05a53f1fb5688e6b99dcddad12773e5c5d99f6b804a81c9"
+    },
+    "agencies": {
+     "n": 12,
+     "sha": "a7d5e67366f10fd3900004aa66d80a18719039a80a37cb5eb56bb1df50013326"
+    },
+    "employees": {
+     "n": 111,
+     "sha": "56385f8bc3559ff2726000cb97924848de44ef754ab4c8f0fcb6a3c89511b8f0"
+    },
+    "applicants": {
+     "n": 165,
+     "sha": "4c0a05d2cad737225518d52e3e9641731791612f1514663b898e00b3d181a667"
+    },
+    "documents": {
+     "n": 979,
+     "sha": "fabfaca988ca28164878a4c36670be2447df13bad3f4f776a590e7aeba51db02"
+    },
+    "financial_records": {
+     "n": 106,
+     "sha": "a562ace6ed4f2b65604b21faf29e781f655fb3ebe4f581721938e0452ae1ddcd"
+    },
+    "attendance_records": {
+     "n": 4926,
+     "sha": "81aea0def61f9e6ccdfc38168e33e0f806edd02334f40e0c79fa80599ba94699"
+    },
+    "compliance_alerts": {
+     "n": 22,
+     "sha": "f5579b0fbaf2509ba97526abe9f1c55a387c619191efb725e01a5d49eabdaa2a"
+    },
+    "vehicles": {
+     "n": 3,
+     "sha": "01d2afb590215055335ac186e04efc1a2d0ddb3f79dea6eda6a725123198de6d"
+    },
+    "maintenance_records": {
+     "n": 3,
+     "sha": "560995267d9c0923c88af4e4f6e41ce516ea15b28881c4f02eb8e973f2090684"
+    },
+    "reports": {
+     "n": 19,
+     "sha": "600c4d254a0a3bdd921a1f87c6cf54db033ccec6ce4874aaddd2c8e2d82ff4b4"
+    },
+    "report_columns": {
+     "n": 70,
+     "sha": "99613d847bcbf3160f3fe450457e3b1616af74622be70850a585250b69d597cb"
+    },
+    "report_filters": {
+     "n": 13,
+     "sha": "f2bd1d9d9ca22e39145b3ded0037c745f289b83fd644b60a41057ea9779c1fb9"
+    },
+    "report_sorting": {
+     "n": 5,
+     "sha": "0aa0d4045ec66da663ec249630bb3cdb79e58e10a723e9d31f51e9ed858b6270"
+    },
+    "report_shares": {
+     "n": 4,
+     "sha": "d2b8e7e9a16ad73b20b44f36e43e34501fe53adb458edb656a0381c7e5717d6e"
+    },
+    "employee_agency_access": {
+     "n": 7,
+     "sha": "a9772c9d0d6a00247e870a1b2fa328aa3567e41c5faa6087abddd6f2090f63a2"
+    },
+    "tenant_memberships": {
+     "n": 51,
+     "sha": "b013cdebc61b3c9f16da74a0098e8a93c6c1fda69fb9dba08354073f9d6b8621"
+    },
+    "membership_roles": {
+     "n": 9,
+     "sha": "1b117c45fcea0499d40af844abda95d2078293b9419e2b7d3af2980a8ab4c367"
+    },
+    "platform_admins": {
+     "n": 9,
+     "sha": "0afb01a122f893c63949a16522a7d96be5e82a34a21f6081ccacf8e335c61c02"
+    },
+    "candidate_workflow_assignments": {
+     "n": 24,
+     "sha": "131b16c1c8e1fc77f15bce4cf4cf19e2f972e31252aa54e17138b7fd6d8f6319"
+    },
+    "employee_stage_approvals": {
+     "n": 6,
+     "sha": "7694e97400a798ffb7f3eafe602dad6de5dc51ab207d3c5563f871796c5fcce9"
+    },
+    "employee_workflow_assignments": {
+     "n": 6,
+     "sha": "cca10b2e4879305aa644bc8ece75cd8014b6cef394cd8b8840b2cf98b37ccabd"
+    },
+    "employment_contracts": {
+     "n": 10,
+     "sha": "a3942fdc336eac98790435c0907b0b88519deeaafd54008386b3e7b332a390a5"
+    },
+    "roles": {
+     "n": 10,
+     "sha": "2d88fd0b427112e643859e8c326c57b4a142706d981195bfcc576d8e43cbabe4"
+    },
+    "role_permissions": {
+     "n": 270,
+     "sha": "6f7cdf3c0cf77bb15505d38c77765e745b768c5ec8bd06bbbea16a0c856251c2"
+    },
+    "permissions": {
+     "n": 108,
+     "sha": "0c6d299a76c54c92d94f2a1dbb5aff26c696a04f404ead1183dbdb9cff2bb8d2"
+    },
+    "document_types": {
+     "n": 15,
+     "sha": "5e45a462236108dd1dac7350f7db5ef821f21f0f68482060a4381b56a25f7902"
+    }
+   },
+   "schema": {
+    "sha": "9c0d029b1bf8dcc32129c65d8154edb4c625c1baec94915b7898052ee8b0d419",
+    "n": 3227
+   },
+   "detail": {
+    "stamps": {
+     "sha": "40d9542b063bdbc3365a804be4cf6d9a51fe464745d01480e29aa00c7cc850d2"
+    }
+   }
+  },
+  "after": {
+   "tables": {
+    "tenants": {
+     "n": 6,
+     "sha": "a610e177fac8e2fff05a53f1fb5688e6b99dcddad12773e5c5d99f6b804a81c9"
+    },
+    "agencies": {
+     "n": 12,
+     "sha": "a7d5e67366f10fd3900004aa66d80a18719039a80a37cb5eb56bb1df50013326"
+    },
+    "employees": {
+     "n": 111,
+     "sha": "56385f8bc3559ff2726000cb97924848de44ef754ab4c8f0fcb6a3c89511b8f0"
+    },
+    "applicants": {
+     "n": 165,
+     "sha": "4c0a05d2cad737225518d52e3e9641731791612f1514663b898e00b3d181a667"
+    },
+    "documents": {
+     "n": 979,
+     "sha": "fabfaca988ca28164878a4c36670be2447df13bad3f4f776a590e7aeba51db02"
+    },
+    "financial_records": {
+     "n": 106,
+     "sha": "a562ace6ed4f2b65604b21faf29e781f655fb3ebe4f581721938e0452ae1ddcd"
+    },
+    "attendance_records": {
+     "n": 4926,
+     "sha": "81aea0def61f9e6ccdfc38168e33e0f806edd02334f40e0c79fa80599ba94699"
+    },
+    "compliance_alerts": {
+     "n": 22,
+     "sha": "f5579b0fbaf2509ba97526abe9f1c55a387c619191efb725e01a5d49eabdaa2a"
+    },
+    "vehicles": {
+     "n": 3,
+     "sha": "01d2afb590215055335ac186e04efc1a2d0ddb3f79dea6eda6a725123198de6d"
+    },
+    "maintenance_records": {
+     "n": 3,
+     "sha": "560995267d9c0923c88af4e4f6e41ce516ea15b28881c4f02eb8e973f2090684"
+    },
+    "reports": {
+     "n": 19,
+     "sha": "600c4d254a0a3bdd921a1f87c6cf54db033ccec6ce4874aaddd2c8e2d82ff4b4"
+    },
+    "report_columns": {
+     "n": 70,
+     "sha": "99613d847bcbf3160f3fe450457e3b1616af74622be70850a585250b69d597cb"
+    },
+    "report_filters": {
+     "n": 13,
+     "sha": "f2bd1d9d9ca22e39145b3ded0037c745f289b83fd644b60a41057ea9779c1fb9"
+    },
+    "report_sorting": {
+     "n": 5,
+     "sha": "0aa0d4045ec66da663ec249630bb3cdb79e58e10a723e9d31f51e9ed858b6270"
+    },
+    "report_shares": {
+     "n": 4,
+     "sha": "d2b8e7e9a16ad73b20b44f36e43e34501fe53adb458edb656a0381c7e5717d6e"
+    },
+    "employee_agency_access": {
+     "n": 7,
+     "sha": "a9772c9d0d6a00247e870a1b2fa328aa3567e41c5faa6087abddd6f2090f63a2"
+    },
+    "tenant_memberships": {
+     "n": 51,
+     "sha": "b013cdebc61b3c9f16da74a0098e8a93c6c1fda69fb9dba08354073f9d6b8621"
+    },
+    "membership_roles": {
+     "n": 9,
+     "sha": "1b117c45fcea0499d40af844abda95d2078293b9419e2b7d3af2980a8ab4c367"
+    },
+    "platform_admins": {
+     "n": 9,
+     "sha": "0afb01a122f893c63949a16522a7d96be5e82a34a21f6081ccacf8e335c61c02"
+    },
+    "candidate_workflow_assignments": {
+     "n": 24,
+     "sha": "131b16c1c8e1fc77f15bce4cf4cf19e2f972e31252aa54e17138b7fd6d8f6319"
+    },
+    "employee_stage_approvals": {
+     "n": 6,
+     "sha": "7694e97400a798ffb7f3eafe602dad6de5dc51ab207d3c5563f871796c5fcce9"
+    },
+    "employee_workflow_assignments": {
+     "n": 6,
+     "sha": "cca10b2e4879305aa644bc8ece75cd8014b6cef394cd8b8840b2cf98b37ccabd"
+    },
+    "employment_contracts": {
+     "n": 10,
+     "sha": "a3942fdc336eac98790435c0907b0b88519deeaafd54008386b3e7b332a390a5"
+    },
+    "roles": {
+     "n": 10,
+     "sha": "2d88fd0b427112e643859e8c326c57b4a142706d981195bfcc576d8e43cbabe4"
+    },
+    "role_permissions": {
+     "n": 270,
+     "sha": "6f7cdf3c0cf77bb15505d38c77765e745b768c5ec8bd06bbbea16a0c856251c2"
+    },
+    "permissions": {
+     "n": 108,
+     "sha": "0c6d299a76c54c92d94f2a1dbb5aff26c696a04f404ead1183dbdb9cff2bb8d2"
+    },
+    "document_types": {
+     "n": 15,
+     "sha": "5e45a462236108dd1dac7350f7db5ef821f21f0f68482060a4381b56a25f7902"
+    }
+   },
+   "schema": {
+    "sha": "9c0d029b1bf8dcc32129c65d8154edb4c625c1baec94915b7898052ee8b0d419",
+    "n": 3227
+   },
+   "detail": {
+    "stamps": {
+     "sha": "40d9542b063bdbc3365a804be4cf6d9a51fe464745d01480e29aa00c7cc850d2"
+    }
+   }
+  }
+ },
+ "fixture": {
+  "build": {
+   "ms": 388
+  },
+  "seedFinanceNonDeleted": 36,
+  "seedOrphanAttendance": {
+   "n": 0,
+   "u": 0
+  }
+ },
+ "historical": {
+  "ref": "1a0280f",
+  "commit": "1a0280fc614f187a886001e6b44f0248120d24d4",
+  "path": "backend/src/reports/reports.service.ts",
+  "blob": "bdd97bcf93ca55ba8175b8ba7a3fb41e5525ae49",
+  "sourceSha256": "2e05b99d5449629fa9873b45a21ad96e064c76b0e8bb311eae7e032613473aca",
+  "lines": 1976
+ }
+}

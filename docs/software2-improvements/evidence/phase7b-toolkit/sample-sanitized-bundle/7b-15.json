@@ -1,0 +1,23 @@
+{
+  "evidenceClass": "SYNTHETIC_LOCAL",
+  "toolkitRevision": "5157fbdd2c94adbadbf6e44b78ff23c9ee6862f1",
+  "item": 15,
+  "id": "7b-15",
+  "title": "Historical contract termination links",
+  "method": "Q-15",
+  "manualInputRequired": [],
+  "facts": {
+    "linkColumn": "absent (expected before release migration R3)",
+    "candidatePairs": 0,
+    "classes": {},
+    "existingLinks": "NOT_APPLICABLE"
+  },
+  "reasons": [
+    "no anomaly",
+    "0 candidate(s) for manual review (TW-006; never linked automatically)"
+  ],
+  "status": "VERIFIED",
+  "basis": [
+    "OBSERVED"
+  ]
+}

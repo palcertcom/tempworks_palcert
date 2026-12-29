@@ -22,6 +22,14 @@
  *  15.  source-level: export route is GET-only
  *  16.  source-level: no Post/Put/Patch/Delete in controller
  *  17.  source-level: controller does not import retention/hard-delete scripts
+ *
+ * Phase 2 Package E (legacy harness): the controller is called with the
+ * principal the auth layer produces (req.user with a SESSION tenant, SEC-30,
+ * BD-05); before, the actor had no session tenant and every export was empty
+ * (so 2, 3, 5, 11 held trivially). Case 12 no longer expects a role-name
+ * based global export: a tenant "System Admin" stays tenant-bound even with
+ * AUDIT_LOG_GLOBAL_READ_ENABLED=true; only a platform principal
+ * (platform_admins row) exports the union (BD-01).
  */
 /* eslint-disable no-console */
 import { promises as fs } from 'fs';
@@ -38,6 +46,7 @@ import { TenantAuditController } from '../../../src/logs/tenant-audit.controller
 import { AuditLogRateLimiter } from '../../../src/logs/audit-log-rate-limiter.service';
 import { TenantAuditLogService } from '../../../src/saas/audit/tenant-audit-log.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { platformRequestPrincipal, tenantRequestPrincipal } from './lib/workflow-harness';
 
 autoLoadEnv(__filename);
 
@@ -144,8 +153,10 @@ async function main(): Promise<void> {
   const { tA, tB, userA, userB } = seedData;
 
   const out: CaseResult[] = [];
-  const adminA = { id: userA, role: 'System Admin', agencyId: undefined };
-  const adminB = { id: userB, role: 'System Admin', agencyId: undefined };
+  // Phase 2 Package E (legacy harness): was `{ id, role: 'System Admin' }` without a session tenant (every export empty under SEC-30); now tenant A's administrator as JwtStrategy produces it (session tenant A, BD-05) and a platform principal (BD-01)
+  const adminA = await tenantRequestPrincipal(url, tA, { roleName: 'System Admin' });
+  const platform = await platformRequestPrincipal(url);
+  void userA; void userB;
 
   // 1, 2, 3, 7 — list under tenant A
   await withFlags(PILOT, async () => {
@@ -280,18 +291,26 @@ async function main(): Promise<void> {
   });
 
   // 12 — FULL_ACCESS with global gate ON: sees rows from B + NULL too
+  // Phase 2 Package E (legacy harness): was "FULL_ACCESS role name + global gate ⇒ exports B + NULL", a role-name based global read; a tenant System Admin with the gate ON still exports only tenant A rows (no B, no NULL), and only the platform principal exports B + NULL (BD-01, SEC-30, BD-05)
   await withFlags({ ...PILOT, AUDIT_LOG_GLOBAL_READ_ENABLED: 'true' }, async () => {
     const { ctrl, close } = makeController();
     try {
       const res = mockRes();
+      const resP = mockRes();
       await withRequestContext({ requestId: newRequestId() }, async () => {
         attach(tA, 'a');
         await ctrl.exportCsv(adminA, res as any, 'Phase258Exp');
       });
-      const seesB = res.body.includes('EXP_B_');
-      const seesNull = res.body.includes('EXP_NULL');
-      out.push({ name: '12. FULL_ACCESS with global gate ON exports global rows (B + NULL)',
-        ok: seesB && seesNull, detail: `B=${seesB} NULL=${seesNull}` });
+      await withRequestContext({ requestId: newRequestId() }, async () => {
+        attach(tA, 'a');
+        await ctrl.exportCsv(platform, resP as any, 'Phase258Exp');
+      });
+      const roleRows = csvLines(res.body).length - 1;
+      const roleBound = roleRows >= 25 && !res.body.includes('EXP_B_') && !res.body.includes('EXP_NULL');
+      const seesB = resP.body.includes('EXP_B_');
+      const seesNull = resP.body.includes('EXP_NULL');
+      out.push({ name: '12. global gate ON: FULL_ACCESS role name stays tenant-bound; only the platform principal exports global rows (B + NULL)',
+        ok: roleBound && seesB && seesNull, detail: `roleName rows=${roleRows} bound=${roleBound}; platform B=${seesB} NULL=${seesNull}` });
     } finally { await close(); }
   });
 

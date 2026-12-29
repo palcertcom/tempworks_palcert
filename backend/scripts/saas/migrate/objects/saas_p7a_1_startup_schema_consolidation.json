@@ -1,0 +1,2098 @@
+{
+ "objects": {
+  "columns": [
+   [
+    "application_drafts",
+    "id"
+   ],
+   [
+    "application_drafts",
+    "createdById"
+   ],
+   [
+    "application_drafts",
+    "jobAdId"
+   ],
+   [
+    "application_drafts",
+    "formData"
+   ],
+   [
+    "application_drafts",
+    "createdAt"
+   ],
+   [
+    "application_drafts",
+    "updatedAt"
+   ],
+   [
+    "financial_record_deductions",
+    "id"
+   ],
+   [
+    "financial_record_deductions",
+    "financialRecordId"
+   ],
+   [
+    "financial_record_deductions",
+    "amount"
+   ],
+   [
+    "financial_record_deductions",
+    "deductionDate"
+   ],
+   [
+    "financial_record_deductions",
+    "payrollReference"
+   ],
+   [
+    "financial_record_deductions",
+    "notes"
+   ],
+   [
+    "financial_record_deductions",
+    "createdById"
+   ],
+   [
+    "financial_record_deductions",
+    "createdAt"
+   ],
+   [
+    "finance_transaction_types",
+    "id"
+   ],
+   [
+    "finance_transaction_types",
+    "name"
+   ],
+   [
+    "finance_transaction_types",
+    "isActive"
+   ],
+   [
+    "finance_transaction_types",
+    "sortOrder"
+   ],
+   [
+    "finance_transaction_types",
+    "createdAt"
+   ],
+   [
+    "finance_transaction_types",
+    "updatedAt"
+   ],
+   [
+    "attendance_locked_periods",
+    "id"
+   ],
+   [
+    "attendance_locked_periods",
+    "year"
+   ],
+   [
+    "attendance_locked_periods",
+    "month"
+   ],
+   [
+    "attendance_locked_periods",
+    "lockedById"
+   ],
+   [
+    "attendance_locked_periods",
+    "lockedAt"
+   ],
+   [
+    "attendance_locked_periods",
+    "reason"
+   ],
+   [
+    "employee_work_history",
+    "id"
+   ],
+   [
+    "employee_work_history",
+    "employeeId"
+   ],
+   [
+    "employee_work_history",
+    "date"
+   ],
+   [
+    "employee_work_history",
+    "eventType"
+   ],
+   [
+    "employee_work_history",
+    "description"
+   ],
+   [
+    "employee_work_history",
+    "createdById"
+   ],
+   [
+    "employee_work_history",
+    "approvedById"
+   ],
+   [
+    "employee_work_history",
+    "createdAt"
+   ],
+   [
+    "employee_work_history",
+    "updatedAt"
+   ],
+   [
+    "employee_work_history",
+    "deletedAt"
+   ],
+   [
+    "employee_work_history",
+    "deletedBy"
+   ],
+   [
+    "employee_work_history_attachments",
+    "id"
+   ],
+   [
+    "employee_work_history_attachments",
+    "workHistoryId"
+   ],
+   [
+    "employee_work_history_attachments",
+    "name"
+   ],
+   [
+    "employee_work_history_attachments",
+    "fileUrl"
+   ],
+   [
+    "employee_work_history_attachments",
+    "mimeType"
+   ],
+   [
+    "employee_work_history_attachments",
+    "fileSize"
+   ],
+   [
+    "employee_work_history_attachments",
+    "uploadedById"
+   ],
+   [
+    "employee_work_history_attachments",
+    "createdAt"
+   ],
+   [
+    "employee_work_history_attachments",
+    "deletedAt"
+   ],
+   [
+    "work_history_event_types",
+    "id"
+   ],
+   [
+    "work_history_event_types",
+    "value"
+   ],
+   [
+    "work_history_event_types",
+    "label"
+   ],
+   [
+    "work_history_event_types",
+    "isActive"
+   ],
+   [
+    "work_history_event_types",
+    "sortOrder"
+   ],
+   [
+    "work_history_event_types",
+    "createdAt"
+   ],
+   [
+    "work_history_event_types",
+    "updatedAt"
+   ],
+   [
+    "company_export_profiles",
+    "id"
+   ],
+   [
+    "company_export_profiles",
+    "name"
+   ],
+   [
+    "company_export_profiles",
+    "legalName"
+   ],
+   [
+    "company_export_profiles",
+    "addressLine1"
+   ],
+   [
+    "company_export_profiles",
+    "addressLine2"
+   ],
+   [
+    "company_export_profiles",
+    "city"
+   ],
+   [
+    "company_export_profiles",
+    "postalCode"
+   ],
+   [
+    "company_export_profiles",
+    "country"
+   ],
+   [
+    "company_export_profiles",
+    "phone"
+   ],
+   [
+    "company_export_profiles",
+    "email"
+   ],
+   [
+    "company_export_profiles",
+    "vatNumber"
+   ],
+   [
+    "company_export_profiles",
+    "registrationNumber"
+   ],
+   [
+    "company_export_profiles",
+    "logoUrl"
+   ],
+   [
+    "company_export_profiles",
+    "footer"
+   ],
+   [
+    "company_export_profiles",
+    "isDefault"
+   ],
+   [
+    "company_export_profiles",
+    "deletedAt"
+   ],
+   [
+    "company_export_profiles",
+    "createdAt"
+   ],
+   [
+    "company_export_profiles",
+    "updatedAt"
+   ],
+   [
+    "company_export_profiles",
+    "tenantId"
+   ],
+   [
+    "report_shares",
+    "reportId"
+   ],
+   [
+    "report_shares",
+    "userId"
+   ],
+   [
+    "report_shares",
+    "permission"
+   ],
+   [
+    "report_shares",
+    "grantedById"
+   ],
+   [
+    "report_shares",
+    "grantedAt"
+   ],
+   [
+    "notification_email_outbox",
+    "id"
+   ],
+   [
+    "notification_email_outbox",
+    "tenantId"
+   ],
+   [
+    "notification_email_outbox",
+    "userId"
+   ],
+   [
+    "notification_email_outbox",
+    "email"
+   ],
+   [
+    "notification_email_outbox",
+    "name"
+   ],
+   [
+    "notification_email_outbox",
+    "eventType"
+   ],
+   [
+    "notification_email_outbox",
+    "title"
+   ],
+   [
+    "notification_email_outbox",
+    "message"
+   ],
+   [
+    "notification_email_outbox",
+    "locale"
+   ],
+   [
+    "notification_email_outbox",
+    "relatedEntity"
+   ],
+   [
+    "notification_email_outbox",
+    "relatedEntityId"
+   ],
+   [
+    "notification_email_outbox",
+    "params"
+   ],
+   [
+    "notification_email_outbox",
+    "status"
+   ],
+   [
+    "notification_email_outbox",
+    "attemptCount"
+   ],
+   [
+    "notification_email_outbox",
+    "lastAttemptAt"
+   ],
+   [
+    "notification_email_outbox",
+    "lastError"
+   ],
+   [
+    "notification_email_outbox",
+    "sentAt"
+   ],
+   [
+    "notification_email_outbox",
+    "createdAt"
+   ],
+   [
+    "employment_contracts",
+    "id"
+   ],
+   [
+    "employment_contracts",
+    "employeeId"
+   ],
+   [
+    "employment_contracts",
+    "startDate"
+   ],
+   [
+    "employment_contracts",
+    "endDate"
+   ],
+   [
+    "employment_contracts",
+    "contractType"
+   ],
+   [
+    "employment_contracts",
+    "status"
+   ],
+   [
+    "employment_contracts",
+    "documentId"
+   ],
+   [
+    "employment_contracts",
+    "notes"
+   ],
+   [
+    "employment_contracts",
+    "source"
+   ],
+   [
+    "employment_contracts",
+    "tenantId"
+   ],
+   [
+    "employment_contracts",
+    "createdById"
+   ],
+   [
+    "employment_contracts",
+    "createdAt"
+   ],
+   [
+    "employment_contracts",
+    "updatedAt"
+   ],
+   [
+    "employment_contracts",
+    "deletedAt"
+   ],
+   [
+    "employment_contracts",
+    "deletedBy"
+   ],
+   [
+    "storage_purge_queue",
+    "id"
+   ],
+   [
+    "storage_purge_queue",
+    "objectKey"
+   ],
+   [
+    "storage_purge_queue",
+    "originalRef"
+   ],
+   [
+    "storage_purge_queue",
+    "driver"
+   ],
+   [
+    "storage_purge_queue",
+    "legacyLocal"
+   ],
+   [
+    "storage_purge_queue",
+    "requestedAt"
+   ],
+   [
+    "storage_purge_queue",
+    "attempts"
+   ],
+   [
+    "storage_purge_queue",
+    "lastError"
+   ],
+   [
+    "backup_schedule_claims",
+    "occurrence"
+   ],
+   [
+    "backup_schedule_claims",
+    "instance"
+   ],
+   [
+    "backup_schedule_claims",
+    "claimedAt"
+   ],
+   [
+    "application_drafts",
+    "photoUrl"
+   ],
+   [
+    "application_drafts",
+    "documents"
+   ],
+   [
+    "applicants",
+    "createdById"
+   ],
+   [
+    "applicants",
+    "source"
+   ],
+   [
+    "employees",
+    "createdById"
+   ],
+   [
+    "employees",
+    "source"
+   ],
+   [
+    "employees",
+    "applicationData"
+   ],
+   [
+    "attendance_records",
+    "breakIn"
+   ],
+   [
+    "attendance_records",
+    "breakOut"
+   ],
+   [
+    "workflow_stages",
+    "responsibleAny"
+   ],
+   [
+    "workflow_stages",
+    "minApprovals"
+   ],
+   [
+    "workflow_stages",
+    "approvalMode"
+   ],
+   [
+    "vehicles",
+    "licensePlate"
+   ],
+   [
+    "vehicles",
+    "fuelCapacity"
+   ],
+   [
+    "vehicles",
+    "registrationExpiryDate"
+   ],
+   [
+    "vehicles",
+    "purchaseOrder"
+   ],
+   [
+    "vehicles",
+    "purchaseDate"
+   ],
+   [
+    "vehicles",
+    "purchaseCost"
+   ],
+   [
+    "vehicles",
+    "purchaseContract"
+   ],
+   [
+    "vehicles",
+    "vendorName"
+   ],
+   [
+    "vehicles",
+    "vendorAddress"
+   ],
+   [
+    "vehicles",
+    "insurancePolicyNumber"
+   ],
+   [
+    "vehicles",
+    "insuranceCompany"
+   ],
+   [
+    "vehicles",
+    "insuranceType"
+   ],
+   [
+    "vehicles",
+    "insuranceStartDate"
+   ],
+   [
+    "vehicles",
+    "tareWeight"
+   ],
+   [
+    "vehicles",
+    "bodyType"
+   ],
+   [
+    "vehicles",
+    "hitchType"
+   ],
+   [
+    "vehicles",
+    "lengthM"
+   ],
+   [
+    "vehicles",
+    "widthM"
+   ],
+   [
+    "vehicles",
+    "heightM"
+   ],
+   [
+    "vehicles",
+    "euroEmissionClass"
+   ],
+   [
+    "vehicles",
+    "tachographSerial"
+   ],
+   [
+    "vehicles",
+    "tachographCalibrationExpiry"
+   ],
+   [
+    "vehicles",
+    "seatingCapacity"
+   ],
+   [
+    "vehicles",
+    "loadVolume"
+   ],
+   [
+    "vehicles",
+    "partitionFitted"
+   ],
+   [
+    "vehicles",
+    "vinSubType"
+   ],
+   [
+    "vehicles",
+    "insuranceGroup"
+   ],
+   [
+    "vehicles",
+    "tankMaterial"
+   ],
+   [
+    "vehicles",
+    "adrClass"
+   ],
+   [
+    "vehicles",
+    "unNumbers"
+   ],
+   [
+    "vehicles",
+    "lastPressureTestDate"
+   ],
+   [
+    "vehicles",
+    "nextPressureTestDate"
+   ],
+   [
+    "vehicles",
+    "refrigerationModel"
+   ],
+   [
+    "vehicles",
+    "tempMin"
+   ],
+   [
+    "vehicles",
+    "tempMax"
+   ],
+   [
+    "vehicles",
+    "atpCertificateNumber"
+   ],
+   [
+    "vehicles",
+    "atpCertificateExpiry"
+   ],
+   [
+    "vehicles",
+    "equipmentDescription"
+   ],
+   [
+    "vehicles",
+    "customAttributes"
+   ],
+   [
+    "document_types",
+    "translations"
+   ],
+   [
+    "job_types",
+    "translations"
+   ],
+   [
+    "workflow_stages",
+    "translations"
+   ],
+   [
+    "agencies",
+    "tenantId"
+   ],
+   [
+    "applicants",
+    "tenantId"
+   ],
+   [
+    "employees",
+    "tenantId"
+   ],
+   [
+    "documents",
+    "tenantId"
+   ],
+   [
+    "audit_logs",
+    "tenantId"
+   ],
+   [
+    "notifications",
+    "tenantId"
+   ],
+   [
+    "financial_records",
+    "tenantId"
+   ],
+   [
+    "financial_record_attachments",
+    "tenantId"
+   ],
+   [
+    "financial_record_deductions",
+    "tenantId"
+   ],
+   [
+    "vehicles",
+    "tenantId"
+   ],
+   [
+    "vehicle_documents",
+    "tenantId"
+   ],
+   [
+    "maintenance_records",
+    "tenantId"
+   ],
+   [
+    "visas",
+    "tenantId"
+   ],
+   [
+    "work_permits",
+    "tenantId"
+   ],
+   [
+    "compliance_alerts",
+    "tenantId"
+   ],
+   [
+    "attendance_records",
+    "tenantId"
+   ],
+   [
+    "attendance_locked_periods",
+    "tenantId"
+   ],
+   [
+    "employee_work_history",
+    "tenantId"
+   ],
+   [
+    "employee_work_history_attachments",
+    "tenantId"
+   ],
+   [
+    "job_ads",
+    "tenantId"
+   ],
+   [
+    "workflows",
+    "tenantId"
+   ],
+   [
+    "workflow_stages",
+    "tenantId"
+   ],
+   [
+    "candidate_workflow_assignments",
+    "tenantId"
+   ],
+   [
+    "employee_workflow_assignments",
+    "tenantId"
+   ],
+   [
+    "platform_audit_logs",
+    "tenantId"
+   ],
+   [
+    "saas_phase1_seq_snapshot",
+    "tenantId"
+   ],
+   [
+    "workshops",
+    "tenantId"
+   ],
+   [
+    "maintenance_types",
+    "intervalMode"
+   ],
+   [
+    "job_types",
+    "deletedAt"
+   ],
+   [
+    "job_types",
+    "deletedBy"
+   ],
+   [
+    "job_types",
+    "deletionReason"
+   ],
+   [
+    "attendance_records",
+    "interruptionIn"
+   ],
+   [
+    "attendance_records",
+    "interruptionOut"
+   ],
+   [
+    "attendance_records",
+    "interruptionStatus"
+   ],
+   [
+    "attendance_locked_periods",
+    "employeeId"
+   ],
+   [
+    "reports",
+    "tenantId"
+   ],
+   [
+    "reports",
+    "visibility"
+   ],
+   [
+    "notification_preferences",
+    "preferences"
+   ],
+   [
+    "roles",
+    "notificationDefaults"
+   ],
+   [
+    "notifications",
+    "priority"
+   ],
+   [
+    "notifications",
+    "digestedAt"
+   ],
+   [
+    "applicants",
+    "ownerUserId"
+   ],
+   [
+    "employees",
+    "profileLocked"
+   ],
+   [
+    "employees",
+    "profileLockedAt"
+   ],
+   [
+    "employees",
+    "profileLockedBy"
+   ],
+   [
+    "employees",
+    "contractStartDate"
+   ],
+   [
+    "employees",
+    "contractEndDate"
+   ],
+   [
+    "employee_work_history",
+    "effectiveDate"
+   ],
+   [
+    "documents",
+    "archivedAt"
+   ],
+   [
+    "documents",
+    "archivedBy"
+   ],
+   [
+    "system_backups",
+    "kind"
+   ],
+   [
+    "system_backups",
+    "checksum"
+   ],
+   [
+    "system_backups",
+    "verifyResult"
+   ],
+   [
+    "system_backups",
+    "verifiedAt"
+   ],
+   [
+    "system_backups",
+    "restoreTestedAt"
+   ],
+   [
+    "system_backups",
+    "offsiteStatus"
+   ],
+   [
+    "system_backups",
+    "offsiteLocation"
+   ],
+   [
+    "system_backups",
+    "fileMissing"
+   ]
+  ],
+  "indexes": [
+   "financial_record_deductions_financialRecordId_idx",
+   "attendance_locked_periods_year_month_idx",
+   "employee_work_history_employeeId_date_idx",
+   "employee_work_history_eventType_idx",
+   "employee_work_history_attachments_workHistoryId_idx",
+   "agencies_tenantId_idx",
+   "applicants_tenantId_idx",
+   "employees_tenantId_idx",
+   "documents_tenantId_idx",
+   "audit_logs_tenantId_idx",
+   "notifications_tenantId_idx",
+   "financial_records_tenantId_idx",
+   "financial_record_attachments_tenantId_idx",
+   "financial_record_deductions_tenantId_idx",
+   "vehicles_tenantId_idx",
+   "vehicle_documents_tenantId_idx",
+   "maintenance_records_tenantId_idx",
+   "visas_tenantId_idx",
+   "work_permits_tenantId_idx",
+   "compliance_alerts_tenantId_idx",
+   "attendance_records_tenantId_idx",
+   "attendance_locked_periods_tenantId_idx",
+   "employee_work_history_tenantId_idx",
+   "employee_work_history_attachments_tenantId_idx",
+   "job_ads_tenantId_idx",
+   "workflows_tenantId_idx",
+   "workflow_stages_tenantId_idx",
+   "candidate_workflow_assignments_tenantId_idx",
+   "employee_workflow_assignments_tenantId_idx",
+   "platform_audit_logs_tenantId_idx",
+   "saas_phase1_seq_snapshot_tenantId_idx",
+   "workshops_tenantId_idx",
+   "job_ads_tenantId_slug_idx",
+   "job_types_deletedAt_idx",
+   "attendance_locked_periods_employeeId_idx",
+   "company_export_profiles_tenantId_idx",
+   "company_export_profiles_deletedAt_idx",
+   "reports_tenantId_idx",
+   "reports_createdById_idx",
+   "report_shares_userId_idx",
+   "notification_email_outbox_status_createdAt_idx",
+   "notification_email_outbox_tenantId_idx",
+   "notifications_priority_createdAt_idx",
+   "notifications_digestedAt_eventType_idx",
+   "applicants_ownerUserId_idx",
+   "employees_contractEndDate_idx",
+   "employment_contracts_employeeId_idx",
+   "employment_contracts_tenantId_idx",
+   "employment_contracts_documentId_idx",
+   "documents_archivedAt_idx",
+   "storage_purge_queue_requestedAt_idx",
+   "system_backups_kind_idx"
+  ],
+  "constraints": [
+   [
+    "applicants",
+    "applicants_createdById_fkey"
+   ],
+   [
+    "employees",
+    "employees_createdById_fkey"
+   ],
+   [
+    "financial_record_deductions",
+    "financial_record_deductions_financialRecordId_fkey"
+   ],
+   [
+    "attendance_locked_periods",
+    "attendance_locked_periods_lockedById_fkey"
+   ],
+   [
+    "employee_work_history",
+    "employee_work_history_employeeId_fkey"
+   ],
+   [
+    "employee_work_history",
+    "employee_work_history_createdById_fkey"
+   ],
+   [
+    "employee_work_history",
+    "employee_work_history_approvedById_fkey"
+   ],
+   [
+    "employee_work_history_attachments",
+    "employee_work_history_attachments_workHistoryId_fkey"
+   ],
+   [
+    "employee_work_history_attachments",
+    "employee_work_history_attachments_uploadedById_fkey"
+   ]
+  ],
+  "enums": [
+   "WorkHistoryEventType",
+   "IntervalMode",
+   "ReportVisibility",
+   "ReportSharePermission",
+   "AttendanceStatus",
+   "CandidateProgressStatus",
+   "EntityType"
+  ]
+ },
+ "trace": [
+  {
+   "id": "S001",
+   "how": "REPLACE",
+   "note": "applicants.email must not be unique (same effect as the start-up lookup + per-row DROP)"
+  },
+  {
+   "id": "S002",
+   "how": "REPLACE",
+   "note": "applicants.email must not be unique (same effect as the start-up lookup + per-row DROP)"
+  },
+  {
+   "id": "S003",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S004",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S005",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S006",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S007",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S008",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S009",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S010",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S011",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S012",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S013",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S014",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S015",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S016",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S017",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S018",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S019",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S020",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S021",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S022",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S023",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S024",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S025",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S026",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S027",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S028",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S029",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S030",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S031",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S032",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S033",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S034",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S035",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S036",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S037",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S038",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S039",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S040",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S041",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S042",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S043",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S044",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S045",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S046",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S047",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S048",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S049",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S050",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S051",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S052",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S053",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S054",
+   "how": "REPLACE",
+   "note": "seed the existing defaults once, only when the table is empty; \"updatedAt\" given explicitly (FIX-01)"
+  },
+  {
+   "id": "S055",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S056",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S057",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S058",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S059",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S060",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S061",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S062",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S063",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S064",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S065",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S066",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S067",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S068",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S069",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S070",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S071",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S072",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S073",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S074",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S075",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S076",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S077",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S078",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S079",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S080",
+   "how": "REPLACE",
+   "note": "insert the existing default only when the key is missing"
+  },
+  {
+   "id": "S081",
+   "how": "EXCLUDED",
+   "note": "start-up DELETE of \"phantom profile-photo\" document rows: destructive data change, not a schema step; historical data is preserved"
+  },
+  {
+   "id": "S082",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S083",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S084",
+   "how": "KEEP",
+   "note": "main.ts runStartupMigrations"
+  },
+  {
+   "id": "S085",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S086",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S087",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S088",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S089",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S090",
+   "how": "KEEP",
+   "note": "prisma.service.ts dropPolymorphicFkConstraints"
+  },
+  {
+   "id": "S091",
+   "how": "REPLACE",
+   "note": "applicants.email must not be unique (same effect as the start-up lookup + per-row DROP)"
+  },
+  {
+   "id": "S092",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S093",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S094",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S095",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S096",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S097",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S098",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S099",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S100",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S101",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S102",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S103",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S104",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S105",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S106",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S107",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S108",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S109",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S110",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S111",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S112",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S113",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S114",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S115",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S116",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S117",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S118",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S119",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S120",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S121",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S122",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S123",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S124",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S125",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S126",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S127",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S128",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S129",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S130",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S131",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S132",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S133",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S134",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S135",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S136",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S137",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S138",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S139",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S140",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S141",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S142",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S143",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S144",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S145",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S146",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S147",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S148",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S149",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S150",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S151",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S152",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S153",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S154",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S155",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S156",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S157",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S158",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S159",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S160",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S161",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S162",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S163",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S164",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S165",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S166",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S167",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S168",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S169",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S170",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S171",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S172",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S173",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S174",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S175",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S176",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S177",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S178",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S179",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S180",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S181",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S182",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S183",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S184",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S185",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S186",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S187",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S188",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S189",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S190",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S191",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S192",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S193",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S194",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S195",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S196",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S197",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S198",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S199",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S200",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S201",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S202",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S203",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S204",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S205",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S206",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S207",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S208",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S209",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S210",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  },
+  {
+   "id": "S211",
+   "how": "KEEP",
+   "note": "prisma.service.ts healAdditiveDrift"
+  }
+ ],
+ "capturedStatements": 211,
+ "sourceRevision": "HEAD"
+}

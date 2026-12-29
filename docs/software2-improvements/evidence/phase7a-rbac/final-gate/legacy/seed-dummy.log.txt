@@ -1,0 +1,32 @@
+seeding (modules: tenants, roles, agencies, users, memberships, job-types, job-ads, applicants, employees, vehicles, workshops, maintenance-types, maintenance-records)…
+  • tenants: 3 upserted
+  • roles:   8 present
+  • agencies: 6 upserted
+  • users:    16 upserted (password: <redacted>)
+  • memberships: 18 upserted (SUPER is a member of every tenant)
+  • job types: 11 upserted
+  • job ads:  15 upserted across 3 tenants
+  • applicants: 36 upserted (12 per tenant; ~8 LEAD + 4 CANDIDATE)
+  • employees: 15 upserted
+  • vehicles: 18 upserted (6 per tenant)
+  • workshops: 4 upserted
+  • maintenance types: 6 upserted
+  • maintenance records: 36 upserted (2 per vehicle)
+
+seed complete. Sign in with any of:
+  system-admin@tempworks-europe.example          password=<redacted>   company=tempworks-europe
+  hr-manager@tempworks-europe.example            password=<redacted>   company=tempworks-europe
+  recruiter@tempworks-europe.example             password=<redacted>   company=tempworks-europe
+  finance@tempworks-europe.example               password=<redacted>   company=tempworks-europe
+  read-only@tempworks-europe.example             password=<redacted>   company=tempworks-europe
+  system-admin@rint.example                      password=<redacted>   company=rint
+  hr-manager@rint.example                        password=<redacted>   company=rint
+  recruiter@rint.example                         password=<redacted>   company=rint
+  finance@rint.example                           password=<redacted>   company=rint
+  read-only@rint.example                         password=<redacted>   company=rint
+  system-admin@acme.example                      password=<redacted>   company=acme
+  hr-manager@acme.example                        password=<redacted>   company=acme
+  recruiter@acme.example                         password=<redacted>   company=acme
+  finance@acme.example                           password=<redacted>   company=acme
+  read-only@acme.example                         password=<redacted>   company=acme
+  super@platform.example                         password=<redacted>   SUPER PlatformAdmin (any tenant)

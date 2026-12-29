@@ -1,0 +1,105 @@
+fixture (drift) …
+  [PASS] F-1 fixture catalog is the spec BEFORE state (all observed production differences reproduced exactly)
+  [PASS] F-2 without reconciliation: status VERIFY blocked on the consolidation preflight (OBJECT_EXISTS_WITH_OTHER_DEFINITION)
+  [PASS] F-3 without reconciliation: upgrade refused, nothing applied
+seeding synthetic rows …
+  [PASS] F-4 synthetic rows seeded into every table
+  [PASS] F-6 attendance_records.interruptionStatus has the confirmed production distribution (4,919 rows: 4,911 NULL, 8 non-NULL)
+  [PASS] F-5 fixture still in the BEFORE state after seeding
+  [PASS] P-1 plan: PLANNED, no blocking data check
+  [PASS] P-1b plan reports attendance_records.interruptionStatus as 8 labelled rows + 4,911 NULL (NULL counted separately, not as a label)
+  [PASS] P-1c every data check has a unique id and names its table and column(s); the plan reports each id once
+  [PASS] P-2 plan reports the sub-millisecond values that will be archived
+  [PASS] P-3 apply (approved plan): RECONCILED in one transaction
+  [PASS] P-4 fingerprint before = after reconciliation (every table, row and column; canonical projection)
+  [PASS] P-5 every exact-timestamp change is a sub-millisecond truncation with the original archived
+  [PASS] P-6 archived originals: each converted value = original truncated to the millisecond (UTC)
+  [PASS] P-7 23:59:59.9996 stays on its day (truncation, never rounded forward)
+  [PASS] P-8 AttendanceStatus label order = baseline (values per row unchanged: P-4)
+  [PASS] P-9 repeatable: apply again → ALREADY_RECONCILED, plan → ALREADY_RECONCILED, nothing changed
+  [PASS] P-10 one run recorded in tempworks_reconciliation.r1_runs; _prisma_migrations untouched
+  [PASS] P-11 release-migrate upgrade: all 14 release migrations APPLIED_VERIFIED through the guarded executor
+  [PASS] P-12 release-migrate verify: OK, readiness 0 findings
+  [PASS] P-13 after the 14 migrations: no table, column or row of the original data lost
+  [PASS] P-14 memberships, custom permissions, identifiers, financial values and document references unchanged by reconciliation + migrations
+  [PASS] P-15 after the 14 migrations: every table except system_settings identical; every pre-existing system_settings row kept unchanged (only missing keys added)
+  [PASS] NC-10b apply after the release migrations → refused (RELEASE_MIGRATIONS_ALREADY_APPLIED)
+  [PASS] Q-1 rows checks, empty table: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-2 rows checks, all values NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-3 rows checks, mixed NULL and non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-4 rows checks, all values non-NULL: labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-5 rows checks, confirmed production distribution (4,911 NULL + 8 non-NULL): labels counted per label, NULLs counted separately, total = all rows (3 checks)
+  [PASS] Q-6 control: the pre-correction query fails on the production distribution ("field name must not be null") and passes when no value is NULL (why the earlier fixture missed it)
+  [PASS] Q-7 every data check runs on empty tables: plan PLANNED, no NULL result
+  [PASS] Q-8 every data check runs with every nullable column NULL: plan PLANNED or BLOCKED (never refused), no NULL result; label counts + NULLs = total; interruptionStatus reported as NULLs only
+  [PASS] Q-9 diagnostics: a failing check query → CHECK_FAILED with check id, kind, operation, table, column and SQLSTATE; no row value in the refusal
+  [PASS] Q-10 error messages are redacted: quoted fragments (which can hold row values) are never printed
+  [PASS] Q-11 a spec with duplicate check ids is refused (SPEC_INVALID)
+  [PASS] NC-1 orphaned reference outside the approved exceptions (employee_workflow_assignments.workflowId → missing workflow) → plan BLOCKED, apply refused, nothing changed
+  [PASS] NC-2 NULL in workshops.status (SET NOT NULL) → BLOCKED, no backfill
+  [PASS] NC-3 text that is not a WorkflowAssignmentStatus label → BLOCKED
+  [PASS] NC-4 unexpected catalog drift (extra index) → CATALOG_STATE_UNRECOGNISED
+  [PASS] NC-4b unexpected definition drift (a reconciled column default changed) → CATALOG_STATE_UNRECOGNISED
+  [PASS] NC-5 wrong approval hash → PLAN_NOT_APPROVED
+  [PASS] NC-6 data changed after the plan was approved → PLAN_NOT_APPROVED
+  [PASS] NC-7 failure in the middle of the transaction → full rollback (STATEMENT_FAILED; catalog, rows and archive unchanged)
+  [PASS] NC-7b after the injected failure the database is still in the BEFORE state
+  [PASS] NC-8 release lock held by another session → RELEASE_LOCKED
+  [PASS] NC-9 guards: no --local-only / non-loopback host / non-local database name / NODE_ENV=production → refused
+  [PASS] NC-10 historical history row missing → UNKNOWN_BASE_HISTORY
+  [PASS] NC-11 CLI without --release-sha → refused (the self-test token is not reachable from the CLI)
+historical orphan exceptions (doc 100) …
+  [PASS] X-1 plan with the six approved orphan sets at their maxima (152/5, 4/4, 6/5, 3/3, 1/1, 1/1): PLANNED, six NOT VALID exceptions, no row id or parent key in the output
+  [PASS] X-1b a relationship without violations gets a fully validated constraint (plan action ADD (validated); no exception record)
+  [PASS] X-2 a seventh orphaned relationship (employee_stage_approvals.stageId, not approved) → plan BLOCKED on exactly that check, apply refused, nothing changed
+  [PASS] X-3 one orphan row above the approved maximum (153 attendance rows, existing missing parent) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM), apply refused, nothing changed
+  [PASS] X-3b a sixth missing parent (152 rows, 6 missing employees) → BLOCKED (EXCEEDS_APPROVED_MAXIMUM on the violation set), nothing changed
+  [PASS] X-4 apply: RECONCILED; exactly the six approved constraints NOT VALID, each with its constraint-comment record and audit row; every other foreign key validated; fingerprint IDENTICAL; every row (all tables) and each of the 167 orphan rows unchanged
+  [PASS] X-15 apply again → ALREADY_RECONCILED; plan → ALREADY_RECONCILED with the six exception records intact; nothing changed
+  [PASS] X-6 upgrade without --expect-pending-validation, or with 5 or 7 → refused (UNEXPECTED_PENDING_VALIDATION) before any migration is applied
+  [PASS] X-5 14 release migrations with --expect-pending-validation=6 → all APPLIED_VERIFIED, readiness ready, fullyValidated false, outcome OK_PENDING_VALIDATION; six pending with live = recorded rows
+  [PASS] X-5b after reconciliation + 14 migrations: every pre-existing row of every table (system_settings included) unchanged row by row; the orphan rows unchanged; only missing system_settings keys added
+  [PASS] X-6b verify: no acknowledgement / 5 / 7 → REFUSED (UNEXPECTED_PENDING_VALIDATION); exactly 6 → OK_PENDING_VALIDATION
+  [PASS] X-14 start-up readiness: ready, fullyValidated false, exactly one structured warning event (schema.validation-pending, count 6, every constraint validated:false), no row id or key in it
+  [PASS] X-7 new orphan: refused by the NOT VALID constraint (23503); inserted in replica mode → readiness NOT ready (CONSTRAINT_EXCEEDED for attendance only, counts but no ids), verify NOT_READY even with the count acknowledged → the server refuses to start
+  [PASS] X-8 a recorded orphan row changed → CONSTRAINT_EXCEPTION_EXCEEDED: parent key swapped for another recorded missing id (counts unchanged), tenant stamp added, tenant stamp removed, row identity changed
+  [PASS] X-9 one recorded orphan row removed → still ready; that relationship reports 151 live of 152 recorded; six still pending (NOT VALID until validated); verify 6 → OK_PENDING_VALIDATION
+  [PASS] X-10 exception-record tampering → not ready: comment altered / not canonical → RECORD_INVALID; comment removed → RECORD_MISSING; audit row altered, deleted or closed, or its run altered → AUDIT_MISMATCH; approval forged in both → RECORD_INVALID; consistent forgery admitting a new row → RECORD_INVALID (above the approved maximum); definition changed → CONSTRAINT_INCOMPATIBLE
+  [PASS] X-10b validate-exceptions on a tampered record → refused (EXCEPTION_RECORD_INVALID), nothing validated
+  [PASS] X-10r F-8: a restricted application role — readiness ready and reports modifiable {constraintAndComment:false, auditRecord:false}; COMMENT, audit/run UPDATE/INSERT/DELETE, VALIDATE, DROP CONSTRAINT and replica mode all denied (42501); a new orphan refused (23503); without SELECT on the audit table readiness fails closed (AUDIT_UNREADABLE)
+  [PASS] X-11 NOT VALID on a foreign key outside the approved list → CONSTRAINT_NOT_VALIDATED; verify NOT_READY with 6 or 7 acknowledged (no acknowledgement can admit it)
+  [FAIL] X-12 backup/restore (custom pg_dump → pg_restore --exit-on-error --single-transaction; custom → --no-owner --no-acl; plain SQL export --no-owner --no-privileges → psql; in-app data-only restore): every row identical row by row, the same NOT VALID constraints, comments, exception audit rows, runs, precision archive and migration history, the same readiness and pending sets, the constraint still refuses a new orphan {"pgDump":"pg_dump (PostgreSQL) 18.3 (Ubuntu 18.3-1.pgdg24.04+1)","serverMajor":18,"variants":{"custom→pg_restore (scripts/dr/restore.sh)":{"restoreExit":1,"error":"pg_restore: error: input file is too short (read 0, expected 5)\n","same":{"state":false,"readiness":false,"rows":false,"fingerprint":false,"enforcing":false},"rowsCompared":0,"ready":false,"pending":0,"ok":false},"custom→pg_restore --no-owner --no-acl (restore.sh --no-owner; in-app FULL into an empty database)":{"restoreExit":1,"error":"pg_restore: error: input file is too short (read 0, expected 5)\n","same":{"state":false,"readi
+  [PASS] X-13 validate-exceptions: with rows left every constraint stays PENDING even when approved (NO_CHANGE); unknown name refused; after the synthetic resolution of one set → READY_TO_VALIDATE, then with approval VALIDATED (constraint validated, comment removed, audit row closed); verify 6 refused, 5 → OK_PENDING_VALIDATION
+  [PASS] X-13b after every set is resolved (synthetic) and validated: 0 NOT VALID, no exception comment, no open audit row; readiness fullyValidated; verify without a count → plain OK; with a count → refused
+{"pass":69,"fail":1}
+
+
+✖ production schema reconciliation R1: reproduce, reconcile, 14 release migrations, readiness, negative controls (76236.317814ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76299.033199
+
+✖ failing tests:
+
+test at scripts/release/tests/reconciliation.test.mjs:13:1
+✖ production schema reconciliation R1: reproduce, reconcile, 14 release migrations, readiness, negative controls (76236.317814ms)
+  AssertionError [ERR_ASSERTION]: reconciliation self-test failed
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file://<repo>/backend/scripts/release/tests/reconciliation.test.mjs:23:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

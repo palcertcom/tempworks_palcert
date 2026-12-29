@@ -1,0 +1,12 @@
+{
+  "columns": {},
+  "tables": {},
+  "indexes": {
+    "attendance_locked_periods_employee_month_uq": "attendance_locked_periods:CREATE UNIQUE INDEX attendance_locked_periods_employee_month_uq ON attendance_locked_periods USING btree (\"employeeId\", year, month) WHERE (\"employeeId\" IS NOT NULL)",
+    "attendance_locked_periods_tenant_month_uq": "attendance_locked_periods:CREATE UNIQUE INDEX attendance_locked_periods_tenant_month_uq ON attendance_locked_periods USING btree (\"tenantId\", year, month) WHERE ((\"employeeId\" IS NULL) AND (\"tenantId\" IS NOT NULL))",
+    "attendance_locked_periods_legacy_global_month_uq": "attendance_locked_periods:CREATE UNIQUE INDEX attendance_locked_periods_legacy_global_month_uq ON attendance_locked_periods USING btree (year, month) WHERE ((\"employeeId\" IS NULL) AND (\"tenantId\" IS NULL))",
+    "attendance_locked_periods_tenant_year_month_idx": "attendance_locked_periods:CREATE INDEX attendance_locked_periods_tenant_year_month_idx ON attendance_locked_periods USING btree (\"tenantId\", year, month)"
+  },
+  "constraints": {},
+  "enums": {}
+}

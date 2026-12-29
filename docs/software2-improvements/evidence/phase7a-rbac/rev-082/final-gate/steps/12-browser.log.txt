@@ -1,0 +1,8 @@
+PASS browser phase 2: 14 pass, 0 fail (exit 0)
+PASS browser phase 3: 33 pass, 0 fail (exit 0)
+PASS browser phase 4: 19 pass, 0 fail (exit 0)
+PASS browser phase 5: 14 pass, 0 fail (exit 0)
+PASS browser phase 6: 17 pass, 0 fail (exit 0)
+PASS browser phase 7a: 5 pass, 0 fail (exit 0)
+PASS browser phase 7a-rbac: 20 pass, 0 fail (exit 0)
+browser acceptance: all suites passed

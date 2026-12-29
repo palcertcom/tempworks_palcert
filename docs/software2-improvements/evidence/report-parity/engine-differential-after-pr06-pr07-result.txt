@@ -1,0 +1,48 @@
+# Doc 105 test 77 after PR-06 and PR-07 (fresh synthetic fixture; safe runtime in-process, list endpoints over HTTP; tenant A)
+node --test exit 0
+RESULT D105-PARITY-SOURCES-01 PASS 
+NOTES D105-PARITY-SOURCES-01 totals legacy/safe: employees 13/13, applicants 19/19, agencies 3/3, documents 37/37, compliance_alerts 2/2, work_permits 0/0 | totals legacy/safe: visas 0/0, employees_documents 38/38, employees_work_permits 13/13, employees_compliance 14/14, applicants_documents 19/19, applicants_compliance 19/19 | totals legacy/safe: employees_visas 13/13, applicants_visas 19/19, employees_agencies 13/13, documents_with_type 37/37, employees_documents_type 38/38, vehicles 2/2 | totals legacy/safe: workshops 0/0, attendance 2/2, finance 3/3, workflows 5/5, job_ads 0/0, maintenance_records 0/0
+RESULT D105-PR01-SOFT-DELETED-AGENCY-01 PASS 
+RESULT D105-PR02-NULL-STAMPED-ROW-01 PASS 
+RESULT D105-PR02-NULL-STAMPED-JOINED-ROW-01 PASS 
+RESULT D105-PR02-NEVER-WIDER-01 PASS 
+RESULT D105-PR02-BUILDER-NEVER-WIDER-01 PASS 
+RESULT D105-PR03-AGENCY-SCOPE-01 PASS 
+RESULT D105-PR03-LIST-PARITY-01 PASS 
+NOTES D105-PR03-LIST-PARITY-01 compared 12 list/report pairs; skipped (403 = the list refuses the user): employees/U_A_AGENCY:403, vehicles/U_A_AGENCY_RO:403, vehicles/U_A_AGENCY:403, vehicles/U_PLATFORM:selected-tenant
+RESULT D105-PR04-UNKNOWN-COLUMN-01 PASS 
+RESULT D105-PR05-COLUMN-HEADINGS-01 PASS 
+RESULT D105-PR06-COLUMN-TYPES-01 PASS 
+NOTES D105-PR06-COLUMN-TYPES-01 compared 48 source/shape pairs; uuid/decimal fields still declared in the safe registry: 25
+RESULT D105-PR06-DECIMAL-PRECISION-01 PASS 
+NOTES D105-PR06-DECIMAL-PRECISION-01 amount representation: legacy Decimal2:0.1, safe Decimal2:0.1; id string
+RESULT D105-PR06-EXPORT-COMPAT-01 PASS 
+NOTES D105-PR06-EXPORT-COMPAT-01 Excel amount cells: ["\"0.1\"","\"0.2\"","\"99999999.99\"","\"0.01\"","\"12345678.91\""] | identical exports: excel 7180 B, pdf 2615 B, word 9143 B
+RESULT D105-PR07-DEFAULT-ORDER-01 PASS 
+NOTES D105-PR07-DEFAULT-ORDER-01 unsorted order: ["PGRANT/-","PA2/-","PNULL/Rps105par null-stamped document of a null-stamped employee","PA1/Rps105par null-stamped document"]
+
+# Regression run on a fresh fixture: tests 74, 75 (report paging, safe-runtime paging)
+node --test exit 0
+RESULT D104-RPD1-PAGES-DEFAULT-01 PASS 
+RESULT D104-RPD1-PAGES-SORTED-01 PASS 
+RESULT D104-RPD2-JOIN-TOTAL-01 PASS 
+RESULT D104-RPD3-GROUPED-SORTED-AGG-01 PASS 
+RESULT D104-RPD3-GROUPED-DEFAULT-01 PASS 
+RESULT D104-RPD3-AGGREGATE-ONLY-01 PASS 
+RESULT D104-RPD3-INVALID-DEFINITION-01 PASS 
+RESULT D104-RPD3-STORED-INVALID-01 PASS 
+RESULT D104-RPD4-EXPORT-TRUNCATED-01 PASS 
+RESULT D104-RPD4-EXPORT-COMPLETE-01 PASS 
+RESULT D104-RPD5-SAFE-DEFAULT-ORDER-01 PASS 
+RESULT D104-RPD5-SAFE-SAVED-SORTS-01 PASS 
+RESULT D104-RPD5-SAFE-EDIT-BETWEEN-PAGES-01 PASS 
+RESULT D104-RPD5-SAFE-JOIN-TOTAL-01 PASS 
+RESULT D104-RPD5-COMPOSER-ALL-SOURCES-01 PASS 
+RESULT D104-RPD6-SAFE-GROUPED-REFUSED-01 PASS 
+RESULT D104-RPD7-SERVICE-DELEGATES-01 PASS 
+RESULT D104-RPD9-SAFE-STORED-FILTERS-01 PASS 
+RESULT D104-RPD9-SAFE-FILTER-REFUSED-01 PASS 
+
+# Regression run on a fresh fixture: tests 76, 73, 28, 52, 60 (snapshot, historical orphans, isolation, bulk finance, finance authz)
+node --test exit 0
+  outcome count:      61 PASS

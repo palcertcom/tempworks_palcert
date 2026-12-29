@@ -1,0 +1,93 @@
+[
+  {
+    "checks": [
+      {
+        "id": "NC-68",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D104-RPD6-SAFE-GROUPED-01"
+        ],
+        "verdictReason": "D104-RPD6-SAFE-GROUPED-01:ASSERTION"
+      },
+      {
+        "id": "NC-86",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D105-PR04-UNKNOWN-COLUMN-01"
+        ],
+        "verdictReason": "D105-PR04-UNKNOWN-COLUMN-01:ASSERTION"
+      },
+      {
+        "id": "NC-103",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "D105-PR06-DECIMAL-PRECISION-01"
+        ],
+        "verdictReason": "D105-PR06-DECIMAL-PRECISION-01:ASSERTION"
+      }
+    ],
+    "unchanged": true,
+    "disposed": true,
+    "unmutated": {
+      "PASS": 23
+    }
+  },
+  {
+    "checks": [
+      {
+        "id": "NC-157",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-158",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-03-EMPTY"
+        ],
+        "verdictReason": "P2C-03-EMPTY:ASSERTION"
+      },
+      {
+        "id": "NC-159",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-04-REFUSALS"
+        ],
+        "verdictReason": "P2C-04-REFUSALS:ASSERTION"
+      }
+    ],
+    "unchanged": true,
+    "disposed": true,
+    "unmutated": {
+      "PASS": 4
+    }
+  },
+  {
+    "checks": [
+      {
+        "id": "NC-160",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2C-02-PAGES"
+        ],
+        "verdictReason": "P2C-02-PAGES:ASSERTION"
+      },
+      {
+        "id": "NC-161",
+        "verdict": "CAUGHT",
+        "caughtBy": [
+          "P2B-C03-AUDIT-ACCOUNTING"
+        ],
+        "verdictReason": "P2B-C03-AUDIT-ACCOUNTING:ASSERTION"
+      }
+    ],
+    "unchanged": true,
+    "disposed": true,
+    "unmutated": {
+      "PASS": 18
+    }
+  }
+]

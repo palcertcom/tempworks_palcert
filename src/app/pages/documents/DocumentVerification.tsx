@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useNavigationOrigin } from '../../hooks/useNavigationContext';
 import { useTranslation } from 'react-i18next';
 import {
   Search, CheckCircle2, XCircle, FileText, Eye, Clock, ShieldCheck, ArrowLeft,
@@ -21,6 +22,8 @@ import { formatDate } from '../../../i18n/formatters';
 import { getDocumentDisplayName } from '../../utils/documentDisplay';
 
 export function DocumentVerification() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { can } = usePermissions();
@@ -249,7 +252,7 @@ export function DocumentVerification() {
                         <div className="flex items-center gap-2">
                           {/* Preview */}
                           <Button size="sm" variant="ghost" title="Preview document" asChild>
-                            <Link to={`/dashboard/documents/${doc.id}`}>
+                            <Link to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>
                               <Eye className="w-4 h-4" />
                             </Link>
                           </Button>

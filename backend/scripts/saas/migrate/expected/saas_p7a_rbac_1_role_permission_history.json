@@ -1,0 +1,172 @@
+{
+  "columns": {},
+  "tables": {
+    "role_permission_changes": {
+      "columns": [
+        {
+          "column_name": "actorId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "approvalRef",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "changeSetChecksum",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "changeSetId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "createdAt",
+          "data_type": "timestamp without time zone",
+          "udt_name": "timestamp",
+          "is_nullable": "NO",
+          "column_default": "CURRENT_TIMESTAMP",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "id",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "newState",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "operation",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "permissionId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "permissionName",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "previousState",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "releaseSha",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "YES",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "roleId",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "roleName",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "scope",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": "'GLOBAL_ROLE'::text",
+          "character_maximum_length": null,
+          "numeric_precision": null
+        },
+        {
+          "column_name": "source",
+          "data_type": "text",
+          "udt_name": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "character_maximum_length": null,
+          "numeric_precision": null
+        }
+      ],
+      "indexes": {
+        "role_permission_changes_changeSetId_idx": "CREATE INDEX \"role_permission_changes_changeSetId_idx\" ON role_permission_changes USING btree (\"changeSetId\")",
+        "role_permission_changes_pkey": "CREATE UNIQUE INDEX role_permission_changes_pkey ON role_permission_changes USING btree (id)",
+        "role_permission_changes_role_permission_idx": "CREATE INDEX role_permission_changes_role_permission_idx ON role_permission_changes USING btree (\"roleId\", \"permissionId\", \"createdAt\")"
+      },
+      "constraints": {
+        "role_permission_changes_chk": "c:CHECK (((((operation = 'GRANT'::text) AND (\"previousState\" = 'ABSENT'::text) AND (\"newState\" = 'GRANTED'::text)) OR ((operation = 'REVOKE'::text) AND (\"previousState\" = 'GRANTED'::text) AND (\"newState\" = 'ABSENT'::text))) AND (source = ANY (ARRAY['FRESH_INSTALL'::text, 'ROLE_INIT'::text, 'ROLE_CREATE'::text, 'ROLES_UI'::text, 'CHANGE_SET'::text, 'ROLE_HARD_DELETE'::text])) AND (scope = 'GLOBAL_ROLE'::text) AND ((length(\"roleName\") >= 1) AND (length(\"roleName\") <= 200)) AND ((length(\"permissionName\") >= 1) AND (length(\"permissionName\") <= 200)) AND ((source <> 'CHANGE_SET'::text) OR ((\"approvalRef\" IS NOT NULL) AND (\"changeSetId\" IS NOT NULL) AND (\"changeSetChecksum\" ~ '^[0-9a-f]{64}$'::text) AND (\"releaseSha\" ~ '^[0-9a-f]{40}$'::text))) AND ((\"approvalRef\" IS NULL) OR ((length(\"approvalRef\") >= 1) AND (length(\"approvalRef\") <= 200))) AND ((\"changeSetId\" IS NULL) OR ((length(\"changeSetId\") >= 1) AND (length(\"changeSetId\") <= 200)))))",
+        "role_permission_changes_pkey": "p:PRIMARY KEY (id)"
+      }
+    }
+  },
+  "indexes": {
+    "role_permission_changes_role_permission_idx": "role_permission_changes:CREATE INDEX role_permission_changes_role_permission_idx ON role_permission_changes USING btree (\"roleId\", \"permissionId\", \"createdAt\")",
+    "role_permission_changes_changeSetId_idx": "role_permission_changes:CREATE INDEX \"role_permission_changes_changeSetId_idx\" ON role_permission_changes USING btree (\"changeSetId\")"
+  },
+  "constraints": {
+    "role_permission_changes.role_permission_changes_chk": [
+      "role_permission_changes:c:CHECK (((((operation = 'GRANT'::text) AND (\"previousState\" = 'ABSENT'::text) AND (\"newState\" = 'GRANTED'::text)) OR ((operation = 'REVOKE'::text) AND (\"previousState\" = 'GRANTED'::text) AND (\"newState\" = 'ABSENT'::text))) AND (source = ANY (ARRAY['FRESH_INSTALL'::text, 'ROLE_INIT'::text, 'ROLE_CREATE'::text, 'ROLES_UI'::text, 'CHANGE_SET'::text, 'ROLE_HARD_DELETE'::text])) AND (scope = 'GLOBAL_ROLE'::text) AND ((length(\"roleName\") >= 1) AND (length(\"roleName\") <= 200)) AND ((length(\"permissionName\") >= 1) AND (length(\"permissionName\") <= 200)) AND ((source <> 'CHANGE_SET'::text) OR ((\"approvalRef\" IS NOT NULL) AND (\"changeSetId\" IS NOT NULL) AND (\"changeSetChecksum\" ~ '^[0-9a-f]{64}$'::text) AND (\"releaseSha\" ~ '^[0-9a-f]{40}$'::text))) AND ((\"approvalRef\" IS NULL) OR ((length(\"approvalRef\") >= 1) AND (length(\"approvalRef\") <= 200))) AND ((\"changeSetId\" IS NULL) OR ((length(\"changeSetId\") >= 1) AND (length(\"changeSetId\") <= 200)))))"
+    ]
+  },
+  "enums": {}
+}

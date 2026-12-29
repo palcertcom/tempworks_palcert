@@ -1,4 +1,5 @@
 import { Link, Navigate } from 'react-router';
+import { useNavigationOrigin } from '../hooks/useNavigationContext';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,13 +11,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
-import { dashboardApi, getCurrentUser } from '../services/api';
+import { dashboardApi, documentsApi, getCurrentUser } from '../services/api';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTenantSyncVersion } from '../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../components/ui/tenant-filter-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { enumLabel } from '../../i18n/enumLabel';
 import { formatDate } from '../../i18n/formatters';
+import { ProtectedImage } from '../components/ui/protected-image';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1').replace('/api/v1', '');
 
@@ -126,6 +129,8 @@ function firstAccessibleRoute(canView: (mod: string) => boolean): string | null 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function Dashboard() {
+  // Phase 2 (TW-003, BD-18): document links carry an opaque return context.
+  const docNav = useNavigationOrigin();
   const { t } = useTranslation('dashboard');
   const { t: tc } = useTranslation('common');
   const activityLabel = useActivityLabel();
@@ -175,14 +180,41 @@ export function Dashboard() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [tenantVersion, tenant.tenantFilter]);
 
+  // Phase 3 (TW-007, approved decision 1.1) — the document counters come
+  // from the document endpoint with their own, explicitly labelled scope:
+  // a member of several tenants sees them over every tenant in which it may
+  // read documents (each tenant's permission evaluated by the server) and
+  // may narrow to one tenant; a platform SUPER user's tenant selection
+  // drives them. Shown only with document-read permission.
+  const canDocs = canView('documents');
+  // Opens on the active tenant (like Documents & Compliance and the other
+  // dashboard figures); "All authorized tenants" is an explicit choice.
+  const docTenant = useSuperUserTenantFilter({ aggregate: true, defaultAll: false });
+  const [docData, setDocData] = useState<any>(null);
+  const [docLoading, setDocLoading] = useState(true);
+  const docParams = (): Record<string, any> =>
+    tenant.isPlatformSuper ? tenant.applyToParams({}) : docTenant.applyToParams({});
+  const loadDocs = async () => {
+    if (!canDocs) { setDocData(null); setDocLoading(false); return; }
+    setDocLoading(true);
+    try {
+      setDocData(await documentsApi.counters(docParams()));
+    } catch {
+      setDocData(null);
+    } finally {
+      setDocLoading(false);
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { loadDocs(); }, [tenantVersion, tenant.tenantFilter, docTenant.tenantFilter, canDocs]);
+
   // ── Derived values ─────────────────────────────────────────────────────────
 
   const employees      = data?.employees   ?? {};
   const applicants     = data?.applicants  ?? {};
-  const documents      = data?.documents   ?? {};
   const workflow       = data?.pipeline    ?? {};
   const recentEmps     = data?.recentEmployees   ?? [];
-  const expiredDocs    = data?.expiredDocuments  ?? [];
+  const expiredDocs: any[] = docData?.expiredDocuments ?? [];
   const recentActivity = data?.recentActivity    ?? [];
 
   const totalEmp       = employees.total        ?? 0;
@@ -193,8 +225,38 @@ export function Dashboard() {
   const totalApps      = applicants.total        ?? 0;
   const appByStatus: { status: string; count: number }[] = applicants.byStatus ?? [];
 
-  const expiringSoon        = documents.expiringSoon          ?? 0;
-  const expiredUnrenewed    = documents.expiredUnrenewedCount ?? 0;
+  const expiringSoon        = docData?.counters?.expiringSoon ?? 0;
+  const expiredUnrenewed    = docData?.counters?.expired      ?? 0;
+  // Phase 3 (TW-007): a card opens Documents & Compliance with exactly the
+  // scope the counters were computed for (the same parameters the counter
+  // request carried: tenantScope=all or tenantId) and the counted status.
+  const docListLink = (status?: string) => {
+    const q = new URLSearchParams();
+    if (status) q.set('status', status);
+    for (const [k, v] of Object.entries(docParams())) if (v) q.set(k, String(v));
+    const qs = q.toString();
+    return `/dashboard/documents-compliance${qs ? `?${qs}` : ''}`;
+  };
+
+  // Scope labels: document counters vs. the rest of the dashboard.
+  const membershipName = (id?: string | null) =>
+    (currentUser?.memberships ?? []).find((m: any) => m.tenantId === id)?.name ?? null;
+  const activeTenantName =
+    (tenant.isPlatformSuper && tenant.tenantFilter ? tenant.tenantNameById[tenant.tenantFilter] : null)
+    ?? membershipName((currentUser as any)?.activeTenantId)
+    ?? membershipName((currentUser as any)?.primaryTenantId)
+    ?? null;
+  const docScope = docData?.scope as { mode: string; tenants: Array<{ id: string; name: string }> } | undefined;
+  const docScopeLabel = !docScope ? '' :
+    docScope.mode === 'ALL_AUTHORIZED' ? t('scope.documentsAll', { count: docScope.tenants.length, names: docScope.tenants.map((x) => x.name).join(', ') })
+    : docScope.mode === 'PLATFORM_ALL' ? t('scope.documentsPlatformAll')
+    : docScope.mode === 'SELECTED' && docScope.tenants[0]?.id && docScope.tenants[0].id === ((currentUser as any)?.activeTenantId ?? (currentUser as any)?.primaryTenantId)
+      ? t('scope.documentsActive', { name: docScope.tenants[0].name })
+    : docScope.mode === 'SELECTED' ? t('scope.documentsSelected', { name: docScope.tenants[0]?.name ?? '—' })
+    : t('scope.documentsActive', { name: docScope.tenants[0]?.name ?? activeTenantName ?? '—' });
+  const otherScopeLabel = tenant.isPlatformSuper && !tenant.tenantFilter
+    ? t('scope.otherPlatformAll')
+    : t('scope.otherActive', { name: activeTenantName ?? '—' });
 
   const workflowStages: any[]    = workflow.stages           ?? [];
   const avgDays:         number | null = workflow.avgProcessingDays ?? null;
@@ -248,7 +310,20 @@ export function Dashboard() {
               options={tenant.tenantOptions}
             />
           )}
-          <Button variant="outline" size="sm" onClick={() => load(true)} disabled={refreshing}>
+          {canDocs && docTenant.canAggregate && (
+            <Select value={docTenant.tenantFilter || '__all__'} onValueChange={(v) => docTenant.setTenantFilter(v === '__all__' ? '' : v)}>
+              <SelectTrigger className="w-56" aria-label={t('scope.documentScopeLabel')} data-testid="dashboard-doc-scope">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">{t('scope.allAuthorizedOption')}</SelectItem>
+                {docTenant.tenantOptions.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button variant="outline" size="sm" onClick={() => { load(true); loadDocs(); }} disabled={refreshing}>
             <RefreshCw className={`w-4 h-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             {t('refresh')}
           </Button>
@@ -261,10 +336,16 @@ export function Dashboard() {
         </div>
       )}
 
+      {/* Phase 3 (TW-007): the populations the cards are computed for. */}
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground" data-testid="dashboard-scope">
+        <span data-testid="dashboard-other-scope">{otherScopeLabel}</span>
+        {canDocs && docScopeLabel && <span data-testid="dashboard-doc-scope-label">{docScopeLabel}</span>}
+      </div>
+
       {/* ── Widget Row 1: Summary KPI Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* 1. Total Employees */}
-        <Link to="/dashboard/employees" className="group">
+        <Link to="/dashboard/employees?status=ALL" className="group">
           <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.totalEmployees')}</CardTitle>
@@ -325,15 +406,16 @@ export function Dashboard() {
           </Card>
         </Link>
 
+        {canDocs && (<>
         {/* 4. Expired Documents — already past expiry. */}
-        <Link to="/dashboard/documents-compliance?status=EXPIRED" className="group">
+        <Link to={docListLink('EXPIRED')} className="group">
           <Card className={`hover:shadow-md transition-shadow cursor-pointer h-full ${expiredUnrenewed > 0 ? 'border-red-300' : ''}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.expiredDocuments')}</CardTitle>
               <AlertTriangle className={`w-4 h-4 ${expiredUnrenewed > 0 ? 'text-red-500' : 'text-muted-foreground'}`} />
             </CardHeader>
             <CardContent>
-              {loading
+              {docLoading
                 ? <Skeleton />
                 : <div className={`text-3xl font-bold ${expiredUnrenewed > 0 ? 'text-red-600' : 'text-[#0F172A]'}`}>{expiredUnrenewed}</div>
               }
@@ -348,14 +430,14 @@ export function Dashboard() {
         </Link>
 
         {/* 5. Expiring Soon — expiryDate within 60 days. */}
-        <Link to="/dashboard/documents-compliance?status=EXPIRING_SOON" className="group">
+        <Link to={docListLink('EXPIRING_SOON')} className="group">
           <Card className={`hover:shadow-md transition-shadow cursor-pointer h-full ${expiringSoon > 0 ? 'border-amber-300' : ''}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.expiringDocuments')}</CardTitle>
               <AlertTriangle className={`w-4 h-4 ${expiringSoon > 0 ? 'text-amber-500' : 'text-muted-foreground'}`} />
             </CardHeader>
             <CardContent>
-              {loading
+              {docLoading
                 ? <Skeleton />
                 : <div className={`text-3xl font-bold ${expiringSoon > 0 ? 'text-amber-600' : 'text-[#0F172A]'}`}>{expiringSoon}</div>
               }
@@ -368,6 +450,7 @@ export function Dashboard() {
             </CardContent>
           </Card>
         </Link>
+        </>)}
       </div>
 
       {/* ── Widget Row 2: Applicants Overview ── */}
@@ -538,16 +621,17 @@ export function Dashboard() {
                       <div className="flex items-center justify-between p-3 rounded-lg hover:bg-[#F8FAFC] transition-colors">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full overflow-hidden bg-blue-100 flex items-center justify-center shrink-0">
-                            {emp.photoUrl
-                              ? <img
-                                  src={emp.photoUrl?.startsWith('http') ? emp.photoUrl : `${API_BASE}${emp.photoUrl}`}
-                                  alt={emp.firstName}
-                                  className="w-full h-full object-cover"
-                                />
-                              : <span className="text-blue-600 text-sm font-semibold">
+                            <ProtectedImage
+                              imageRef={{ kind: 'employee', id: emp.id }}
+                              has={!!(emp.hasPhoto ?? emp.photoUrl)}
+                              alt={emp.firstName}
+                              className="w-full h-full object-cover"
+                              fallback={(
+                                <span className="text-blue-600 text-sm font-semibold">
                                   {emp.firstName?.[0]}{emp.lastName?.[0]}
                                 </span>
-                            }
+                              )}
+                            />
                           </div>
                           <div>
                             <p className="text-sm font-medium text-[#0F172A]">
@@ -573,6 +657,7 @@ export function Dashboard() {
         </Card>
 
         {/* 8. Expired Documents (not yet renewed) */}
+        {canDocs && (
         <Card className={expiredUnrenewed > 0 ? 'border-red-200' : ''}>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -582,16 +667,16 @@ export function Dashboard() {
                   {t('expiredDocuments.title')}
                 </CardTitle>
                 <CardDescription>
-                  {loading ? t('expiredDocuments.subtitleLoading') : t('expiredDocuments.subtitleCount', { count: expiredUnrenewed })}
+                  {docLoading ? t('expiredDocuments.subtitleLoading') : t('expiredDocuments.subtitleCount', { count: expiredUnrenewed })}
                 </CardDescription>
               </div>
               <Button asChild variant="ghost" size="sm">
-                <Link to="/dashboard/documents-compliance">{t('expiredDocuments.viewAll')} <ChevronRight className="w-3 h-3 ms-1 rtl:rotate-180" /></Link>
+                <Link to={docListLink('EXPIRED')}>{t('expiredDocuments.viewAll')} <ChevronRight className="w-3 h-3 ms-1 rtl:rotate-180" /></Link>
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            {loading
+            {docLoading
               ? <div className="space-y-3">
                   {[1,2,3].map(i => <div key={i} className="h-14 bg-muted animate-pulse rounded" />)}
                 </div>
@@ -604,7 +689,7 @@ export function Dashboard() {
                     const expDate  = doc.expiryDate ? new Date(doc.expiryDate) : null;
                     const daysAgo  = expDate ? Math.floor((Date.now() - expDate.getTime()) / 86400000) : null;
                     return (
-                      <Link key={doc.id} to={`/dashboard/documents/${doc.id}`}>
+                      <Link key={doc.id} to={`/dashboard/documents/${doc.id}${docNav.suffix}`}>
                         <div className="flex items-center justify-between p-3 rounded-lg hover:bg-red-50 transition-colors">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-[#0F172A] truncate">{doc.name}</p>
@@ -628,13 +713,14 @@ export function Dashboard() {
                   {expiredUnrenewed > 5 && (
                     <p className="text-xs text-muted-foreground text-center pt-1">
                       {t('expiredDocuments.more', { count: expiredUnrenewed - 5 })}{' '}
-                      <Link to="/dashboard/documents-compliance" className="underline">{t('expiredDocuments.moreLink')}</Link>
+                      <Link to={docListLink('EXPIRED')} className="underline">{t('expiredDocuments.moreLink')}</Link>
                     </p>
                   )}
                 </div>
             }
           </CardContent>
         </Card>
+        )}
       </div>
 
       {/* ── Widget Row 5: Quick Actions ── */}

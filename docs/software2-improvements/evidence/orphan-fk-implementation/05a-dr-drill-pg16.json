@@ -1,0 +1,265 @@
+{
+  "startedAt": "2026-12-13T19:47:07.287Z",
+  "checks": [
+    {
+      "id": "C10",
+      "title": "backup archive is not publicly exposed",
+      "outcome": "PASS",
+      "evidence": {
+        "localArchiveMode": "600",
+        "backupDirMode": "700",
+        "offsiteAnonymousGet": 403,
+        "offsiteAcl": "private",
+        "offsiteChecksumVerified": true
+      }
+    },
+    {
+      "id": "C1",
+      "title": "database rows and relationships preserved (unvalidated foreign keys: exactly the source's, approved exceptions only, records intact)",
+      "outcome": "PASS",
+      "evidence": {
+        "tablesCompared": 100,
+        "tablesDiffering": [],
+        "foreignKeys": {
+          "source": "142/0",
+          "restored": "142/0"
+        },
+        "pendingValidation": {
+          "count": 0,
+          "constraints": [],
+          "recordsIdentical": true
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "title": "file bytes and checksums preserved",
+      "outcome": "PASS",
+      "evidence": {
+        "objects": 5,
+        "restored": 5,
+        "differing": []
+      }
+    },
+    {
+      "id": "C3",
+      "title": "anonymous access to restored confidential documents denied",
+      "outcome": "PASS",
+      "evidence": {
+        "confidential": [
+          {
+            "key": "documents/EMPLOYEE/<uuid>/Passport/c6823d49-2eb9-4fe9-a01e-f3a31568f0e1.pdf",
+            "anonymous": 403,
+            "acl": "private"
+          },
+          {
+            "key": "documents/drill-historical-public-ab10cc9c.pdf",
+            "anonymous": 403,
+            "acl": "private"
+          }
+        ]
+      }
+    },
+    {
+      "id": "C4",
+      "title": "anonymous access to restored personal images denied",
+      "outcome": "PASS",
+      "evidence": {
+        "key": "users/<uuid>/avatars/<uuid>.png",
+        "anonymous": 403,
+        "acl": "private"
+      }
+    },
+    {
+      "id": "C7",
+      "title": "approved public logo remains anonymously accessible",
+      "outcome": "PASS",
+      "evidence": {
+        "key": "tenants/<uuid>/branding/<uuid>.png",
+        "anonymous": 200,
+        "acl": "public"
+      }
+    },
+    {
+      "id": "C8",
+      "title": "unknown object restored privately; historical public confidential object restored private",
+      "outcome": "PASS",
+      "evidence": {
+        "unknown": {
+          "anonymous": 403,
+          "acl": "private"
+        },
+        "historicalPublicConfidential": {
+          "sourceAnonymousBefore": 200,
+          "restoredAnonymous": 403,
+          "restoredAcl": "private"
+        }
+      }
+    },
+    {
+      "id": "C5",
+      "title": "authorized protected-file retrieval succeeds",
+      "outcome": "PASS",
+      "evidence": {
+        "document": {
+          "status": 200,
+          "bytesMatch": true
+        },
+        "avatar": {
+          "status": 200,
+          "bytesMatch": true
+        }
+      }
+    },
+    {
+      "id": "C6",
+      "title": "cross-tenant retrieval denied",
+      "outcome": "PASS",
+      "evidence": {
+        "tenantBDocument": 404,
+        "tenantBAvatar": 404,
+        "anonymousApi": 401,
+        "bytesOrLocatorInDenials": false
+      }
+    },
+    {
+      "id": "C11",
+      "title": "authorization state preserved: customized grants, revocations, D-07 history and memberships survive backup, restore and restored-application start-up",
+      "outcome": "PASS",
+      "evidence": {
+        "role": "Read Only",
+        "revokedDefaultGrant": "agencies:read",
+        "customGrant": "attendance:lock",
+        "tablesCompared": [
+          "permissions",
+          "roles",
+          "role_permissions",
+          "role_permission_changes",
+          "tenant_memberships",
+          "membership_roles",
+          "agency_memberships",
+          "membership_permission_overrides",
+          "agency_permission_overrides",
+          "agency_user_permissions"
+        ],
+        "tablesDiffering": [],
+        "rowCounts": {
+          "permissions": 108,
+          "roles": 10,
+          "role_permissions": 270,
+          "role_permission_changes": 265,
+          "tenant_memberships": 34,
+          "membership_roles": 7,
+          "agency_memberships": 0,
+          "membership_permission_overrides": 0,
+          "agency_permission_overrides": 0,
+          "agency_user_permissions": 0
+        },
+        "sourceAfterBoot": {
+          "customPresent": true,
+          "revokedAbsent": true
+        },
+        "restoredAfterBoot": {
+          "customPresent": true,
+          "revokedAbsent": true,
+          "historyRows": 2
+        },
+        "effectivePermissionsApi": {
+          "status": 200,
+          "customPresent": true,
+          "revokedAbsent": true
+        }
+      }
+    },
+    {
+      "id": "C9",
+      "title": "restore failure is not reported as success; ambiguous or unsafe restores refused",
+      "outcome": "PASS",
+      "evidence": {
+        "injectedObjectFault": {
+          "exit": 1,
+          "reportedOk": false,
+          "message": "object-storage restore FAILED (database restored, objects incomplete — re-run the restore): [spaces-sync] object restore FAILED at 5/5 (users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/73181ea5-616d-4aa8-9dea-7e1a0810a"
+        },
+        "noTargetBucket": {
+          "exit": 1,
+          "databaseCreated": false
+        },
+        "targetMismatch": {
+          "exit": 1
+        },
+        "nonLoopbackEndpointInLocalMode": {
+          "exit": 1
+        },
+        "unsafeArchive": {
+          "exit": 1,
+          "fileEscaped": false
+        }
+      }
+    }
+  ],
+  "control": {
+    "description": "pre-Phase-7A spaces-sync.mjs upload (commit eff19b7) on the same package",
+    "confidentialAnonymousGet": 200,
+    "detectsRR01": true
+  },
+  "steps": [
+    "work dir <tmp>/tw-secure-restore-GbKyz2",
+    "throwaway PostgreSQL on 127.0.0.1:42531",
+    "fresh synthetic security fixture built for the drill (under the fixture lock)",
+    "source database = copy of the synthetic security fixture",
+    "C11 setup: Read Only — revoked agencies:read, custom grant attendance:lock (with D-07 history rows)",
+    "ACL-enforcing S3 simulator on http://127.0.0.1:37149",
+    "backup archive <work>/backups/tempworks-dr_2026-12-13T19-47-36Z_7b452d89.tar.gz",
+    "restore OK (recovery bucket had 0 objects before)"
+  ],
+  "notes": [
+    "source copy: 3 fixture document row(s) with deliberately dangling file references removed before the backup",
+    "before backup, the historical confidential object is anonymously readable in the SOURCE bucket: HTTP 200 (simulated pre-Phase-1 history)"
+  ],
+  "authorizationCustomization": {
+    "role": "Read Only",
+    "revokedDefaultGrant": "agencies:read",
+    "customGrant": "attendance:lock",
+    "historyRows": 2
+  },
+  "objects": {
+    "total": 5,
+    "confidential": "documents/EMPLOYEE/02dd8f48-16a4-49f9-8df1-3f73b139aa5c/Passport/c6823d49-2eb9-4fe9-a01e-f3a31568f0e1.pdf",
+    "personalImage": "users/840cdbc6-e390-481d-8db9-61ee90b94227/avatars/73181ea5-616d-4aa8-9dea-7e1a0810ad6c.png",
+    "publicAsset": "tenants/44e77844-f555-459c-ab2c-8b0ae804d072/branding/44ab6731-1f85-472c-9556-0c99db8af72f.png",
+    "unknown": "misc/drill-unknown-object.bin",
+    "historicalPublicConfidential": "documents/drill-historical-public-ab10cc9c.pdf"
+  },
+  "backup": {
+    "exit": 0,
+    "recoverability": "COMPLETE",
+    "referenced": 79,
+    "missingReferences": 0,
+    "missingSample": [],
+    "capturedObjects": 5
+  },
+  "restoreLogTail": [
+    "✓ dump is a readable custom-format archive (742 TOC entries, 202 table defs)",
+    "✓ integrity: every component and file matches its checksum",
+    "✓ recoverability COMPLETE: all DB-referenced files and database prerequisites captured",
+    "✓ prerequisites met on target: required roles, extensions",
+    "     [spaces-sync] restored 5/5 object(s) to rec-uploads with class ACLs (confidential 3, personal-image 1, public-asset 1)",
+    "remapping storage URLs: http://127.0.0.1:37149/src-uploads/… → http://127.0.0.1:37149/rec-uploads/…",
+    "     NOTICE:  storage URL remap: 5 row(s) updated",
+    "✓ storage URL remap complete — no document references the old storage.",
+    "✓ catalog reconstructed: package registered as COMPLETED + VERIFIED + RESTORE-TESTED.",
+    "✓ all 101 tables present after restore",
+    "✓ database owned by postgres; it can create objects in schema public (future migrations work)",
+    "RESTORE OK — database + uploads restored and verified on target."
+  ],
+  "egressAttempts": 0,
+  "finishedAt": "2026-12-13T19:48:20.816Z",
+  "summary": {
+    "checks": 11,
+    "pass": 11,
+    "fail": 0,
+    "error": false,
+    "controlDetectsRR01": true
+  }
+}

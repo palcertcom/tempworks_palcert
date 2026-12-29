@@ -1,0 +1,16 @@
+PASS BR-EMP-01 — default Active; ACTIVE/ON_LEAVE/ONBOARDING/PENDING/TERMINATED/All shown, INACTIVE/SUSPENDED hidden ({"initial":"Active","options":["All Statuses","Active","On Leave","Onboarding","Pending","Terminated"]})
+PASS BR-EMP-02 — search "  ea1    SECFIXSON " finds EA1 Secfixson only; Total KPI = 1 ({"rows":1,"total":"1","first":"ESEA1 Secfixson—e_a1@secfix.test+000 000"})
+PASS BR-EMP-03 — status All → Reset/Clear → Active ({"changed":"All Statuses","after":"Active","hasReset":1})
+PASS BR-DOC-01 — every row belongs to EA1 Secfixson; at least one row ({"rows":15})
+PASS BR-DOC-02 — options contain Applicant and Candidate; candidate filter lists only candidate-owned documents ({"options":["All Entities","Applicant","Candidate","Employee"],"rows":1})
+PASS BR-NAV-01 — URL holds only ?from=<24 hex>; after refresh Back returns to D&C with the search restored ({"token":24,"restored":"EA1 Secfixson","back":"/dashboard/documents-compliance"})
+PASS BR-NAV-02 — no link points outside the application ({"links":23})
+PASS BR-EDIT-01 — two-column layout with an inline blob preview and no file input ({"grid":1,"frames":1,"fileInputs":0})
+PASS BR-EDIT-02 — collapsed by default (no preview loaded); expands on tap ({"before":"false","after":"true","framesBefore":0,"framesAfter":1})
+PASS BR-VERIFY-01 — verify response 2xx, owner shown; dialog requires a reason; document back to PENDING with the same owner ({"verify":201,"ownerShown":1,"dialogShown":true,"status":"PENDING"})
+PASS BR-EMERG-01 — no "Emergency" text on the public form ({})
+PASS BR-EMERG-02 — dialog marks the emergency contact as required, explains what is missing and blocks confirmation ({"disabled":true})
+PASS BR-NAV-03 — the document opened from the profile; Back lands on the profile with ?tab=documents ({"onDoc":true,"backHref":"/dashboard/employees/<id>?tab=documents","landed":"/dashboard/employees/<id>?tab=documents"})
+PASS BR-NAV-04 — contexts stored before logout are gone after it; the old token falls back to the default list with no restored search ({"loggedOut":true,"before":4,"afterLogout":0,"restored":""})
+
+14 / 14 PASS

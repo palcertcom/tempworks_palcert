@@ -1,0 +1,15 @@
+{
+  "profile": "B",
+  "catalogSha256": "219636bdb00fbd1c4e92ffcf1be1765ac5c1eba1043bbc0fa5f1eaf89ca015ff",
+  "catalogMatrix": "D02_FINAL_2026_12_06",
+  "approvedDefaultsSha256": "1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7",
+  "approvedDefaultGrants": 263,
+  "persistedBuiltInSha256": "1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7",
+  "persistedBuiltInGrants": 263,
+  "explicitGrants": {},
+  "equalsApprovedDefaults": true,
+  "documentedTestRoles": [
+    "SECFIX Attendance Clerk",
+    "SECFIX Employee Reader"
+  ]
+}

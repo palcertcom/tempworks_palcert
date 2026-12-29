@@ -28,6 +28,7 @@ import { FeatureFlagsService } from '../../../src/saas/feature-flags/feature-fla
 import { EmployeesService } from '../../../src/employees/employees.service';
 import { StorageService } from '../../../src/common/storage/storage.service';
 import { TenantContext, withRequestContext, newRequestId } from '../../../src/saas/context/als';
+import { harnessDocumentCaller } from '../harness-document-caller';
 
 autoLoadEnv(__filename);
 
@@ -147,8 +148,8 @@ async function main(): Promise<void> {
     const svc = makeService(prisma, pilot);
     try {
       const ctx = () => TenantContext.attach({ id: tA, slug: 'a', name: 'A', status: 'ACTIVE', region: 'eu' });
-      let dThrew = false; try { await withRequestContext({ requestId: newRequestId() }, async () => { ctx(); await svc.getDocuments(TENANT_B_EMP); }); } catch { dThrew = true; }
-      let cThrew = false; try { await withRequestContext({ requestId: newRequestId() }, async () => { ctx(); await svc.getCompliance(TENANT_B_EMP); }); } catch { cThrew = true; }
+      let dThrew = false; try { await withRequestContext({ requestId: newRequestId() }, async () => { ctx(); await svc.getDocuments(TENANT_B_EMP, undefined, undefined, harnessDocumentCaller()); }); } catch { dThrew = true; }
+      let cThrew = false; try { await withRequestContext({ requestId: newRequestId() }, async () => { ctx(); await svc.getCompliance(TENANT_B_EMP, undefined, harnessDocumentCaller()); }); } catch { cThrew = true; }
       let lThrew = false; try { await withRequestContext({ requestId: newRequestId() }, async () => { ctx(); await svc.listAgencyAccess(TENANT_B_EMP); }); } catch { lThrew = true; }
       out.push({ name: '5. getDocuments(tenantB-id) blocked at parent gate', ok: dThrew, detail: dThrew ? 'NotFound' : 'LEAK' });
       out.push({ name: '6. getCompliance(tenantB-id) blocked at parent gate', ok: cThrew, detail: cThrew ? 'NotFound' : 'LEAK' });

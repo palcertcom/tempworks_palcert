@@ -1,0 +1,91 @@
+{
+  "passed": 17,
+  "total": 17,
+  "cases": [
+    {
+      "name": "1. pilot off: no caller refused (nothing written); tenant A create stamped with owner tenant A",
+      "ok": true,
+      "detail": "noCaller=403:ATTENDANCE.CALLER_REQUIRED written=0; id=7193eccc tenantId=e56c5207"
+    },
+    {
+      "name": "2. pilot A create stamps tenantId = A",
+      "ok": true,
+      "detail": "tenantId=e56c5207"
+    },
+    {
+      "name": "3. pilot A create for tenant B employee raises NotFound",
+      "ok": true,
+      "detail": "tenantA=404:EMPLOYEE.NOT_FOUND noCaller=403:ATTENDANCE.CALLER_REQUIRED"
+    },
+    {
+      "name": "4. rejected create produces no row",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "name": "5. tenant A update on tenant A row succeeds",
+      "ok": true,
+      "detail": "status=ABSENT"
+    },
+    {
+      "name": "6. tenant A update on tenant B row rejected",
+      "ok": true,
+      "detail": "tenantA=404:NotFoundException noCaller=404:NotFoundException"
+    },
+    {
+      "name": "7. tenant B row unchanged after rejected update",
+      "ok": true,
+      "detail": "status=PRESENT"
+    },
+    {
+      "name": "8. tenant A delete on tenant A row succeeds",
+      "ok": true,
+      "detail": "Attendance record deleted"
+    },
+    {
+      "name": "9. tenant A delete on tenant B row rejected",
+      "ok": true,
+      "detail": "tenantA=404:NotFoundException noCaller=404:NotFoundException"
+    },
+    {
+      "name": "10. tenant B row unchanged after rejected delete",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "11. bulkApply tenant A creates rows tagged tenant A",
+      "ok": true,
+      "detail": "created=2 tagged=2"
+    },
+    {
+      "name": "12. bulkApply tenant B emp rejected; no rows",
+      "ok": true,
+      "detail": "tenantA=404:EMPLOYEE.NOT_FOUND noCaller=403:ATTENDANCE.CALLER_REQUIRED count=0"
+    },
+    {
+      "name": "13. NULL-tenant legacy row not mutated under pilot",
+      "ok": true,
+      "detail": "tenantA=404:NotFoundException noCaller=404:NotFoundException status=PRESENT tenantId=null"
+    },
+    {
+      "name": "14. concurrent ALS frames stamp correct tenantId",
+      "ok": true,
+      "detail": "A=e56c5207 B=2963fe5b"
+    },
+    {
+      "name": "15. audit row tenant A mutation carries tenantId=A (audit pilot ON)",
+      "ok": true,
+      "detail": "tenantId=e56c5207"
+    },
+    {
+      "name": "16. rejected tenant B mutation does not emit audit row",
+      "ok": true,
+      "detail": "tenantA=404:NotFoundException noCaller=404:NotFoundException before=0 after=0"
+    },
+    {
+      "name": "17. exportExcel under tenant A refuses tenant B employee",
+      "ok": true,
+      "detail": "BadRequest"
+    }
+  ]
+}

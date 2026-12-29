@@ -1,0 +1,191 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { ForbiddenException } from '@nestjs/common';
+import type { Actor } from './access';
+
+// A model delegate is not authority to mutate it. The payroll and finance services
+// currently use ORM mutations; the other reviewed writers use parameterized
+// SQL inside AoAccess. A payroll ticket is consumed by exactly one operation.
+type Action = 'attendance:delete' | 'attendance:update' | 'attendance:create';
+type Payroll = {
+  user: Actor;
+  permission: Action;
+  record?: string;
+  document?: string;
+  ticket?: { employee: string; year: number; month: number };
+};
+export const request = new AsyncLocalStorage<Payroll>();
+const rawScope = new AsyncLocalStorage<boolean>();
+export const inAuthorizedWrite = <T>(work: () => Promise<T>) => rawScope.run(true, work);
+const reject = (): never => {
+  throw new ForbiddenException('AO_WRITE_NOT_ADMITTED');
+};
+function allowRaw(rawTables: Set<string>, operation: string, args: any) {
+  if (!['$queryRaw', '$executeRaw'].includes(operation)) reject();
+  const fragment = Array.isArray(args) ? args[0] : args;
+  const sql = (typeof fragment === 'string' ? fragment : (fragment?.sql ?? fragment?.text ?? '')).trim();
+  if (!sql || sql.includes(';')) reject();
+  if (/^SELECT\s/i.test(sql)) return;
+  const command = /^(INSERT INTO|DELETE FROM|UPDATE)\s+"?([a-z_]+)"?(?:\s|\()/.exec(sql);
+  if (!rawScope.getStore() || !command || !rawTables.has(command[1] + ' ' + command[2])) reject();
+}
+
+export const financeScope = new AsyncLocalStorage<{
+  actor: string;
+  tenant: string;
+  ids: string[];
+  batch?: string;
+}>();
+function allowModel(model: string, op: string, a: any) {
+  if (
+    [
+      'findMany',
+      'findFirst',
+      'findFirstOrThrow',
+      'findUnique',
+      'findUniqueOrThrow',
+      'count',
+      'aggregate',
+      'groupBy',
+    ].includes(op)
+  )
+    return;
+  const finance = financeScope.getStore();
+  if (finance && rawScope.getStore()) {
+    const rows = Array.isArray(a.data) ? a.data : [a.data];
+    if (!rows.length || !rows.every((r) => r?.tenantId === finance.tenant)) reject();
+    if (
+      model === 'FinancialBatch' &&
+      op === 'create' &&
+      !finance.batch &&
+      a.data.actorId === finance.actor &&
+      a.data.employeeCount === finance.ids.length
+    ) {
+      finance.batch = a.data.id;
+      return;
+    }
+    if (!finance.batch) reject();
+    if (
+      model === 'FinancialRecord' &&
+      op === 'createMany' &&
+      rows.length === finance.ids.length &&
+      rows.every(
+        (r, i) =>
+          r.batchId === finance.batch &&
+          r.entityType === 'EMPLOYEE' &&
+          r.entityId === finance.ids[i] &&
+          r.createdById === finance.actor,
+      )
+    )
+      return;
+    if (
+      model === 'AuditLog' &&
+      ['create', 'createMany'].includes(op) &&
+      rows.every(
+        (r) =>
+          r.userId === finance.actor &&
+          r.changes?.batchId === finance.batch &&
+          ['FINANCIAL_RECORD_CREATED', 'FINANCIAL_BATCH_COMMITTED'].includes(r.action),
+      )
+    )
+      return;
+    reject();
+  }
+  const ctx = request.getStore();
+  if (!ctx) reject();
+  const user = ctx.user;
+  if (
+    model === 'AuditLog' &&
+    op === 'create' &&
+    a.data.userId === user.id &&
+    /^ATTENDANCE_/.test(a.data.action)
+  ) {
+    if (a.data.tenantId && a.data.tenantId !== user.tenantId) reject();
+    a.data.tenantId = user.tenantId;
+    return;
+  }
+  const key = ctx.ticket;
+  delete ctx.ticket;
+  if (!key) reject();
+  if (
+    model === 'Document' &&
+    op === 'update' &&
+    ctx.document &&
+    a.where.id === ctx.document &&
+    ctx.permission === 'attendance:update' &&
+    a.data.deletedAt instanceof Date &&
+    a.data.deletedBy === user.id &&
+    Object.keys(a.data).length === 2
+  )
+    return;
+  if (model !== 'AttendanceRecord') reject();
+  const matches = (date: Date) =>
+    date instanceof Date && date.getUTCFullYear() === key.year && date.getUTCMonth() + 1 === key.month;
+  if (op === 'upsert' && ctx.permission === 'attendance:create') {
+    const pair = a.where.employeeId_date;
+    if (
+      !pair ||
+      pair.employeeId !== key.employee ||
+      !matches(pair.date) ||
+      a.create.employeeId !== key.employee ||
+      a.create.date?.getTime() !== pair.date.getTime() ||
+      a.create.createdById !== user.id ||
+      a.create.tenantId !== user.tenantId ||
+      a.update.updatedById !== user.id
+    )
+      reject();
+  } else if (op === 'updateMany' && ctx.permission === 'attendance:update') {
+    if (
+      !ctx.record ||
+      a.where.id !== ctx.record ||
+      a.where.employeeId !== key.employee ||
+      !matches(a.where.date) ||
+      a.data.updatedById !== user.id
+    )
+      reject();
+  } else if (op === 'deleteMany' && ctx.permission !== 'attendance:create') {
+    if (a.where.employeeId !== key.employee) reject();
+    if (ctx.record) {
+      if (a.where.id !== ctx.record) reject();
+    } else if (
+      ctx.permission !== 'attendance:delete' ||
+      a.where.date?.gte?.getTime() !== Date.UTC(key.year, key.month - 1, 1) ||
+      a.where.date?.lt?.getTime() !== Date.UTC(key.year, key.month, 1)
+    )
+      reject();
+    return;
+  } else reject();
+  const allowed = [
+    'status',
+    'checkIn',
+    'checkOut',
+    'breakIn',
+    'breakOut',
+    'interruptionIn',
+    'interruptionOut',
+    'interruptionStatus',
+    'workingHours',
+    'notes',
+    'updatedAt',
+    'updatedById',
+  ];
+  if (Object.keys(a.update ?? a.data).some((k) => !allowed.includes(k))) reject();
+  if (
+    a.create &&
+    Object.keys(a.create).some(
+      (k) => ![...allowed, 'id', 'employeeId', 'date', 'createdById', 'tenantId'].includes(k),
+    )
+  )
+    reject();
+}
+export function fenced(db: any, rawTables = new Set(['INSERT INTO profile_notes'])) {
+  return db.$extends({
+    name: 'ao-reviewed-writes',
+    query: {
+      $allOperations({ model, operation, args, query }: any) {
+        if (model) allowModel(model, operation, args);
+        else allowRaw(rawTables, operation, args);
+        return query(args);
+      },
+    },
+  });
+}

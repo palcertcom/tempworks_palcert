@@ -1,0 +1,9 @@
+{
+ "outcome": "REFUSED",
+ "refusal": {
+  "code": "INTERNAL_ERROR",
+  "detail": {
+   "message": "field name must not be null"
+  }
+ }
+}

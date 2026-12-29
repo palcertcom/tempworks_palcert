@@ -19,12 +19,17 @@ import { classifyRuntimeEnv, isStagingClassification } from '../saas/tenancy/env
  *     (NotificationsService.runAllChecksTenantAware throws via the
  *     framework's `MissingSafeEnvError`).
  *
- * Cron timing is UNCHANGED: every 6 hours, plus once at boot.
+ * Cron timing is UNCHANGED: every 6 hours, plus once at boot. Phase 6
+ * adds a one-minute reminder tick (note reminders only, no overlap).
  */
 @Injectable()
 export class NotificationsSchedulerService implements OnModuleInit {
   private readonly logger = new Logger('NotificationsScheduler');
   private intervalId: NodeJS.Timeout | null = null;
+  private reminderIntervalId: NodeJS.Timeout | null = null;
+  private reminderTickRunning = false;
+  /** Phase 6 (TW-019): note reminders carry a time of day — checked every minute. */
+  static readonly REMINDER_TICK_MS = 60_000;
 
   constructor(
     private readonly notificationsService: NotificationsService,
@@ -72,9 +77,29 @@ export class NotificationsSchedulerService implements OnModuleInit {
     }, sixHoursInMs);
 
     this.logger.log('Notifications scheduler started (every 6 hours)');
+
+    // Phase 6 (TW-019): the reminder tick. One run at a time: a tick that
+    // finds the previous one still running is skipped (no overlap; the
+    // scan itself is idempotent per reminder version in any case).
+    this.reminderIntervalId = setInterval(() => { void this.reminderTick(); }, NotificationsSchedulerService.REMINDER_TICK_MS);
+    this.reminderIntervalId.unref?.();
+  }
+
+  async reminderTick(): Promise<boolean> {
+    if (this.reminderTickRunning) return false;
+    this.reminderTickRunning = true;
+    try {
+      await this.notificationsService.runReminderChecks();
+    } catch (err: any) {
+      this.logger.error(`Failed to run reminder checks: ${err?.message ?? err}`);
+    } finally {
+      this.reminderTickRunning = false;
+    }
+    return true;
   }
 
   onModuleDestroy() {
+    if (this.reminderIntervalId) clearInterval(this.reminderIntervalId);
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.logger.log('Notifications scheduler stopped');

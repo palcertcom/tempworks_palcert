@@ -1,0 +1,148 @@
+{
+ "server": "18.3",
+ "source": "tw_local_r1st_x_main (reconciliation self-test X-5: R1 applied + 14 release migrations, six approved orphan sets)",
+ "results": [
+  {
+   "case": "accepted: six approved pending constraints, records intact",
+   "database": "tw_local_r1st_app_ok",
+   "expected": "start",
+   "ok": true,
+   "started": true,
+   "exitCode": null,
+   "api": {
+    "authMeWithoutToken": 401,
+    "employeesWithoutToken": 401
+   },
+   "schemaReadyLine": "[Nest] 21678  - 12/13/2026, 8:04:44 PM     LOG [SchemaReadiness] Schema ready: 27 migrations verified, 99 tables checked (read-only).",
+   "warningLines": 1,
+   "warningEvent": {
+    "event": "schema.validation-pending",
+    "count": 6,
+    "fullyValidated": false,
+    "constraints": [
+     {
+      "constraint": "attendance_records_employeeId_fkey",
+      "table": "attendance_records",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 152,
+      "liveRows": 152,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "candidate_workflow_assignments_candidateId_fkey",
+      "table": "candidate_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 4,
+      "liveRows": 4,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_stage_approvals_employeeId_fkey",
+      "table": "employee_stage_approvals",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 6,
+      "liveRows": 6,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employee_workflow_assignments_employeeId_fkey",
+      "table": "employee_workflow_assignments",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 3,
+      "liveRows": 3,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_documentId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     },
+     {
+      "constraint": "employment_contracts_employeeId_fkey",
+      "table": "employment_contracts",
+      "validated": false,
+      "approval": "F-1",
+      "recordedRows": 1,
+      "liveRows": 1,
+      "modifiableByCurrentRole": {
+       "constraintAndComment": true,
+       "auditRecord": true
+      }
+     }
+    ]
+   },
+   "refusalLines": [
+    "[Nest] 21678  - 12/13/2026, 8:04:44 PM     LOG [SchemaReadiness] Schema ready: 27 migrations verified, 99 tables checked (read-only).",
+    "[Nest] 21678  - 12/13/2026, 8:04:44 PM    WARN [SchemaReadiness] {\"event\":\"schema.validation-pending\",\"count\":6,\"fullyValidated\":false,\"constraints\":[{\"constraint\":\"attendance_records_employeeId_fkey\",\"table\":\"attendance_records\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":152,\"liveRows\":152,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}},{\"constraint\":\"candidate_workflow_assignments_candidateId_fkey\",\"table\":\"candidate_workflow_assignments\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":4,\"liveRows\":4,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}},{\"constraint\":\"employee_stage_approvals_employeeId_fkey\",\"table\":\"employee_stage_approvals\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":6,\"liveRows\":6,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}},{\"constraint\":\"employee_workflow_assignments_employeeId_fkey\",\"table\":\"employee_workflow_assignments\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":3,\"liveRows\":3,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}},{\"constraint\":\"employment_contracts_documentId_fkey\",\"table\":\"employment_contracts\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":1,\"liveRows\":1,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}},{\"constraint\":\"employment_contracts_employeeId_fkey\",\"table\":\"employment_contracts\",\"validated\":false,\"approval\":\"F-1\",\"recordedRows\":1,\"liveRows\":1,\"modifiableByCurrentRole\":{\"constraintAndComment\":true,\"auditRecord\":true}}]}"
+   ]
+  },
+  {
+   "case": "tampered exception record (constraint comment altered)",
+   "database": "tw_local_r1st_app_tamper",
+   "expected": "refuse",
+   "ok": true,
+   "started": false,
+   "exitCode": 1,
+   "api": null,
+   "schemaReadyLine": null,
+   "warningLines": 0,
+   "warningEvent": null,
+   "refusalLines": [
+    "[Nest] 21700  - 12/13/2026, 8:04:46 PM   ERROR [SchemaReadiness] Database schema is NOT ready for this release (1 problem(s)): CONSTRAINT_EXCEPTION_RECORD_INVALID (1): attendance_records.attendance_records_employeeId_fkey. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself."
+   ]
+  },
+  {
+   "case": "new orphan inserted with replica mode (bypasses the NOT VALID check)",
+   "database": "tw_local_r1st_app_neworphan",
+   "expected": "refuse",
+   "ok": true,
+   "started": false,
+   "exitCode": 1,
+   "api": null,
+   "schemaReadyLine": null,
+   "warningLines": 0,
+   "warningEvent": null,
+   "refusalLines": [
+    "[Nest] 21717  - 12/13/2026, 8:04:48 PM   ERROR [SchemaReadiness] Database schema is NOT ready for this release (1 problem(s)): CONSTRAINT_EXCEPTION_EXCEEDED (1): attendance_records.attendance_records_employeeId_fkey. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself."
+   ]
+  },
+  {
+   "case": "seventh unvalidated foreign key (not approved)",
+   "database": "tw_local_r1st_app_seventh",
+   "expected": "refuse",
+   "ok": true,
+   "started": false,
+   "exitCode": 1,
+   "api": null,
+   "schemaReadyLine": null,
+   "warningLines": 0,
+   "warningEvent": null,
+   "refusalLines": [
+    "[Nest] 21733  - 12/13/2026, 8:04:50 PM   ERROR [SchemaReadiness] Database schema is NOT ready for this release (1 problem(s)): CONSTRAINT_NOT_VALIDATED (1): employee_stage_approvals.employee_stage_approvals_stageId_fkey. The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself."
+   ]
+  }
+ ]
+}

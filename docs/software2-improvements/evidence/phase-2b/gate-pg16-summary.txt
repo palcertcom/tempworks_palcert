@@ -1,0 +1,70 @@
+Release gate gate-pg16: bash backend/scripts/ci/release-gate.sh all (GATE_EVIDENCE outside the repository; not committed)
+Commit under test: 3bfe50bdd40fe33ebfcf27cb7b965810a990af68
+PostgreSQL used by the disposable instance: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+Node v22.23.5; Chromium via the pre-installed Playwright
+GATE_EXIT=0
+
+Step exit codes and durations (steps.txt):
+  01-install exit=0 seconds=29
+  02-backend-tsc exit=0 seconds=19
+  03-backend-build exit=0 seconds=26
+  04-frontend-tsc exit=0 seconds=24
+  05-frontend-build exit=0 seconds=15
+  06-static-checks exit=0 seconds=4
+  07-mutation-body exit=0 seconds=1
+  08-selftests exit=0 seconds=10
+  09-security-suite exit=0 seconds=482
+  09b-security-suite-profile-b exit=0 seconds=74
+  10-legacy-harnesses exit=0 seconds=195
+  11-migrations exit=0 seconds=124
+  12-browser exit=0 seconds=1711
+  13-backup-restore exit=0 seconds=127
+  14-private-storage exit=0 seconds=0
+  15-dependency-audit exit=0 seconds=3
+  16-evidence exit=0 seconds=0
+
+Highlights:
+  static checks: 28 PASS, 0 FAIL
+  api-error localization check: 183 passed, 0 failed
+  mutation-body: mutation-body guard: 36 controllers, 180 @Body parameters on mutation routes — 114 class DTO, 19 single primitive field, 47 unvalidated (47 inventoried, 47 with a passing Phase 7A review)
+  selftests: [ok] manifest: 961 tests declared, 961 found in tests/; RBAC profile A executes 948
+  selftests: [ok] self-tests (pure): 187 pass, 0 fail
+  selftests: self-tests only: the pure set passed
+  security suite Profile A: manifest 948/948; {"PASS": 945, "XFAIL": 0, "FAIL": 0, "XPASS": 0, "SETUP_ERROR": 0, "INFRA_ERROR": 0, "OBSERVED": 3, "BLOCKED": 0}; OBSERVED = BD09-DOC-MISMATCH, BD09-DOC-NULL-TENANT, BD09-WF-ASSIGNMENT-MISMATCH
+     P2A tests: 34 PASS of 34; P2B tests: 14 PASS of 14
+  security suite Profile B: RBAC fixture profile B: 263 built-in grants, sha256 1d19d7e5fd6d10b7d8a4c4b5432021c597e531113c0642cd5dff253d077f6dd7, equals approved defaults: true
+  security suite Profile B: manifest: 98 declared / 98 executed / missing 0 / unexpected 0 / duplicates 0
+  security suite Profile B: PASS         98
+  security suite Profile B: FAIL         0
+  legacy harnesses: 22/22 passed
+  PASS | migrations | install + verify + status; re-install refused
+  PASS browser phase 2: 14 pass, 0 fail (exit 0)
+  PASS browser phase 3: 33 pass, 0 fail (exit 0)
+  PASS browser phase 4: 19 pass, 0 fail (exit 0)
+  PASS browser phase 5: 14 pass, 0 fail (exit 0)
+  PASS browser phase 6: 17 pass, 0 fail (exit 0)
+  PASS browser phase 7a: 5 pass, 0 fail (exit 0)
+  PASS browser phase 7a-rbac: 20 pass, 0 fail (exit 0)
+  backup/restore drill: {"checks":11,"pass":11,"fail":0,"error":false,"controlDetectsRR01":true}
+  private storage check: 5/5 PASS
+  dependency audit gate: OK (no undocumented advisory)
+
+The Phase 2B browser suite (--phases=2b) is not part of the gate's browser step (release configuration unchanged);
+it was run separately: evidence/phase-2b/phase2b-browser-result.txt.
+
+PostgreSQL 16 isolation (how this run was made to use 16 only):
+  The machine has PostgreSQL 16 and 18 installed side by side. The harness picks the highest version directory
+  under /usr/lib/postgresql. The gate therefore ran inside a private mount namespace
+  (unshare -m --propagation private) where /usr/lib/postgresql contained only the directory 16 (bind mount);
+  the host was not changed. The first line of the run's output lists that directory: "16".
+  Every disposable instance of the run (security suite A and B, legacy harnesses, migrations, backup/restore,
+  browser) could therefore only use PostgreSQL 16.15. Explicit markers: security-suite logs
+  "PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)"; reconciliation-r1.json "pg_dump (PostgreSQL) 16.15".
+  (Older "18.3" strings in the copied runner history are from earlier runs, not from this gate.)
+
+First PG16 attempt (same commit, recorded for completeness; superseded by this run):
+  Steps 01-10 exit 0 (security suite on PostgreSQL 16.15: Profile A 945 PASS / 0 FAIL / 3 OBSERVED),
+  then 11-migrations exit 1 after 0 s: "runuser: failed to execute /usr/lib/postgresql/18/bin/initdb:
+  No such file or directory". Cause: that attempt hid version 18 by mounting an empty directory over it, and the
+  harness still selected the (now empty) 18 directory. Not an application or test defect. The isolation was
+  corrected as described above and the whole gate re-run from step 01: GATE_EXIT=0.

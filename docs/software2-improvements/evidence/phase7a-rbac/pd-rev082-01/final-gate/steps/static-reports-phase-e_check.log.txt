@@ -1,0 +1,80 @@
+✓ tenant-safe: vehicles READY with tenantColumn=tenantId
+✓ tenant-safe: vehicles carries agencyColumn=agencyId
+✓ tenant-safe: workshops READY with tenantColumn=tenantId
+✓ tenant-safe: workshops carries agencyColumn=null
+✓ tenant-safe: maintenance_records READY with tenantColumn=tenantId
+✓ tenant-safe: maintenance_records carries agencyColumn=null
+✓ legacy: vehicles source registered
+✓ legacy: workshops source registered
+✓ legacy: maintenance_records source registered
+✓ dto: REPORT_DATA_SOURCE_VALUES adds vehicles / workshops / maintenance_records
+✓ permissions: vehicles → vehicles:read
+✓ permissions: workshops → vehicles:read
+✓ permissions: maintenance_records → vehicles:read
+✓ vehicles: advertises registrationNumber
+✓ vehicles: id is hideByDefault
+✓ vehicles: defaultColumns starts with registrationNumber
+✓ workshops: id is hideByDefault
+✓ workshops: defaultColumns starts with name
+✓ maintenance_records: id is hideByDefault
+✓ maintenance_records: vehicleId is hideByDefault
+✓ maintenance_records: workshopId is hideByDefault
+✓ maintenance_records: defaultColumns starts with scheduledDate
+✓ workshops: bankName field NOT declared (sensitive)
+✓ workshops: iban field NOT declared (sensitive)
+✓ workshops: swiftBicCode field NOT declared (sensitive)
+✓ Phase A: per-source permission gate still present
+✓ Phase A: previewInline still uses REPORTS_PREVIEW_LIMIT
+✓ Phase B: accessibleReportsWhere helper still present
+✓ Phase C: ShareReportDialog still imported in UI
+✓ Phase D: SourceDef.defaultColumns still typed (legacy)
+✓ Users source is NOT registered in tenant-safe registry (no flat tenantId)
+✓ Users source is NOT registered in legacy registry (no flat tenantId)
+✓ tenant-safe (B2): attendance READY with tenantColumn=tenantId
+✓ tenant-safe (B2): attendance agencyColumn=null (limitation documented)
+✓ tenant-safe (B2): finance READY with tenantColumn=tenantId
+✓ tenant-safe (B2): finance agencyColumn=null
+✓ tenant-safe (B2): job_ads READY with tenantColumn=tenantId
+✓ tenant-safe (B2): job_ads agencyColumn=null
+✓ legacy (B2): attendance source registered
+✓ legacy (B2): finance source registered
+✓ legacy (B2): job_ads source registered
+✓ dto (B2): REPORT_DATA_SOURCE_VALUES adds attendance / finance / job_ads
+✓ permissions (B2): attendance → attendance:read
+✓ permissions (B2): finance → finance:read
+✓ permissions (B2): job_ads → job-ads:read
+✓ attendance: id is hideByDefault
+✓ attendance: employeeId is hideByDefault (join deferred)
+✓ attendance: defaultColumns starts with date
+✓ finance: id is hideByDefault
+✓ finance: entityId is hideByDefault
+✓ finance: applicantId is hideByDefault (join deferred)
+✓ finance: defaultColumns starts with transactionDate
+✓ job_ads: id is hideByDefault
+✓ job_ads: defaultColumns starts with title
+✓ finance: free-text notes NOT exposed (potential PII)
+✓ finance: paidById UUID NOT exposed
+✓ finance: createdById UUID NOT exposed
+✓ job_ads: rich-text description NOT exposed in tabular reports
+✓ job_ads: requiredDocuments (JSON blob) NOT exposed
+✓ job_ads: createdById UUID NOT exposed
+✓ attendance: no joins (composer not extended)
+✓ finance: no joins (composer not extended)
+✓ job_ads: no joins (composer not extended)
+✓ tenant-safe (B3): workflows READY with tenantColumn=tenantId
+✓ tenant-safe (B3): workflows agencyColumn=null (per-tenant template)
+✓ workflows: no joins (composer not extended)
+✓ legacy (B3): workflows source registered
+✓ dto (B3): REPORT_DATA_SOURCE_VALUES adds workflows
+✓ permissions (B3): workflows → workflow:read
+✓ workflows: id is hideByDefault
+✓ workflows: defaultColumns starts with name
+✓ workflows: createdById UUID NOT exposed
+✓ B3: CandidateWorkflowAssignment NOT exposed (needs join + R-6 verification)
+✓ B3: EmployeeWorkflowAssignment NOT exposed (R-6 tenant-attribution deferred)
+✓ B3: CandidateStageProgress NOT exposed
+✓ B3: CandidateStageApproval NOT exposed
+✓ B3 (legacy): CandidateWorkflowAssignment NOT exposed
+✓ B3 (legacy): EmployeeWorkflowAssignment NOT exposed
+
+All reports-phase-e (Batches 1+2+3) checks passed.

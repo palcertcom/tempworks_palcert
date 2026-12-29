@@ -75,6 +75,38 @@
     "employeeBirthdayReminder": {
       "title": "Doğum günü hatırlatması: {{name}}",
       "body": "{{name}} adlı çalışanın doğum günü {{date}}{{ageLabel}}. Profili açıp not bırakın."
+    },
+    "noteReminderDue": {
+      "title": "Not hatırlatıcısının zamanı geldi",
+      "body": "Size atanan bir not hatırlatıcısının zamanı geldi ({{dueLocal}}, {{timeZone}}). Notu görüntülemek için profili açın."
+    },
+    "appointmentReminderDue": {
+      "title": "Randevu hatırlatıcısı",
+      "body": "{{dueLocal}} ({{timeZone}}) tarihinde bir randevunuz var. Randevuyu görüntülemek için profili açın."
+    },
+    "documentApproved": {
+      "title": "Belge onaylandı: {{documentName}}",
+      "body": "\"{{documentName}}\" belgesi onaylandı."
+    },
+    "documentRenewed": {
+      "title": "Belge yenilendi: {{documentName}}",
+      "body": "\"{{documentName}}\" belgesi yenilendi (yeni: {{newDocId}})."
+    },
+    "financeDeductionProcessed": {
+      "title": "Kesinti işlendi",
+      "body": "{{entityName}} için {{currency}} {{amount}} tutarında kesinti işlendi (bordro ref. {{payrollReference}})."
+    },
+    "pipelineDeadlineNear": {
+      "title": "Süreç son tarihi yaklaşıyor: {{stageName}}",
+      "body": "\"{{stageName}}\" aşamasındaki {{candidateName}} için SLA son tarihine {{hoursLeft}} saat kaldı."
+    },
+    "employeeContractEnded": {
+      "title": "Sözleşme sona erdi",
+      "body": "{{fullName}} ({{employeeNumber}}) — sözleşme bitiş tarihi geçti ({{contractEndDate}})."
+    },
+    "employeeContractExpiring": {
+      "title": "Sözleşme yakında sona eriyor",
+      "body": "{{fullName}} ({{employeeNumber}}) — sözleşme {{daysUntilEnd}} gün içinde sona eriyor ({{contractEndDate}})."
     }
   }
 }

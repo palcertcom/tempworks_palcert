@@ -11,6 +11,7 @@ import { Switch } from '../../components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { toast } from 'sonner';
 import { settingsApi } from '../../services/api';
+import { ReminderDaysField, parseReminderDays, formatReminderDays } from './ReminderDays';
 import { apiError } from '../../../i18n/apiError';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -36,6 +37,7 @@ export function DocumentTypeNew() {
     required: false,
     expiryTracking: false,
     expiryWarningDays: '30',
+    reminderDays: '',
     allowMultiple: false,
     verificationRequired: true,
     applicableJobTypes: [] as string[],
@@ -62,6 +64,8 @@ export function DocumentTypeNew() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const reminder = parseReminderDays(formData.reminderDays);
+    if (!reminder.ok) { toast.error(t(`settings.reminderDays.error.${reminder.error}`)); return; }
     setSaving(true);
     try {
       await settingsApi.createDocumentType({
@@ -73,6 +77,8 @@ export function DocumentTypeNew() {
         renewalPeriodDays: formData.expiryTracking && formData.expiryWarningDays
           ? parseInt(formData.expiryWarningDays, 10)
           : undefined,
+        // Phase 5 (BD-37): [] = inherit the global default.
+        expiryReminderDays: reminder.ok ? reminder.days : [],
         isActive: true,
       });
       toast.success(tc('toast.savedSuccessfully'));
@@ -224,6 +230,9 @@ export function DocumentTypeNew() {
                     </p>
                   </div>
                 )}
+
+                {/* Phase 5 (TW-022 / BD-37): per-type reminder intervals */}
+                <ReminderDaysField value={formData.reminderDays} onChange={(v) => setFormData({ ...formData, reminderDays: v })} />
 
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
