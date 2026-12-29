@@ -1,3 +1,4 @@
+import { resolveEffectivePermissions } from '../auth/tenant-authority';
 import { parent } from './references';
 import {
   BadRequestException,
@@ -84,13 +85,15 @@ export class AoNotes {
   private async visibleReminders(tx: Tx, u: Actor, kind: NoteOwner, id: string) {
     await owner(tx, kind, id, u.tenantId);
     const admin = (await noteAdminTenants(tx, u.id)).includes(u.tenantId);
+    const mayEdit = (await resolveEffectivePermissions(tx, u)).has(permission(kind, 'update'));
     return tx.$queryRaw<
       Array<{ id: string }>
     >(Prisma.sql`SELECT r.id,coalesce(r."noteId",r."privateNoteId") AS "noteId",
       r.status,r.version,r."remindAt",r."localDate",r."localTime",r."timeZone",r."createdAt",r."updatedAt",
       r."deliveredAt",r."suppressedAt",r."suppressedReason", r."completedAt", r."cancelledAt",
       (r.status='SCHEDULED' AND r."remindAt" <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')) AS overdue,
-      false AS "canManage", false AS "canComplete",
+      (r."privateNoteId" IS NULL AND r.status='SCHEDULED' AND ${mayEdit} AND (${admin} OR r."createdById"=${u.id})) AS "canManage",
+      (r."privateNoteId" IS NULL AND r.status='SCHEDULED' AND (${admin} OR r."createdById"=${u.id} OR r."assigneeId"=${u.id})) AS "canComplete",
       CASE WHEN a.id IS NOT NULL THEN json_build_object('id',a.id,'firstName',a."firstName",'lastName',a."lastName") END AS assignee
       FROM profile_note_reminders r
       LEFT JOIN users a ON a.id=r."assigneeId" AND a."deletedAt" IS NULL AND EXISTS (

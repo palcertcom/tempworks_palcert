@@ -11,7 +11,7 @@
 | `agencies` | 8 | 1 | 7 |
 | `applicants` | 18 | 2 | 16 |
 | `application-drafts` | 7 | 0 | 7 |
-| `appointments` | 4 | 0 | 4 |
+| `appointments` | 4 | 4 | 0 |
 | `attendance` | 10 | 8 | 2 |
 | `auth` | 15 | 6 | 9 |
 | `backup` | 8 | 0 | 8 |
@@ -29,7 +29,7 @@
 | `notifications/admin` | 8 | 0 | 8 |
 | `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 2 | 23 |
-| `profile-notes` | 9 | 3 | 6 |
+| `profile-notes` | 9 | 7 | 2 |
 | `recycle-bin` | 3 | 0 | 3 |
 | `reports` | 9 | 0 | 9 |
 | `roles` | 3 | 0 | 3 |
@@ -37,10 +37,10 @@
 | `settings` | 24 | 0 | 24 |
 | `tenants/:id/memberships` | 3 | 0 | 3 |
 | `tenants` | 6 | 0 | 6 |
-| `users` | 15 | 0 | 15 |
+| `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 0 | 19 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **38** | **229** |
+| **المجموع** | **267** | **49** | **218** |
 
 ## التفاصيل
 
@@ -53,14 +53,14 @@
 | `DELETE /agencies/:id/permission-overrides/:permission` | [`AgenciesController.removePermissionOverride`](../../src/agencies/agencies.controller.ts#L145) | للمراجعة |
 | `PATCH /agencies/:id/logo` | [`AgenciesController.uploadLogo`](../../src/agencies/agencies.controller.ts#L158) | للمراجعة |
 | `DELETE /agencies/:id` | [`AgenciesController.remove`](../../src/agencies/agencies.controller.ts#L173) | للمراجعة |
-| `PATCH /agencies/:id/manager` | [`AgenciesController.setManager`](../../src/agencies/agencies.controller.ts#L183) | [`R2WriteRoutes.manager`](../../src/ao/write-routes.ts#L408) |
-| `POST /applicants/public/submit` | [`ApplicantsController.publicSubmit`](../../src/applicants/applicants.controller.ts#L84) | [`R2WriteRoutes.submit`](../../src/ao/write-routes.ts#L372) |
+| `PATCH /agencies/:id/manager` | [`AgenciesController.setManager`](../../src/agencies/agencies.controller.ts#L183) | [`R2WriteRoutes.manager`](../../src/ao/write-routes.ts#L498) |
+| `POST /applicants/public/submit` | [`ApplicantsController.publicSubmit`](../../src/applicants/applicants.controller.ts#L84) | [`R2WriteRoutes.submit`](../../src/ao/write-routes.ts#L462) |
 | `POST /applicants` | [`ApplicantsController.create`](../../src/applicants/applicants.controller.ts#L93) | للمراجعة |
 | `PATCH /applicants/:id` | [`ApplicantsController.update`](../../src/applicants/applicants.controller.ts#L105) | للمراجعة |
 | `PATCH /applicants/:id/photo` | [`ApplicantsController.uploadPhoto`](../../src/applicants/applicants.controller.ts#L115) | للمراجعة |
 | `PATCH /applicants/:id/status` | [`ApplicantsController.updateStatus`](../../src/applicants/applicants.controller.ts#L131) | للمراجعة |
 | `PATCH /applicants/:id/stage` | [`ApplicantsController.setCurrentStage`](../../src/applicants/applicants.controller.ts#L142) | للمراجعة |
-| `PATCH /applicants/:id/owner` | [`ApplicantsController.assignOwner`](../../src/applicants/applicants.controller.ts#L155) | [`R2WriteRoutes.assign`](../../src/ao/write-routes.ts#L415) |
+| `PATCH /applicants/:id/owner` | [`ApplicantsController.assignOwner`](../../src/applicants/applicants.controller.ts#L155) | [`R2WriteRoutes.assign`](../../src/ao/write-routes.ts#L505) |
 | `POST /applicants/:id/approve` | [`ApplicantsController.approveApplicant`](../../src/applicants/applicants.controller.ts#L171) | للمراجعة |
 | `POST /applicants/:id/reject` | [`ApplicantsController.rejectApplicant`](../../src/applicants/applicants.controller.ts#L182) | للمراجعة |
 | `POST /applicants/:id/convert-to-candidate` | [`ApplicantsController.convertLeadToCandidate`](../../src/applicants/applicants.controller.ts#L194) | للمراجعة |
@@ -79,10 +79,10 @@
 | `DELETE /application-drafts/mine/photo` | [`ApplicationDraftsController.deletePhoto`](../../src/application-drafts/application-drafts.controller.ts#L124) | للمراجعة |
 | `POST /application-drafts/mine/documents` | [`ApplicationDraftsController.uploadDocument`](../../src/application-drafts/application-drafts.controller.ts#L133) | للمراجعة |
 | `DELETE /application-drafts/mine/documents/:docId` | [`ApplicationDraftsController.deleteDocument`](../../src/application-drafts/application-drafts.controller.ts#L169) | للمراجعة |
-| `POST /appointments` | [`AppointmentsController.create`](../../src/appointments/appointments.controller.ts#L51) | للمراجعة |
-| `PATCH /appointments/:id` | [`AppointmentsController.update`](../../src/appointments/appointments.controller.ts#L69) | للمراجعة |
-| `POST /appointments/:id/complete` | [`AppointmentsController.complete`](../../src/appointments/appointments.controller.ts#L75) | للمراجعة |
-| `POST /appointments/:id/cancel` | [`AppointmentsController.cancel`](../../src/appointments/appointments.controller.ts#L81) | للمراجعة |
+| `POST /appointments` | [`AppointmentsController.create`](../../src/appointments/appointments.controller.ts#L51) | [`CalendarRoutes.create`](../../src/ao/calendar-routes.ts#L177) |
+| `PATCH /appointments/:id` | [`AppointmentsController.update`](../../src/appointments/appointments.controller.ts#L69) | [`CalendarRoutes.edit`](../../src/ao/calendar-routes.ts#L181) |
+| `POST /appointments/:id/complete` | [`AppointmentsController.complete`](../../src/appointments/appointments.controller.ts#L75) | [`CalendarRoutes.complete`](../../src/ao/calendar-routes.ts#L185) |
+| `POST /appointments/:id/cancel` | [`AppointmentsController.cancel`](../../src/appointments/appointments.controller.ts#L81) | [`CalendarRoutes.cancel`](../../src/ao/calendar-routes.ts#L189) |
 | `POST /attendance` | [`AttendanceController.upsert`](../../src/attendance/attendance.controller.ts#L91) | [`PayrollRoutes.upsert`](../../src/ao/attendance.ts#L151) |
 | `POST /attendance/bulk` | [`AttendanceController.bulkUpsert`](../../src/attendance/attendance.controller.ts#L100) | [`PayrollRoutes.bulk`](../../src/ao/attendance.ts#L158) |
 | `POST /attendance/bulk-apply` | [`AttendanceController.bulkApply`](../../src/attendance/attendance.controller.ts#L110) | [`PayrollRoutes.apply`](../../src/ao/attendance.ts#L165) |
@@ -93,14 +93,14 @@
 | `DELETE /attendance/:id` | [`AttendanceController.remove`](../../src/attendance/attendance.controller.ts#L172) | [`PayrollRoutes.remove`](../../src/ao/attendance.ts#L187) |
 | `POST /attendance/:id/clear` | [`AttendanceController.clear`](../../src/attendance/attendance.controller.ts#L186) | [`PayrollRoutes.clear`](../../src/ao/attendance.ts#L179) |
 | `DELETE /attendance/employees/:employeeId/month/:year/:month` | [`AttendanceController.resetEmployeeMonth`](../../src/attendance/attendance.controller.ts#L197) | [`PayrollRoutes.reset`](../../src/ao/attendance.ts#L201) |
-| `POST /auth/login` | [`AuthController.login`](../../src/auth/auth.controller.ts#L36) | [`R2WriteRoutes.legacy`](../../src/ao/write-routes.ts#L344) |
-| `POST /auth/login-v2` | [`AuthController.loginV2`](../../src/auth/auth.controller.ts#L67) | [`R2WriteRoutes.login`](../../src/ao/write-routes.ts#L337) |
+| `POST /auth/login` | [`AuthController.login`](../../src/auth/auth.controller.ts#L36) | [`R2WriteRoutes.legacy`](../../src/ao/write-routes.ts#L434) |
+| `POST /auth/login-v2` | [`AuthController.loginV2`](../../src/auth/auth.controller.ts#L67) | [`R2WriteRoutes.login`](../../src/ao/write-routes.ts#L427) |
 | `POST /auth/switch-tenant` | [`AuthController.switchTenant`](../../src/auth/auth.controller.ts#L81) | للمراجعة |
-| `POST /auth/logout` | [`AuthController.logout`](../../src/auth/auth.controller.ts#L95) | [`R2WriteRoutes.logout`](../../src/ao/write-routes.ts#L444) |
-| `POST /auth/refresh` | [`AuthController.refresh`](../../src/auth/auth.controller.ts#L114) | [`R2WriteRoutes.refresh`](../../src/ao/write-routes.ts#L351) |
+| `POST /auth/logout` | [`AuthController.logout`](../../src/auth/auth.controller.ts#L95) | [`R2WriteRoutes.logout`](../../src/ao/write-routes.ts#L534) |
+| `POST /auth/refresh` | [`AuthController.refresh`](../../src/auth/auth.controller.ts#L114) | [`R2WriteRoutes.refresh`](../../src/ao/write-routes.ts#L441) |
 | `POST /auth/change-password` | [`AuthController.changePassword`](../../src/auth/auth.controller.ts#L147) | للمراجعة |
-| `POST /auth/2fa/verify` | [`AuthController.verifyTwoFactor`](../../src/auth/auth.controller.ts#L167) | [`R2WriteRoutes.verify`](../../src/ao/write-routes.ts#L358) |
-| `POST /auth/2fa/resend` | [`AuthController.resendTwoFactor`](../../src/auth/auth.controller.ts#L179) | [`R2WriteRoutes.resend`](../../src/ao/write-routes.ts#L365) |
+| `POST /auth/2fa/verify` | [`AuthController.verifyTwoFactor`](../../src/auth/auth.controller.ts#L167) | [`R2WriteRoutes.verify`](../../src/ao/write-routes.ts#L448) |
+| `POST /auth/2fa/resend` | [`AuthController.resendTwoFactor`](../../src/auth/auth.controller.ts#L179) | [`R2WriteRoutes.resend`](../../src/ao/write-routes.ts#L455) |
 | `POST /auth/2fa/enable` | [`AuthController.enableTwoFactor`](../../src/auth/auth.controller.ts#L188) | للمراجعة |
 | `POST /auth/2fa/disable` | [`AuthController.disableTwoFactor`](../../src/auth/auth.controller.ts#L199) | للمراجعة |
 | `POST /auth/activate` | [`AuthController.activateAccount`](../../src/auth/auth.controller.ts#L213) | للمراجعة |
@@ -130,15 +130,15 @@
 | `DELETE /employees/:employeeId/contracts/:contractId` | [`ContractsController.remove`](../../src/contracts/contracts.controller.ts#L109) | للمراجعة |
 | `PUT /document-procurements` | [`DocumentProcurementController.set`](../../src/document-procurement/document-procurement.controller.ts#L37) | للمراجعة |
 | `POST /documents/bulk-download` | [`DocumentsController.bulkDownload`](../../src/documents/documents.controller.ts#L164) | للمراجعة |
-| `POST /documents/public/upload` | [`DocumentsController.publicUpload`](../../src/documents/documents.controller.ts#L202) | [`R2WriteRoutes.upload`](../../src/ao/write-routes.ts#L378) |
+| `POST /documents/public/upload` | [`DocumentsController.publicUpload`](../../src/documents/documents.controller.ts#L202) | [`R2WriteRoutes.upload`](../../src/ao/write-routes.ts#L468) |
 | `POST /documents/upload` | [`DocumentsController.upload`](../../src/documents/documents.controller.ts#L241) | للمراجعة |
 | `POST /documents/:id/renew` | [`DocumentsController.renew`](../../src/documents/documents.controller.ts#L276) | للمراجعة |
 | `POST /documents/:id/verify` | [`DocumentsController.verify`](../../src/documents/documents.controller.ts#L296) | للمراجعة |
 | `POST /documents/:id/revert-verification` | [`DocumentsController.revertVerification`](../../src/documents/documents.controller.ts#L317) | للمراجعة |
 | `PATCH /documents/:id` | [`DocumentsController.update`](../../src/documents/documents.controller.ts#L327) | للمراجعة |
 | `POST /documents/:id/archive` | [`DocumentsController.archive`](../../src/documents/documents.controller.ts#L338) | للمراجعة |
-| `POST /documents/:id/notifications/mute` | [`DocumentsController.muteNotifications`](../../src/documents/documents.controller.ts#L349) | [`R2WriteRoutes.mute`](../../src/ao/write-routes.ts#L429) |
-| `DELETE /documents/:id/notifications/mute` | [`DocumentsController.unmuteNotifications`](../../src/documents/documents.controller.ts#L358) | [`R2WriteRoutes.unmute`](../../src/ao/write-routes.ts#L437) |
+| `POST /documents/:id/notifications/mute` | [`DocumentsController.muteNotifications`](../../src/documents/documents.controller.ts#L349) | [`R2WriteRoutes.mute`](../../src/ao/write-routes.ts#L519) |
+| `DELETE /documents/:id/notifications/mute` | [`DocumentsController.unmuteNotifications`](../../src/documents/documents.controller.ts#L358) | [`R2WriteRoutes.unmute`](../../src/ao/write-routes.ts#L527) |
 | `POST /documents/:id/unarchive` | [`DocumentsController.unarchive`](../../src/documents/documents.controller.ts#L367) | للمراجعة |
 | `DELETE /documents/:id` | [`DocumentsController.remove`](../../src/documents/documents.controller.ts#L378) | للمراجعة |
 | `POST /documents/type-permissions/:documentTypeId/:roleId` | [`DocumentsController.upsertDocTypePermission`](../../src/documents/documents.controller.ts#L397) | للمراجعة |
@@ -150,11 +150,11 @@
 | `POST /employees/:id/agency-access` | [`EmployeesController.grantAgencyAccess`](../../src/employees/employees.controller.ts#L147) | للمراجعة |
 | `PATCH /employees/:id/agency-access/:agencyId` | [`EmployeesController.updateAgencyAccess`](../../src/employees/employees.controller.ts#L164) | للمراجعة |
 | `DELETE /employees/:id/agency-access/:agencyId` | [`EmployeesController.revokeAgencyAccess`](../../src/employees/employees.controller.ts#L177) | للمراجعة |
-| `POST /employees` | [`EmployeesController.create`](../../src/employees/employees.controller.ts#L236) | [`R2WriteRoutes.createEmployee`](../../src/ao/write-routes.ts#L396) |
-| `PATCH /employees/:id` | [`EmployeesController.update`](../../src/employees/employees.controller.ts#L251) | [`R2WriteRoutes.patchEmployee`](../../src/ao/write-routes.ts#L402) |
+| `POST /employees` | [`EmployeesController.create`](../../src/employees/employees.controller.ts#L236) | [`R2WriteRoutes.createEmployee`](../../src/ao/write-routes.ts#L486) |
+| `PATCH /employees/:id` | [`EmployeesController.update`](../../src/employees/employees.controller.ts#L251) | [`R2WriteRoutes.patchEmployee`](../../src/ao/write-routes.ts#L492) |
 | `PATCH /employees/:id/photo` | [`EmployeesController.uploadPhoto`](../../src/employees/employees.controller.ts#L263) | للمراجعة |
 | `PATCH /employees/:id/status` | [`EmployeesController.updateStatus`](../../src/employees/employees.controller.ts#L277) | للمراجعة |
-| `PATCH /employees/:id/profile-lock` | [`EmployeesController.setProfileLock`](../../src/employees/employees.controller.ts#L287) | [`R2WriteRoutes.profile`](../../src/ao/write-routes.ts#L422) |
+| `PATCH /employees/:id/profile-lock` | [`EmployeesController.setProfileLock`](../../src/employees/employees.controller.ts#L287) | [`R2WriteRoutes.profile`](../../src/ao/write-routes.ts#L512) |
 | `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | للمراجعة |
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | للمراجعة |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | للمراجعة |
@@ -200,7 +200,7 @@
 | `PATCH /workflows/:id/stages/reorder` | [`WorkflowController.reorderStages`](../../src/pipeline/pipeline.controller.ts#L176) | للمراجعة |
 | `PATCH /workflows/stages/:stageId` | [`WorkflowController.updateStage`](../../src/pipeline/pipeline.controller.ts#L192) | للمراجعة |
 | `DELETE /workflows/stages/:stageId` | [`WorkflowController.deleteStage`](../../src/pipeline/pipeline.controller.ts#L200) | [`StageRoutes.remove`](../../src/ao/workflow.ts#L14) |
-| `POST /workflows/assign` | [`WorkflowController.assignCandidate`](../../src/pipeline/pipeline.controller.ts#L210) | [`R2WriteRoutes.workflow`](../../src/ao/write-routes.ts#L390) |
+| `POST /workflows/assign` | [`WorkflowController.assignCandidate`](../../src/pipeline/pipeline.controller.ts#L210) | [`R2WriteRoutes.workflow`](../../src/ao/write-routes.ts#L480) |
 | `POST /workflows/assign-bulk` | [`WorkflowController.assignCandidatesBulk`](../../src/pipeline/pipeline.controller.ts#L222) | للمراجعة |
 | `DELETE /workflows/candidate/:candidateId/assignments/:assignmentId` | [`WorkflowController.removeCandidateAssignment`](../../src/pipeline/pipeline.controller.ts#L254) | للمراجعة |
 | `POST /workflows/assign-employee` | [`WorkflowController.assignEmployee`](../../src/pipeline/pipeline.controller.ts#L264) | للمراجعة |
@@ -214,10 +214,10 @@
 | `DELETE /workflows/notes/:noteId` | [`WorkflowController.deleteNote`](../../src/pipeline/pipeline.controller.ts#L342) | للمراجعة |
 | `PATCH /workflows/progress/:progressId/flag` | [`WorkflowController.toggleFlag`](../../src/pipeline/pipeline.controller.ts#L352) | للمراجعة |
 | `POST /workflows/progress/:progressId/approve` | [`WorkflowController.submitApproval`](../../src/pipeline/pipeline.controller.ts#L370) | للمراجعة |
-| `PATCH /profile-notes/reminders/:id` | [`NoteRemindersController.update`](../../src/profile-notes/note-reminders.controller.ts#L35) | للمراجعة |
-| `POST /profile-notes/reminders/:id/complete` | [`NoteRemindersController.complete`](../../src/profile-notes/note-reminders.controller.ts#L41) | للمراجعة |
-| `POST /profile-notes/reminders/:id/cancel` | [`NoteRemindersController.cancel`](../../src/profile-notes/note-reminders.controller.ts#L47) | للمراجعة |
-| `POST /profile-notes/:noteId/reminders` | [`NoteRemindersController.create`](../../src/profile-notes/note-reminders.controller.ts#L65) | للمراجعة |
+| `PATCH /profile-notes/reminders/:id` | [`NoteRemindersController.update`](../../src/profile-notes/note-reminders.controller.ts#L35) | [`CalendarRoutes.editReminder`](../../src/ao/calendar-routes.ts#L197) |
+| `POST /profile-notes/reminders/:id/complete` | [`NoteRemindersController.complete`](../../src/profile-notes/note-reminders.controller.ts#L41) | [`CalendarRoutes.completeReminder`](../../src/ao/calendar-routes.ts#L201) |
+| `POST /profile-notes/reminders/:id/cancel` | [`NoteRemindersController.cancel`](../../src/profile-notes/note-reminders.controller.ts#L47) | [`CalendarRoutes.cancelReminder`](../../src/ao/calendar-routes.ts#L205) |
+| `POST /profile-notes/:noteId/reminders` | [`NoteRemindersController.create`](../../src/profile-notes/note-reminders.controller.ts#L65) | [`CalendarRoutes.addReminder`](../../src/ao/calendar-routes.ts#L193) |
 | `POST /profile-notes` | [`ProfileNotesController.create`](../../src/profile-notes/profile-notes.controller.ts#L38) | [`CompatibleRoutes.add`](../../src/ao/application.ts#L62) |
 | `PATCH /profile-notes/:id` | [`ProfileNotesController.update`](../../src/profile-notes/profile-notes.controller.ts#L44) | [`CompatibleRoutes.edit`](../../src/ao/application.ts#L66) |
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
@@ -274,9 +274,9 @@
 | `POST /tenants/:id/restore` | [`TenantsController.restore`](../../src/tenants/tenants.controller.ts#L88) | للمراجعة |
 | `DELETE /tenants/:id` | [`TenantsController.remove`](../../src/tenants/tenants.controller.ts#L95) | للمراجعة |
 | `POST /users/bulk-import` | [`UsersController.bulkImport`](../../src/users/users.controller.ts#L44) | للمراجعة |
-| `PATCH /users/profile` | [`UsersController.updateProfile`](../../src/users/users.controller.ts#L72) | للمراجعة |
-| `PATCH /users/preferences` | [`UsersController.updatePreferences`](../../src/users/users.controller.ts#L79) | للمراجعة |
-| `PATCH /users/me/profile` | [`UsersController.updateMeProfile`](../../src/users/users.controller.ts#L89) | للمراجعة |
+| `PATCH /users/profile` | [`UsersController.updateProfile`](../../src/users/users.controller.ts#L72) | [`R2WriteRoutes.account`](../../src/ao/write-routes.ts#L415) |
+| `PATCH /users/preferences` | [`UsersController.updatePreferences`](../../src/users/users.controller.ts#L79) | [`R2WriteRoutes.preferences`](../../src/ao/write-routes.ts#L421) |
+| `PATCH /users/me/profile` | [`UsersController.updateMeProfile`](../../src/users/users.controller.ts#L89) | [`R2WriteRoutes.account`](../../src/ao/write-routes.ts#L415) |
 | `POST /users` | [`UsersController.create`](../../src/users/users.controller.ts#L121) | للمراجعة |
 | `PATCH /users/:id` | [`UsersController.update`](../../src/users/users.controller.ts#L130) | للمراجعة |
 | `PUT /users/:id/platform-admin-level` | [`UsersController.setPlatformAdminLevel`](../../src/users/users.controller.ts#L146) | للمراجعة |
