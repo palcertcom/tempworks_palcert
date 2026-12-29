@@ -13,6 +13,7 @@ import {
   Param,
   Query,
   Header,
+  Headers,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { PassportModule } from '@nestjs/passport';
@@ -23,7 +24,6 @@ import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { PlatformAdminAccessService } from '../saas/platform-admin/platform-admin-access.service';
 import { PilotPrismaAccessor } from '../saas/prisma/pilot-prisma.accessor';
@@ -78,8 +78,17 @@ class CompatibleRoutes {
   }
   @Get('notifications')
   @Header('Cache-Control', 'private, no-store')
-  notifications(@CurrentUser() u: Actor, @Query('skip') skip = '0', @Query('take') take = '20') {
-    return this.side.notifications(u, Number(skip), Number(take));
+  notifications(
+    @CurrentUser() u: Actor,
+    @Query() query: Record<string, string>,
+    @Headers('accept-language') language?: string,
+  ) {
+    return this.side.inbox(u, query, language);
+  }
+  @Get('notifications/unread-count')
+  @Header('Cache-Control', 'private, no-store')
+  unreadCount(@CurrentUser() u: Actor) {
+    return this.side.unreadCount(u);
   }
 }
 
