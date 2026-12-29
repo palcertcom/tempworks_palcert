@@ -34,6 +34,20 @@ const historical = JSON.parse(read('release-manifest.json')).historical;
 const newest = `SELECT epoch,"approvedBuildRevisions","buildKinds","schemaReleaseId","manifestSha256"
  FROM release_compatibility_epochs ORDER BY "approvedAt" DESC,epoch DESC LIMIT 1`;
 
+// Exact PG18 synthetic reproduction of the reviewed 24-table layout.
+// Pin all catalog entries (including attnum). Never learn a digest from a target.
+// A distinct manifest prevents authorization for one layout crossing to the other.
+export const ordered18 = Object.freeze({
+  pre: '2f074b885e03eda2fb652fdf14d467c0ba860aef701cdf3dd2d383f88b65304e',
+  base: '3ad950d3c2a5090a6b395d56e42906cd570ee8e86fba3703f1d4284fad02f528',
+  post: '1afab6a96d70b742e787e9158c580692b2b946cf54b3bbcea0d4b4818bede7c2',
+});
+export function layoutManifest(signature: string): string {
+  if (signature === ordered18.post) return hash(JSON.stringify([manifestHash, 'ordered-18', ordered18]));
+  if (signature === extension['16'].post || signature === extension['18'].post) return manifestHash;
+  throw new Error('AO_REFUSED_CATALOG');
+}
+
 export async function verifyAoSchema(c: Client, release = false) {
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
@@ -58,7 +72,9 @@ export async function verifyAoSchema(c: Client, release = false) {
       'SPEC',
     );
     const actual = catalogDigest(await catalog(c));
-    check(actual === extension[major].post, 'CATALOG');
+    const ordered = major === 18 && actual === ordered18.post;
+    check(ordered || actual === extension[major].post, 'CATALOG');
+    const expectedBase = ordered ? ordered18.base : lock[major].post;
     check(hash(read('ao/extensions/004-customer.sql')) === extension[major].sql, 'EXTENSION');
     const history = (
       await c.query('SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations')
@@ -87,7 +103,7 @@ export async function verifyAoSchema(c: Client, release = false) {
         (fixture ? ao[3].executedBy === 'lab' : !!ao[3].executedBy?.trim() && ao[3].executedBy !== 'lab') &&
         ao[3].specSha256 === hash(extra) &&
         ao[3].sqlSha256 === extension[major].sql &&
-        ao[3].gateEvidenceSha256 === lock[major].post &&
+        ao[3].gateEvidenceSha256 === expectedBase &&
         lock.descriptors.every((s, i) => {
           const r = ao[i];
           return (
@@ -118,6 +134,7 @@ export async function verifyAoSchema(c: Client, release = false) {
 // the lease. Every mutation takes the same generation fence in its own tx.
 export class AoAdmission {
   private live = false;
+  private approvedManifest: string;
   private epoch: string;
   private pid: number;
   constructor(
@@ -147,13 +164,14 @@ export class AoAdmission {
       r &&
         (this.releaseEpoch === undefined || this.releaseEpoch === r.epoch) &&
         r.schemaReleaseId === schemaId &&
-        r.manifestSha256 === manifestHash &&
+        r.manifestSha256 === layoutManifest(signature) &&
         r.approvedBuildRevisions.length === 1 &&
         r.approvedBuildRevisions[0] === this.revision &&
         r.buildKinds.length === 1 &&
         r.buildKinds[0] === this.kind,
       'BUILD',
     );
+    this.approvedManifest = r.manifestSha256;
     this.epoch = r.epoch;
     this.live = true;
     return signature;
@@ -174,7 +192,7 @@ export class AoAdmission {
       !this.live ||
       !r?.leased ||
       r.epoch !== this.epoch ||
-      r.manifestSha256 !== manifestHash ||
+      r.manifestSha256 !== this.approvedManifest ||
       r.schemaReleaseId !== schemaId ||
       r.approvedBuildRevisions.length !== 1 ||
       r.approvedBuildRevisions[0] !== this.revision ||

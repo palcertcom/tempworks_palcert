@@ -99,6 +99,7 @@ step() {
     backend-tsc)      run 10 02-backend-tsc bash -c "cd '$BACKEND' && npx prisma generate && npx tsc --noEmit -p tsconfig.json" ;;
     backend-build)    run 10 03-backend-build bash -c "cd '$BACKEND' && npm run build" ;;
     additive-compat) run 15 03b-additive-compat bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" NODE_PATH=\"\${NODE_PATH:-}\" PLAYWRIGHT_BROWSERS_PATH=\"\${PLAYWRIGHT_BROWSERS_PATH:-}\" TZ=UTC AO_BROWSER=1 node test/ao/check.mjs" ;;
+    additive-ordered-18) run 15 03b-additive-ordered-18 bash -c "cd '$BACKEND' && env -i PATH=\"\$PATH\" HOME=\"\$HOME\" NODE_PATH=\"\${NODE_PATH:-}\" PLAYWRIGHT_BROWSERS_PATH=\"\${PLAYWRIGHT_BROWSERS_PATH:-}\" TZ=UTC AO_BROWSER=1 node test/ao/check.mjs --ordered-18" ;;
     # The frontend manifest has no TypeScript of its own: use the backend's
     # pinned compiler (never whatever major `npx` would download).
     frontend-tsc)     run 10 04-frontend-tsc bash -c "cd '$ROOT' && '$BACKEND/node_modules/.bin/tsc' --version && '$BACKEND/node_modules/.bin/tsc' --noEmit -p tsconfig.json" ;;

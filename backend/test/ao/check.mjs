@@ -1,3 +1,4 @@
+import { buildOrdered } from './ordered-layout.mjs';
 import { writers } from './writers.mjs';
 import { verifyCoverage } from './coverage.mjs';
 import assert from 'node:assert/strict';
@@ -96,7 +97,8 @@ const key = (r) => r.code + ' ' + r.object;
 const diagnostics = (rs) => rs.map(key).sort();
 const evidence = { tier: 'S', operations: 'HOLD', descriptors, spec: hashSpec };
 assert.deepEqual(verifyManifest(), []);
-assert.equal(process.argv.length, 2);
+const ordered = process.argv[2] === '--ordered-18';
+assert.equal(process.argv.length, ordered ? 3 : 2);
 assert.equal(process.cwd(), BACKEND, 'Run from backend using the additive-compat gate');
 assert.equal(
   existsSync(join(BACKEND, '.env')),
@@ -127,10 +129,13 @@ try {
   const c = new Client({ connectionString: cluster.url('tier_s') });
   await c.connect();
   try {
-    await build(c);
     evidence.server = (await c.query('SHOW server_version')).rows[0].server_version;
     const major = evidence.server.split('.')[0];
     assert.ok(['16', '18'].includes(major));
+    if (ordered) assert.equal(major, '18');
+    const profile = ordered ? await buildOrdered(cluster, c, build, lock[major]) : lock[major];
+    if (!ordered) await build(c);
+    evidence.layout = ordered ? 'ordered-18' : 'reference';
     const initial = await legacy(c);
     assert.equal(initial.length, 249);
     const old = await layout(c),
@@ -146,7 +151,7 @@ try {
     const { tables, ...stats } = data;
     evidence.data = { ...stats, tables: Object.keys(tables).length, sha256: digest(tables) };
     evidence.pre = digest(before);
-    assert.equal(evidence.pre, lock[major].pre);
+    assert.equal(evidence.pre, profile.pre);
     assert.deepEqual(diagnostics(initial), lock.initial);
     const preflight = sha(JSON.stringify(evidence));
     evidence.preflight = preflight;
@@ -163,12 +168,12 @@ try {
     // partial history or attempt to recover an index on an unknown schema.
     const apply = async () => {
       const current = digest(await catalog(c));
-      if (current === lock[major].post) {
+      if (current === profile.post) {
         assert.equal(history.length, scripts.length);
         await readiness(c, current, history, data, snapshot);
         return 'verified-no-op';
       }
-      assert.equal(current, lock[major].pre, 'refuse unknown or partial state');
+      assert.equal(current, profile.pre, 'refuse unknown or partial state');
       for (const { file, commands, hash } of scripts) {
         const concurrent = file === '003-concurrent.sql';
         if (!concurrent) await c.query('BEGIN');
@@ -177,7 +182,7 @@ try {
           assert.equal(/^CREATE (UNIQUE )?INDEX CONCURRENTLY /.test(sql), concurrent);
           await c.query(sql);
           steps.push(await verifyPreserved());
-          assert.equal(steps.at(-1), lock[major].steps[steps.length - 1], file + ' step ' + steps.length);
+          assert.equal(steps.at(-1), profile.steps[steps.length - 1], file + ' step ' + steps.length);
         }
         if (concurrent) await c.query('BEGIN');
         const row = [file, 'AO1-S', file, hash, hashSpec, preflight, actor, started, commands.length];
@@ -197,8 +202,8 @@ try {
     assert.equal(evidence.replay, 'verified-no-op');
     await assertAdditions(c, spec, old);
     evidence.post = await verifyPreserved();
-    assert.deepEqual(steps, lock[major].steps);
-    assert.equal(evidence.post, lock[major].post);
+    assert.deepEqual(steps, profile.steps);
+    assert.equal(evidence.post, profile.post);
     evidence.steps = steps;
     evidence.relationships = await inventory(c, spec);
     evidence.behavior = await behavior(c, spec, major);
@@ -241,13 +246,13 @@ try {
     evidence.prismaDiff = 0;
     evidence.projection = await readProjection(BACKEND, read('tier-s.prisma'), prisma, cluster.url('tier_s'));
     assert.equal(evidence.projection.reads, data.count - 13 + history.length);
-    const check = () => readiness(c, lock[major].post, history, data, snapshot);
+    const check = () => readiness(c, profile.post, history, data, snapshot);
     evidence.readiness = await check();
     await assert.rejects(
-      readiness(c, lock[major].post, history.slice(1), data, snapshot),
+      readiness(c, profile.post, history.slice(1), data, snapshot),
       /AO history mismatch/,
     );
-    await assert.rejects(readiness(c, lock[major].pre, history, data, snapshot), /catalog mismatch/);
+    await assert.rejects(readiness(c, profile.pre, history, data, snapshot), /catalog mismatch/);
     assert.equal(await check(), 'PASS');
     await assertAdditions(c, spec, old);
     evidence.legacyReady = final.length === 0;

@@ -51,6 +51,18 @@ export async function releaseTest({ c, url, tokens, secrets, capture, writes, ma
   const refused = command();
   await assert.rejects(refused.ready, /AO_REFUSED_BUILD/);
   assert.deepEqual(await refused.exit, [1, null]);
+  const controls = require('../../dist/src/ao/admission');
+  const other = manifestHash === controls.manifestHash
+    ? controls.layoutManifest(controls.ordered18.post) : controls.manifestHash;
+  assert.notEqual(manifestHash, other);
+  await c.query(
+    `INSERT INTO release_compatibility_epochs VALUES('foreign-layout','AO1-S',$1,ARRAY['NEW'],$2,clock_timestamp(),'synthetic')`,
+    [[revision], other],
+  );
+  const wrongLayout = command();
+  await assert.rejects(wrongLayout.ready, /AO_REFUSED_BUILD/);
+  assert.deepEqual(await wrongLayout.exit, [1, null]);
+  results.push('wrong layout approval refused');
   await c.query(
     `INSERT INTO release_compatibility_epochs VALUES('release','AO1-S',$1,ARRAY['NEW'],$2,clock_timestamp(),'synthetic')`,
     [[revision], manifestHash],

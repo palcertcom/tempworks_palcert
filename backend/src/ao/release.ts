@@ -7,7 +7,7 @@ import { Client } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { resolvePoolSsl } from '../../prisma/pg-ssl';
 import type { AuthConfig } from '../auth/auth-config';
-import { AoAdmission, manifestHash, schemaId, verifyAoSchema } from './admission';
+import { AoAdmission, layoutManifest, schemaId, verifyAoSchema } from './admission';
 import { catalogDigest, catalog, hash } from './catalog';
 import { fencedClient } from './client';
 import { projectFields } from './legacy-fields';
@@ -74,7 +74,7 @@ export async function startRelease(control: Client, keys: string[], config: Auth
     !/^[A-Za-z0-9_-]{1,48}$/.test(epoch.epoch) ||
     !epoch.actor?.trim() ||
     epoch.schema !== schemaId ||
-    epoch.digest !== manifestHash ||
+    epoch.digest !== layoutManifest(signature) ||
     epoch.revisions?.length !== 1 ||
     epoch.revisions[0] !== revision ||
     epoch.kinds?.length !== 1 ||
