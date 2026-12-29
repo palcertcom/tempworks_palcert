@@ -534,3 +534,50 @@ export function documentCommand(
     async () => await (tx as any)[model][op](args),
   );
 }
+
+export function moneyCommand(
+  tx: Tx,
+  u: { id: string; tenantId: string },
+  record: string,
+  model: 'financialRecord' | 'financialRecordDeduction' | 'financialRecordAttachment',
+  op: 'create' | 'update' | 'delete',
+  args: any,
+) {
+  if (!rawScope.getStore() || !record || !u.tenantId) reject();
+  const key = op === 'create' ? args.data : args.where;
+  if (
+    key.tenantId !== u.tenantId ||
+    !key.id ||
+    (model === 'financialRecord' ? key.id !== record : key.financialRecordId !== record)
+  )
+    reject();
+  if (
+    op === 'create' &&
+    (model === 'financialRecordAttachment' ? key.uploadedById : key.createdById) !== u.id
+  )
+    reject();
+  if (op === 'delete' && model !== 'financialRecordDeduction') reject();
+  if (
+    op === 'update' &&
+    (key.deletedAt !== null ||
+      Object.keys(args.data).some((k) =>
+        [
+          'id',
+          'financialRecordId',
+          'tenantId',
+          'entityId',
+          'entityType',
+          'applicantId',
+          'createdById',
+          'stageAtCreation',
+        ].includes(k),
+      ))
+  )
+    reject();
+  for (const v of Object.values(args.data ?? {}))
+    if (v != null && typeof v === 'object' && !(v instanceof Date)) reject();
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}

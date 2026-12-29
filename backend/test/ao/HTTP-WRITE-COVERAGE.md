@@ -23,7 +23,7 @@
 | `documents` | 13 | 13 | 0 |
 | `employees/:employeeId/work-history` | 5 | 5 | 0 |
 | `employees` | 9 | 3 | 6 |
-| `finance` | 10 | 2 | 8 |
+| `finance` | 10 | 10 | 0 |
 | `job-ads` | 3 | 3 | 0 |
 | `logs` | 2 | 0 | 2 |
 | `notifications/admin` | 8 | 0 | 8 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 3 | 12 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **133** | **134** |
+| **المجموع** | **267** | **141** | **126** |
 
 ## التفاصيل
 
@@ -158,14 +158,14 @@
 | `DELETE /employees/:id` | [`EmployeesController.remove`](../../src/employees/employees.controller.ts#L304) | للمراجعة |
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
-| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | للمراجعة |
-| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | للمراجعة |
-| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | للمراجعة |
-| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | للمراجعة |
-| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | للمراجعة |
-| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | للمراجعة |
-| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | للمراجعة |
-| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | للمراجعة |
+| `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L161) |
+| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L206) |
+| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L237) |
+| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L261) |
+| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L276) |
+| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L328) |
+| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L373) |
+| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L411) |
 | `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
 | `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
