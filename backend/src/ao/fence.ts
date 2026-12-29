@@ -37,7 +37,7 @@ export const financeScope = new AsyncLocalStorage<{
   ids: string[];
   batch?: string;
 }>();
-const calendarTicket = new AsyncLocalStorage<{ model: string; op: string; args: unknown; used: boolean }>();
+const modelTicket = new AsyncLocalStorage<{ model: string; op: string; args: unknown; used: boolean }>();
 export function calendarCommand(
   tx: Tx,
   name: 'appointment' | 'profileNoteReminder' | 'appointmentEvent' | 'profileNoteReminderEvent' | 'auditLog',
@@ -49,7 +49,85 @@ export function calendarCommand(
     (op === 'updateMany' && name !== 'appointment' && name !== 'profileNoteReminder')
   )
     reject();
-  return calendarTicket.run(
+  return modelTicket.run(
+    { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[name][op](args),
+  );
+}
+// The platform settings adapter gives one scalar mutation to a known
+// model. NO arbitrary model name, nested writes or unrestricted delete.
+export function settingCommand(
+  tx: Tx,
+  name:
+    | 'financeTransactionType'
+    | 'workHistoryEventTypeSetting'
+    | 'documentType'
+    | 'notificationRule'
+    | 'systemSetting'
+    | 'stageTemplate',
+  op: 'create' | 'update' | 'upsert' | 'deleteMany',
+  args: any,
+) {
+  if (!rawScope.getStore()) reject();
+  const fields = {
+    financeTransactionType: ['name', 'sortOrder', 'isActive'],
+    workHistoryEventTypeSetting: ['value', 'label', 'sortOrder', 'isActive'],
+    documentType: [
+      'name',
+      'category',
+      'description',
+      'required',
+      'trackExpiry',
+      'renewalPeriodDays',
+      'isActive',
+      'expiryReminderDays',
+    ],
+    notificationRule: [
+      'name',
+      'trigger',
+      'entityType',
+      'daysBeforeExpiry',
+      'channels',
+      'recipientRoles',
+      'isActive',
+      'deletedAt',
+    ],
+    stageTemplate: ['order'],
+    systemSetting: ['key', 'value', 'category', 'description', 'isPublic', 'updatedById'],
+  };
+  if (name === 'systemSetting') {
+    const key = args.where?.key;
+    if (!key || Object.keys(args.where).length !== 1) reject();
+    if (op === 'deleteMany') {
+      if (key !== 'notifications.expiryReminderDays') reject();
+    } else if (
+      op !== 'upsert' ||
+      args.create?.key !== key ||
+      !(key === 'notifications.expiryReminderDays' || /^vehicle\.[a-zA-Z]+$/.test(key)) ||
+      'key' in args.update
+    )
+      reject();
+  } else {
+    if (op !== 'create' && op !== 'update') reject();
+    if (op === 'update' && (!args.where?.id || typeof args.where.id !== 'string')) reject();
+    if (name === 'stageTemplate' && op !== 'update') reject();
+  }
+  for (const data of op === 'upsert' ? [args.create, args.update] : op === 'deleteMany' ? [] : [args.data]) {
+    if (!data || Object.keys(data).some((k) => !fields[name].includes(k))) reject();
+    for (const value of Object.values(data)) {
+      if (
+        value != null &&
+        typeof value === 'object' &&
+        !(value instanceof Date) &&
+        !(
+          Array.isArray(value) &&
+          value.every((v) => (name === 'documentType' ? Number.isInteger(v) : typeof v === 'string'))
+        )
+      )
+        reject();
+    }
+  }
+  return modelTicket.run(
     { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
     async () => await (tx as any)[name][op](args),
   );
@@ -68,7 +146,7 @@ function allowModel(model: string, op: string, a: any) {
     ].includes(op)
   )
     return;
-  const ticket = calendarTicket.getStore();
+  const ticket = modelTicket.getStore();
   if (ticket) {
     if (
       !rawScope.getStore() ||
