@@ -94,6 +94,7 @@ export function setCurrentUser(user: AuthUser): void {
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface AuthUser {
+  companyTools?: 'AO1-S';
   id: string;
   email: string;
   firstName: string;

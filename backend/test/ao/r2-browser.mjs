@@ -16,7 +16,6 @@ export function serveR2(app) {
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
-        VITE_AO_LAB: '1',
         VITE_API_URL: '/api/v1',
         VITE_RECAPTCHA_SITE_KEY: '',
       },
@@ -55,7 +54,9 @@ export async function screens(origin, password, tokens, ids) {
     ]);
     assert.equal(response.status(), 200);
     assert.equal(me.status(), 200);
-    assert.equal((await me.json()).id, 'admin');
+    const identity = await me.json();
+    assert.equal(identity.id, 'admin');
+    assert.equal(identity.companyTools, 'AO1-S');
     await page.waitForURL(/\/dashboard(?:\/|$)/);
     tokens.admin = (await response.json()).accessToken;
     assert.ok(tokens.admin);

@@ -307,6 +307,11 @@ try {
     assert.deepEqual(Object.keys(evidence.coverage.report).sort(), [...evidence.final].sort());
     const certified=evidence.application.r2.diagnostics;
     assert.equal(certified.resolved,228);
+    const ordinary = evidence.application.fullApplication;
+    assert.equal(ordinary.status, 'PASS');
+    assert.equal(ordinary.resolved, certified.resolved);
+    assert.equal(ordinary.proofDigest, certified.proofDigest);
+    assert.equal(ordinary.unresolved, 0);
     assert.deepEqual(certified.groups,evidence.coverage.groups);
     assert.equal(certified.proofDigest,sha(JSON.stringify(Object.fromEntries(evidence.final.map(k=>[k,evidence.coverage.report[k]])))));
     evidence.application.prismaDiff = 0;

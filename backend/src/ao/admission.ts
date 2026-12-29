@@ -1,4 +1,4 @@
-// No production entry point or environment override. An AO build needs a
+// No environment override. An AO build needs a
 // verified native catalog AND both migration histories before it can listen.
 import { Client } from 'pg';
 import { readFileSync } from 'node:fs';
@@ -34,7 +34,7 @@ const historical = JSON.parse(read('release-manifest.json')).historical;
 const newest = `SELECT epoch,"approvedBuildRevisions","buildKinds","schemaReleaseId","manifestSha256"
  FROM release_compatibility_epochs ORDER BY "approvedAt" DESC,epoch DESC LIMIT 1`;
 
-export async function verifyAoSchema(c: Client) {
+export async function verifyAoSchema(c: Client, release = false) {
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     await c.query("SET LOCAL statement_timeout='15s'");
@@ -44,7 +44,13 @@ export async function verifyAoSchema(c: Client) {
       await c.query(`SELECT current_setting('server_version_num')::int/10000 major,
      current_database() db,inet_server_addr()=inet '127.0.0.1' AS local`)
     ).rows[0];
-    check(local && /^ao_lab_(16|18)$/.test(db) && [16, 18].includes(major), 'TARGET');
+    const fixture = local && db === 'ao_lab_' + major;
+    const secure =
+      release &&
+      !local &&
+      !db.startsWith('ao_lab_') &&
+      (await c.query('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()')).rows[0]?.ssl === true;
+    check((fixture || secure) && [16, 18].includes(major), 'TARGET');
     check(
       hash(spec) === lock.spec &&
         hash(read('ao/tier-s.prisma')) === lock.prisma &&
@@ -78,7 +84,7 @@ export async function verifyAoSchema(c: Client) {
         ao[3].finishedAt &&
         ao[3].finishedAt >= ao[3].startedAt &&
         ao[3].statementCount === extension[major].count &&
-        ao[3].executedBy === 'lab' &&
+        (fixture ? ao[3].executedBy === 'lab' : !!ao[3].executedBy?.trim() && ao[3].executedBy !== 'lab') &&
         ao[3].specSha256 === hash(extra) &&
         ao[3].sqlSha256 === extension[major].sql &&
         ao[3].gateEvidenceSha256 === lock[major].post &&
@@ -118,6 +124,7 @@ export class AoAdmission {
     private readonly client: Client,
     readonly kind: Kind,
     private readonly revision: string,
+    readonly releaseEpoch?: string,
   ) {
     client.on('error', () => {
       this.live = false;
@@ -128,7 +135,7 @@ export class AoAdmission {
   }
   async start() {
     const c = this.client;
-    const signature = await verifyAoSchema(c);
+    const signature = await verifyAoSchema(c, this.releaseEpoch !== undefined);
     check(!this.live, 'DUPLICATE');
     const lease = (
       await c.query('SELECT pg_backend_pid() pid,pg_try_advisory_lock(hashtextextended($1,0)) ok', [key])
@@ -138,6 +145,7 @@ export class AoAdmission {
     const r = (await c.query(newest)).rows[0];
     check(
       r &&
+        (this.releaseEpoch === undefined || this.releaseEpoch === r.epoch) &&
         r.schemaReleaseId === schemaId &&
         r.manifestSha256 === manifestHash &&
         r.approvedBuildRevisions.length === 1 &&

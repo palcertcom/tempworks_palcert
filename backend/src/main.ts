@@ -29,7 +29,8 @@ const resolveStartupSsl = resolvePoolSsl;
  * scripts/release/release-migrate.mjs). A database that is not exactly at
  * this release's schema stops the start with exit code 1. No bypass.
  */
-async function assertSchemaReady(): Promise<boolean> {
+type AoServer = Awaited<ReturnType<typeof import('./ao/release').startRelease>>;
+async function assertSchemaReady(): Promise<boolean | AoServer> {
   const logger = new Logger('SchemaReadiness');
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
@@ -39,10 +40,23 @@ async function assertSchemaReady(): Promise<boolean> {
   try {
     await client.connect();
     const result = await runReadOnlyReadiness(client);
+    // An AO catalog can never fall back to a writable development client.
+    const marker = (await client.query(`SELECT to_regclass('public.release_compatibility_epochs') IS NOT NULL
+      OR to_regclass('public.release_migration_history') IS NOT NULL AS present`)).rows[0].present;
+    if (marker) {
+      try {
+        const { startRelease } = await import('./ao/release');
+        return await startRelease(client, result.failures.map(f => f.code + ' ' + f.object), getAuthConfig());
+      } catch (error) {
+        const reason = error instanceof Error && /^AO_[A-Z_]+$/.test(error.message) ? error.message : 'AO_STARTUP';
+        logger.error(`AO-1 admission refused (${reason}). No schema changes were made.`);
+        return false;
+      }
+    }
     if (!result.ready) {
       logger.error(
         `Database schema is NOT ready for this release (${result.failures.length} problem(s)): ${summarizeFailures(result)}. `
-        + 'The server will not start. Apply the release migrations with the release tool (docs/software2-improvements/69-RELEASE-MIGRATION-AND-STARTUP-SAFETY.md); the application never migrates by itself.',
+        + 'The server will not start. Check the approved release manifest. No automatic migrations.',
       );
       return false;
     }
@@ -119,12 +133,14 @@ async function bootstrap(rehearsal?: import('./ao/startup').RehearsalClients) {
     return startRehearsal(rehearsal, getAuthConfig());
   }
 
-  if (!(await assertSchemaReady())) {
+  const admission = await assertSchemaReady();
+  if (!admission) {
     process.exitCode = 1;
     return;
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'] });
+  const ao = admission === true ? undefined : admission;
+  const app = ao ? ao.app as NestExpressApplication : await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'] });
 
   // Preserve the Express 4 query contract for bracketed arrays and nested filters.
   app.set('query parser', 'extended');
@@ -153,6 +169,23 @@ async function bootstrap(rehearsal?: import('./ao/startup').RehearsalClients) {
     // The SPA runs on another origin: let it read download file names.
     exposedHeaders: ['Content-Disposition'],
   });
+
+  if (ao) {
+    // The AO composition installs its own stricter validation, writer guard,
+    // locator filter and prefix. Never register an unguarded second router.
+    try {
+      app.enableShutdownHooks();
+      const port = Number(process.env.PORT ?? 3000);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('AO_PORT');
+      await app.listen(port, port === 0 ? '127.0.0.1' : '0.0.0.0');
+      console.log('AO-1 ready ' + JSON.stringify({ port: (app.getHttpServer().address() as import('node:net').AddressInfo).port,
+        resolved: ao.diagnostics.resolved, proof: ao.diagnostics.proofDigest }));
+    } catch {
+      await ao.close();
+      process.exitCode = 1;
+    }
+    return;
+  }
 
   // Global prefix
   app.setGlobalPrefix('api/v1');

@@ -252,7 +252,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     results.extensions.replay = (await installExtensions(c, major, exceptions)).replay;
     assert.equal(results.extensions.replay, 'verified-no-op');
     // Exercise the actual R2 entry point with only disposable credentials.
-    // Its refusal is recorded separately from the AO candidate results.
+    // A fully matching AO catalog without an approved epoch must still stop.
     assert.equal(require('../../package.json').scripts['start:prod'], 'node dist/src/main.js');
     const boot = spawnSync(
       process.execPath,
@@ -275,11 +275,8 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       },
     );
     assert.equal(boot.status, 1);
-    const refusalCount = /Database schema is NOT ready for this release .(\d+) problem/.exec(
-      boot.stdout + boot.stderr,
-    );
-    assert.equal(Number(refusalCount?.[1]), 228);
-    results.fullApplication = { status: 'BLOCKED', exit: boot.status, diagnostics: 228 };
+    assert.match(boot.stdout + boot.stderr, /AO_REFUSED_BUILD/);
+    results.noEpoch = { status: 'REFUSED', exit: boot.status };
     const { tokens, ids } = await fixture(c, conf);
     const all = await layout(c);
     const capture = async () => ({
@@ -313,6 +310,10 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       return content;
     }
     await assert.rejects(start('one', 'NEW'), /AO_REFUSED_BUILD/);
+    await control('bad-revision', 'NEW');
+    results.fullApplication = await (await import('./release.mjs')).releaseTest({
+      c, url:cluster.url(db), tokens, secrets, capture, writes, manifestHash,
+    });
     await control('one', 'NEW');
     await c.query(`INSERT INTO applicants (id,"firstName","lastName",email,phone,"updatedAt","agencyId","tenantId")
        VALUES ('sample','Test','Applicant','stage@example.invalid','000',now(),'agA','A');`);

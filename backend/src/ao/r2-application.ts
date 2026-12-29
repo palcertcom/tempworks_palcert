@@ -1,6 +1,5 @@
 import { R2WriteRoutes, R2Writes } from './write-routes';
-// Separate, explicitly composed loopback entry for the synthetic AO gate.
-// Only the programmatic lab caller supplies the projected clients. The ordinary Prisma pool never becomes
+// Both AO entry paths require validated physical clients. The ordinary Prisma pool never becomes
 // writable here. Only the existing authorized writers get a second pool.
 import { Global, Module, ValidationPipe, DynamicModule, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory, ModulesContainer } from '@nestjs/core';
@@ -47,14 +46,23 @@ export async function prepareR2(
   writer: PrismaService,
   config: AuthConfig,
 ) {
-  const diagnostics = await checkR2(c);
+  const diagnostics = await checkR2(c, lease.releaseEpoch !== undefined);
   const signature = await reader.$queryRaw<
     any[]
   >`SELECT current_database() AS db,current_setting('transaction_read_only') AS ro,inet_server_addr()::text AS host,inet_server_port() AS port`;
-  const expected = (await c.query('SELECT current_database() AS db,inet_server_port() AS port')).rows[0];
+  const expected = (
+    await c.query(
+      'SELECT current_database() AS db,inet_server_port() AS port,inet_server_addr()::text AS host',
+    )
+  ).rows[0];
   const [r] = signature;
-  if (!r || r.ro !== 'on' || r.host !== '127.0.0.1/32' || r.db !== expected.db || r.port !== expected.port)
+  if (!r || r.ro !== 'on' || r.host !== expected.host || r.db !== expected.db || r.port !== expected.port)
     throw new Error('AO_READER_TARGET');
+  const [w] = await writer.$queryRaw<
+    any[]
+  >`SELECT current_database() AS db,inet_server_addr()::text AS host,inet_server_port() AS port`;
+  if (!w || w.host !== expected.host || w.db !== expected.db || w.port !== expected.port)
+    throw new Error('AO_WRITER_TARGET');
   const def = await AoApplication.admit(lease, writer, config);
   const root: DynamicModule = {
     module: IsolatedR2,
@@ -115,9 +123,18 @@ export async function prepareR2(
     });
     app.use((req: Request, res: Response, next: NextFunction) => {
       const send = res.json.bind(res);
-      res.json = ((body: unknown) => send(sanitizeLocators(body))) as typeof res.json;
+      res.json = ((body: unknown) => {
+        const me = req.method === 'GET' && req.path === '/api/v1/auth/me' && res.statusCode === 200;
+        return send(
+          sanitizeLocators(
+            me && body && typeof body === 'object' ? { ...body, companyTools: 'AO1-S' } : body,
+          ),
+        );
+      }) as typeof res.json;
       if (
-        !['GET', 'HEAD'].includes(req.method) &&
+        // Preflight continues only to the CORS policy. The controller guard
+        // still denies unqualified operations independently of this check.
+        !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
         !/^\/api\/v1\/(?:agencies\/[\w-]+\/manager|applicants\/[\w-]+\/owner|employees\/[\w-]+\/profile-lock|documents\/[\w-]+\/notifications\/mute|auth\/(?:logout|login-v2))$/.test(
           req.path,
         ) &&

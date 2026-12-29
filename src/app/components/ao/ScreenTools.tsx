@@ -23,13 +23,13 @@ export type Scope =
   | 'appointments';
 export type Props = { scope: Scope; id?: string };
 export function aoLab() {
-  return import.meta.env.VITE_AO_LAB === '1' && ['localhost', '127.0.0.1'].includes(location.hostname);
+  return getCurrentUser()?.companyTools === 'AO1-S';
 }
 export function ScreenTools(props: Props) {
   const standalone = import.meta.env.VITE_PILOT_MODE === '1' && import.meta.env.VITE_PILOT_COMPANY_TOOLS === '1'
     && location.origin === 'http://127.0.0.1:5173';
-  if (!aoLab() && !standalone)
-    return null;
+  useSyncExternalStore(subscribe, session);
+  if (!aoLab() && !standalone) return null;
   return <Bound {...props} />;
 }
 function Bound({ scope, id }: Props) {

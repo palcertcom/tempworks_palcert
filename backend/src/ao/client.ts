@@ -28,7 +28,11 @@ class AuthorizedCommands extends Set<string> {
     if (!permit) return super.has(command);
     if (
       permit.used ||
-      command !== (permit.table === 'purge-document' ? 'DELETE FROM documents' : (['storage_purge_queue','audit_logs'].includes(permit.table) ? 'INSERT INTO ' : 'UPDATE ') + permit.table)
+      command !==
+        (permit.table === 'purge-document'
+          ? 'DELETE FROM documents'
+          : (['storage_purge_queue', 'audit_logs'].includes(permit.table) ? 'INSERT INTO ' : 'UPDATE ') +
+            permit.table)
     )
       return false;
     permit.used = true;
@@ -79,13 +83,14 @@ export function applicationClient(NativeClient: any, url: string, epoch: string)
     !/^\/ao_lab_(16|18)$/.test(source.pathname)
   )
     throw new Error('AO_DATABASE');
-  const db = new NativeClient({
-    adapter: new PrismaPg({
-      connectionString: url,
-      application_name: 'tw:' + epoch + ':pool',
-      options: '-c timezone=UTC',
-    }),
+  return fencedClient(NativeClient, {
+    connectionString: url,
+    application_name: 'tw:' + epoch + ':pool',
+    options: '-c timezone=UTC',
   });
+}
+export function fencedClient(NativeClient: any, connection: import('pg').PoolConfig) {
+  const db = new NativeClient({ adapter: new PrismaPg(connection) });
   return withMemberships(fenced(db, rawTables));
 }
 export function withMemberships(db: any) {
