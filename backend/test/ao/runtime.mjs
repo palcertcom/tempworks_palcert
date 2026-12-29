@@ -82,6 +82,9 @@ async function fixture(c, config) {
     'agencies:update',
     'workflow:read',
     'attendance:delete',
+    'vehicles:create',
+    'vehicles:update',
+    'vehicles:delete',
     'vehicles:read',
   ];
   for (const tenant of ['A', 'B']) {
@@ -377,6 +380,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
+      Object.assign(results.guardedWrites, await (await import('./fleet-http.mjs')).fleetWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./inbox-http.mjs')).inboxWrites(c,http));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).calendarWrites(c,http,ids));
       Object.assign(results.guardedWrites, await (await import("./calendar-http.mjs")).accountWrites(c,http));

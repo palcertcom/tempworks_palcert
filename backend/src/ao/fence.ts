@@ -168,6 +168,52 @@ export function requirementCommand(
     async () => await (tx as any)[target][operation](args),
   );
 }
+export type FleetModel =
+  | 'vehicle'
+  | 'workshop'
+  | 'maintenanceType'
+  | 'vehicleDriverAssignment'
+  | 'vehicleDocument'
+  | 'maintenanceRecord'
+  | 'maintenanceRecordSparePart'
+  | 'maintenanceRecordAttachments';
+export function fleetCommand(tx: Tx, model: FleetModel, op: 'create' | 'update' | 'deleteMany', args: any) {
+  if (!rawScope.getStore()) reject();
+  if (op === 'deleteMany') {
+    if (
+      model !== 'maintenanceRecordSparePart' ||
+      typeof args.where?.maintenanceRecordId !== 'string' ||
+      !args.where.maintenanceRecordId
+    )
+      reject();
+  } else {
+    if (op === 'update' && (!args.where?.id || typeof args.where.id !== 'string')) reject();
+    if (
+      ['vehicle', 'workshop', 'maintenanceRecord', 'vehicleDocument'].includes(model) &&
+      !(op === 'create'
+        ? args.data.tenantId
+        : args.where.tenantId ||
+          (model === 'vehicleDocument' && args.where.vehicleId && args.where.tenantId === null))
+    )
+      reject();
+    for (const [k, v] of Object.entries(args.data)) {
+      if (v == null || typeof v !== 'object' || v instanceof Date) continue;
+      if (
+        model === 'vehicle' &&
+        k === 'customAttributes' &&
+        !Array.isArray(v) &&
+        Object.values(v).every((x) => typeof x === 'string')
+      )
+        continue;
+      if (Array.isArray(v) && v.every((x) => typeof x === 'string')) continue;
+      reject();
+    }
+  }
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}
 function allowModel(model: string, op: string, a: any) {
   if (
     [

@@ -38,9 +38,9 @@
 | `tenants/:id/memberships` | 3 | 0 | 3 |
 | `tenants` | 6 | 0 | 6 |
 | `users` | 15 | 3 | 12 |
-| `vehicles` | 19 | 0 | 19 |
+| `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 0 | 6 |
-| **المجموع** | **267** | **80** | **187** |
+| **المجموع** | **267** | **99** | **168** |
 
 ## التفاصيل
 
@@ -288,25 +288,25 @@
 | `POST /users/:id/manager-override` | [`UsersController.setManagerOverride`](../../src/users/users.controller.ts#L238) | للمراجعة |
 | `POST /users/:id/permissions` | [`UsersController.setPermission`](../../src/users/users.controller.ts#L278) | للمراجعة |
 | `DELETE /users/:id/permissions/:permission` | [`UsersController.removePermission`](../../src/users/users.controller.ts#L292) | للمراجعة |
-| `POST /vehicles/maintenance/types` | [`VehiclesController.createMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L107) | للمراجعة |
-| `PATCH /vehicles/maintenance/types/:id` | [`VehiclesController.updateMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L116) | للمراجعة |
-| `DELETE /vehicles/maintenance/types/:id` | [`VehiclesController.deleteMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L125) | للمراجعة |
-| `POST /vehicles/maintenance/records` | [`VehiclesController.createMaintenance`](../../src/vehicles/vehicles.controller.ts#L205) | للمراجعة |
-| `PATCH /vehicles/maintenance/records/:id` | [`VehiclesController.updateMaintenance`](../../src/vehicles/vehicles.controller.ts#L214) | للمراجعة |
-| `DELETE /vehicles/maintenance/records/:id` | [`VehiclesController.deleteMaintenance`](../../src/vehicles/vehicles.controller.ts#L223) | للمراجعة |
-| `POST /vehicles/maintenance/records/:id/attachments` | [`VehiclesController.uploadMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L233) | للمراجعة |
-| `DELETE /vehicles/maintenance/attachments/:id` | [`VehiclesController.deleteMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L269) | للمراجعة |
-| `POST /vehicles/workshops` | [`VehiclesController.createWorkshop`](../../src/vehicles/vehicles.controller.ts#L290) | للمراجعة |
-| `PATCH /vehicles/workshops/:id` | [`VehiclesController.updateWorkshop`](../../src/vehicles/vehicles.controller.ts#L308) | للمراجعة |
-| `DELETE /vehicles/workshops/:id` | [`VehiclesController.deleteWorkshop`](../../src/vehicles/vehicles.controller.ts#L317) | للمراجعة |
-| `POST /vehicles` | [`VehiclesController.create`](../../src/vehicles/vehicles.controller.ts#L338) | للمراجعة |
-| `PATCH /vehicles/:id` | [`VehiclesController.update`](../../src/vehicles/vehicles.controller.ts#L347) | للمراجعة |
-| `DELETE /vehicles/:id` | [`VehiclesController.remove`](../../src/vehicles/vehicles.controller.ts#L356) | للمراجعة |
-| `POST /vehicles/:vehicleId/drivers` | [`VehiclesController.assignDriver`](../../src/vehicles/vehicles.controller.ts#L377) | للمراجعة |
-| `DELETE /vehicles/:vehicleId/drivers/:assignmentId` | [`VehiclesController.unassignDriver`](../../src/vehicles/vehicles.controller.ts#L386) | للمراجعة |
-| `POST /vehicles/:vehicleId/documents` | [`VehiclesController.addDocument`](../../src/vehicles/vehicles.controller.ts#L396) | للمراجعة |
-| `PATCH /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.updateDocument`](../../src/vehicles/vehicles.controller.ts#L430) | للمراجعة |
-| `DELETE /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.deleteDocument`](../../src/vehicles/vehicles.controller.ts#L444) | للمراجعة |
+| `POST /vehicles/maintenance/types` | [`VehiclesController.createMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L107) | [`FleetRoutes.createMaintenanceType`](../../src/ao/fleet-routes.ts#L452) |
+| `PATCH /vehicles/maintenance/types/:id` | [`VehiclesController.updateMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L116) | [`FleetRoutes.updateMaintenanceType`](../../src/ao/fleet-routes.ts#L458) |
+| `DELETE /vehicles/maintenance/types/:id` | [`VehiclesController.deleteMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L125) | [`FleetRoutes.deleteMaintenanceType`](../../src/ao/fleet-routes.ts#L468) |
+| `POST /vehicles/maintenance/records` | [`VehiclesController.createMaintenance`](../../src/vehicles/vehicles.controller.ts#L205) | [`FleetRoutes.createMaintenanceRecord`](../../src/ao/fleet-routes.ts#L474) |
+| `PATCH /vehicles/maintenance/records/:id` | [`VehiclesController.updateMaintenance`](../../src/vehicles/vehicles.controller.ts#L214) | [`FleetRoutes.updateMaintenanceRecord`](../../src/ao/fleet-routes.ts#L479) |
+| `DELETE /vehicles/maintenance/records/:id` | [`VehiclesController.deleteMaintenance`](../../src/vehicles/vehicles.controller.ts#L223) | [`FleetRoutes.deleteMaintenanceRecord`](../../src/ao/fleet-routes.ts#L488) |
+| `POST /vehicles/maintenance/records/:id/attachments` | [`VehiclesController.uploadMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L233) | [`FleetRoutes.attach`](../../src/ao/fleet-routes.ts#L374) |
+| `DELETE /vehicles/maintenance/attachments/:id` | [`VehiclesController.deleteMaintenanceAttachment`](../../src/vehicles/vehicles.controller.ts#L269) | [`FleetRoutes.removeAttachment`](../../src/ao/fleet-routes.ts#L421) |
+| `POST /vehicles/workshops` | [`VehiclesController.createWorkshop`](../../src/vehicles/vehicles.controller.ts#L290) | [`FleetRoutes.createWorkshop`](../../src/ao/fleet-routes.ts#L437) |
+| `PATCH /vehicles/workshops/:id` | [`VehiclesController.updateWorkshop`](../../src/vehicles/vehicles.controller.ts#L308) | [`FleetRoutes.updateWorkshop`](../../src/ao/fleet-routes.ts#L442) |
+| `DELETE /vehicles/workshops/:id` | [`VehiclesController.deleteWorkshop`](../../src/vehicles/vehicles.controller.ts#L317) | [`FleetRoutes.deleteWorkshop`](../../src/ao/fleet-routes.ts#L447) |
+| `POST /vehicles` | [`VehiclesController.create`](../../src/vehicles/vehicles.controller.ts#L338) | [`FleetRoutes.createVehicle`](../../src/ao/fleet-routes.ts#L493) |
+| `PATCH /vehicles/:id` | [`VehiclesController.update`](../../src/vehicles/vehicles.controller.ts#L347) | [`FleetRoutes.updateVehicle`](../../src/ao/fleet-routes.ts#L498) |
+| `DELETE /vehicles/:id` | [`VehiclesController.remove`](../../src/vehicles/vehicles.controller.ts#L356) | [`FleetRoutes.deleteVehicle`](../../src/ao/fleet-routes.ts#L503) |
+| `POST /vehicles/:vehicleId/drivers` | [`VehiclesController.assignDriver`](../../src/vehicles/vehicles.controller.ts#L377) | [`FleetRoutes.assign`](../../src/ao/fleet-routes.ts#L172) |
+| `DELETE /vehicles/:vehicleId/drivers/:assignmentId` | [`VehiclesController.unassignDriver`](../../src/vehicles/vehicles.controller.ts#L386) | [`FleetRoutes.unassign`](../../src/ao/fleet-routes.ts#L199) |
+| `POST /vehicles/:vehicleId/documents` | [`VehiclesController.addDocument`](../../src/vehicles/vehicles.controller.ts#L396) | [`FleetRoutes.addDocument`](../../src/ao/fleet-routes.ts#L233) |
+| `PATCH /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.updateDocument`](../../src/vehicles/vehicles.controller.ts#L430) | [`FleetRoutes.editDoc`](../../src/ao/fleet-routes.ts#L267) |
+| `DELETE /vehicles/:vehicleId/documents/:docId` | [`VehiclesController.deleteDocument`](../../src/vehicles/vehicles.controller.ts#L444) | [`FleetRoutes.removeDoc`](../../src/ao/fleet-routes.ts#L277) |
 | `PATCH /workflow/employees/:id/workflow-stage/:stageId` | [`WorkflowController.updateEmployeeWorkflowStage`](../../src/workflow/workflow.controller.ts#L68) | للمراجعة |
 | `PATCH /workflow/employees/:id/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/workflow/workflow.controller.ts#L83) | للمراجعة |
 | `POST /workflow/work-permits` | [`WorkflowController.createWorkPermit`](../../src/workflow/workflow.controller.ts#L107) | للمراجعة |
