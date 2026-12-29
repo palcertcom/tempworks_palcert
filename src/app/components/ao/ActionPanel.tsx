@@ -1,3 +1,4 @@
+import { useToolsLocale, type ToolKey } from './useToolsLocale';
 import { useState } from 'react';
 import { apiFetch } from '../../services/api';
 import { CompanyTools } from './CompanyTools';
@@ -5,25 +6,24 @@ import type { Props } from './ScreenTools';
 const post = (action: string, data: object = {}) =>
   apiFetch('/company-tools/' + action, { method: 'POST', body: JSON.stringify({ data }) });
 const titles = {
-  employee: 'طلبات الوثائق والعقود والتصنيف',
-  applicant: 'المواعيد والوثائق ومراحل الطلب',
-  agency: 'وصول الوكالة للمواعيد',
-  document: 'الاحتفاظ والتنبيهات',
-  note: 'تذكير متكرر',
-  settings: 'سياسات الشركة',
-  type: 'إعدادات هذا النوع',
-  finance: 'استيراد دفعة مالية',
-  inbox: 'التذكيرات القادمة',
-  appointments: 'تخصيص المواعيد',
+  employee: 'employeeTools',
+  applicant: 'applicantTools',
+  agency: 'agencyAccess',
+  document: 'retentionAlerts',
+  note: 'recurring',
+  settings: 'companyPolicies',
+  type: 'typeSettings',
+  finance: 'importBatch',
+  inbox: 'upcoming',
+  appointments: 'customizeAppointments',
+} as const;
+const labels: Record<string, ToolKey> = {
+  REQUESTED: 'requested',
+  APPLIED: 'applied',
+  IN_PROGRESS: 'processing',
+  RECEIVED: 'received',
+  CANCELLED: 'cancelRequest',
 };
-const labels: Record<string, string> = {
-  REQUESTED: 'طلب الوثيقة',
-  APPLIED: 'تم التقديم',
-  IN_PROGRESS: 'قيد المعالجة',
-  RECEIVED: 'تم الاستلام',
-  CANCELLED: 'إلغاء الطلب',
-};
-const fmt = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn');
 function local(value: string) {
   const date = new Date(value);
   if (!Number.isFinite(+date)) throw Error();
@@ -37,9 +37,10 @@ export default function ActionPanel({
   admin,
   agency,
 }: Props & { admin: boolean; agency: boolean }) {
+  const { tr, lang, dir, fmt, appointmentName, appointmentStatus } = useToolsLocale();
   const [opened, setOpened] = useState(false),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(''),
+    [message, setMessage] = useState<ToolKey | ''>(''),
     [state, setState] = useState<any>({});
   const [type, setType] = useState('');
   const owner = { ownerType: scope === 'employee' ? 'EMPLOYEE' : 'APPLICANT', ownerId: id };
@@ -68,11 +69,12 @@ export default function ActionPanel({
           try {
             next[k] = await post(k, v);
           } catch (e: any) {
-            if (e.status !== 403) throw e;
+            if (e.statusCode !== 403) throw e;
+            next.partialAccess = true;
           }
         }),
       );
-      if (!Object.keys(next).length) throw Error();
+      if (!Object.keys(next).some((k) => k !== 'partialAccess')) throw { statusCode: 403 };
     }
     if (scope === 'document') {
       next.retention = await post('retention', { document: id });
@@ -92,7 +94,7 @@ export default function ActionPanel({
         setState({ ...state, review: await post('review') });
       } catch {
         setState({});
-        setMessage('تعذر عرض المراجعة. تحقق من الصلاحيات.');
+        setMessage('reviewFailed');
       } finally {
         setBusy(false);
       }
@@ -106,23 +108,23 @@ export default function ActionPanel({
         await post(action, data);
         committed = true;
         if (action === 'purge-archive') {
-          window.alert('حُذف السجل وأُدرج الملف في قائمة الإزالة المؤجلة.');
+          window.alert(tr('recordDeleted'));
           window.location.replace('/dashboard/documents');
           return;
         }
       }
       await load();
       setOpened(true);
-      setMessage(action ? 'تم الحفظ.' : '');
+      setMessage(action ? 'saved' : '');
     } catch (e: any) {
       setMessage(
         committed
-          ? 'تم الحفظ. أعد فتح القسم لتحديث العرض.'
-          : e.status === 409
-            ? 'تغيّرت البيانات أو لم تكتمل الشروط. أعد فتح القسم.'
-            : e.status === 403
-              ? 'لا تملك صلاحية تنفيذ الإجراء.'
-              : 'تعذّر تنفيذ الطلب. راجع البيانات وحاول مجددًا.',
+          ? 'savedRefresh'
+          : e.statusCode === 409
+            ? 'reload'
+            : e.statusCode === 403
+              ? 'forbidden'
+              : 'retry',
       );
       setOpened(false);
       setState({});
@@ -136,13 +138,13 @@ export default function ActionPanel({
     try {
       work((key) => String(f.get(key) ?? ''));
     } catch {
-      setMessage('راجع التاريخ والوقت المحلي.');
+      setMessage('checkDate');
     }
   };
   const doc = state.requests?.find((r: any) => r.id === type);
   const alarm = state.series;
   return (
-    <section dir="rtl" data-ao={scope} className="twAdd">
+    <section dir={dir} lang={lang} data-ao={scope} className="twAdd">
       <style>{`.twAdd{font:14px/1.7 system-ui;color:#13354e;background:#f5f9fb;border:1px solid #d9e7ec;border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}.twAdd :is(input,button,select){font:inherit;max-width:100%;padding:6px 10px;border:1px solid #bacfdc;border-radius:8px;color:inherit;background:white}.twAdd button{cursor:pointer}.twAdd button:disabled{opacity:.6;cursor:default}.twAdd>button,.twAdd form>button{background:#12665f;color:white}.twAdd fieldset{min-width:0}.twAdd form,.twAdd article{display:flex;flex-wrap:wrap;align-items:end;background:white;border-radius:10px;padding:10px;gap:10px;margin-top:10px}.twAdd label{display:grid;gap:4px;max-width:100%}.twAdd output{padding:0 8px;font-weight:600}.twAdd :is(select,input){min-width:0}.twAdd p{margin:6px 0}`}</style>
       <button
         type="button"
@@ -156,9 +158,10 @@ export default function ActionPanel({
           } else run();
         }}
       >
-        {titles[scope]}
+        {tr(titles[scope])}
       </button>
-      <output aria-live="polite">{busy ? 'جارٍ التنفيذ…' : message}</output>
+      {opened && state.partialAccess && <p>{tr('partialAccess')}</p>}
+      <output aria-live="polite">{busy ? tr('busy') : message && tr(message)}</output>
       {opened && (
         <fieldset disabled={busy}>
           {scope === 'settings' && (
@@ -171,19 +174,19 @@ export default function ActionPanel({
           {scope === 'settings' && (
             <article>
               <button type="button" onClick={() => run('review')}>
-                مراجعة ملكية السجلات
+                {tr('ownership')}
               </button>
               {state.review && (
                 <p>
-                  سجلات تحتاج إلى مراجعة في الشركة الحالية · سير العمل {state.review.workflow} · الوثائق{' '}
-                  {state.review.documents}. لا يُعدّل هذا الفحص أي سجل.
+                  {tr('reviewCounts')} {state.review.workflow} · {tr('documents')} {state.review.documents}.{' '}
+                  {tr('noChanges')}
                 </p>
               )}
             </article>
           )}
           {state.setting && (
             <article>
-              تُعرض مواعيد مرشحي هذه الوكالة فقط.
+              {tr('agencyOnly')}
               <button
                 type="button"
                 onClick={() =>
@@ -195,7 +198,7 @@ export default function ActionPanel({
                   })
                 }
               >
-                {state.setting.value ? 'إيقاف الوصول' : 'السماح بالعرض'}
+                {state.setting.value ? tr('revokeAccess') : tr('allowView')}
               </button>
             </article>
           )}
@@ -203,26 +206,43 @@ export default function ActionPanel({
             <article>
               <div>
                 <p>
-                  {state.retention.hold ? 'تعليق قانوني ساري' : 'لا يوجد تعليق قانوني'} · {state.retention.mayDestroy ? 'مؤهل للحذف النهائي' : 'الإتلاف غير متاح'}
+                  {state.retention.hold ? tr('holdActive') : tr('noHold')} ·{' '}
+                  {state.retention.mayDestroy ? tr('eligible') : tr('unavailable')}
                 </p>
                 <p>
-                  مدة الاحتفاظ بالأيام {state.retention.days ?? 'غير محددة'}{' '}
-                  {state.retention.reviewAt && ' · المراجعة ' + fmt(state.retention.reviewAt)}
+                  {tr('retentionDays')} {state.retention.days ?? tr('unset')}{' '}
+                  {state.retention.reviewAt && ' · ' + tr('review') + ' ' + fmt(state.retention.reviewAt)}
                 </p>
                 <p>
-                  أيام التنبيه قبل الانتهاء {state.expiry.days.join('، ')} ·{' '}
-                  {state.expiry.due ? 'تنبيه مستحق' : 'لا تنبيه مستحق'}
+                  {tr('alertDays')} {state.expiry.days.join(lang === 'ar' ? '، ' : ', ')} ·{' '}
+                  {state.expiry.due ? tr('due') : tr('notDue')}
                 </p>
               </div>
               {admin && state.retention.mayDestroy && (
-                <form key={state.retention.version} onSubmit={submit((get) => {
-                  if (get('reason').trim().length < 8) return setMessage('اكتب سبباً من 8 أحرف على الأقل.');
-                  if (window.confirm('حذف سجل هذه الوثيقة نهائياً وإدراج ملفها للإزالة؟ لا يمكن التراجع عن هذا الإجراء.'))
-                    run('purge-archive', {document:id,reason:get('reason'),confirmation:get('confirmation'),version:state.retention.version});
-                })}>
-                  <label>سبب الحذف النهائي<input name="reason" minLength={8} maxLength={300} required /></label>
-                  <label>للتأكيد اكتب DELETE<input autoComplete="off" name="confirmation" dir="ltr" pattern="DELETE" required /></label>
-                  <button type="submit" style={{background:'#a51e29'}}>حذف الوثيقة نهائياً</button>
+                <form
+                  key={state.retention.version}
+                  onSubmit={submit((get) => {
+                    if (get('reason').trim().length < 8) return setMessage('reasonTooShort');
+                    if (window.confirm(tr('confirmDelete')))
+                      run('purge-archive', {
+                        document: id,
+                        reason: get('reason'),
+                        confirmation: get('confirmation'),
+                        version: state.retention.version,
+                      });
+                  })}
+                >
+                  <label>
+                    {tr('deleteReason')}
+                    <input name="reason" minLength={8} maxLength={300} required />
+                  </label>
+                  <label>
+                    {tr('typeDelete')}
+                    <input autoComplete="off" name="confirmation" dir="ltr" pattern="DELETE" required />
+                  </label>
+                  <button type="submit" style={{ background: '#a51e29' }}>
+                    {tr('deleteDocument')}
+                  </button>
                 </form>
               )}
               {admin && (
@@ -236,7 +256,7 @@ export default function ActionPanel({
                     })
                   }
                 >
-                  {state.retention.hold ? 'رفع التعليق' : 'فرض تعليق قانوني'}
+                  {state.retention.hold ? tr('releaseHold') : tr('applyHold')}
                 </button>
               )}
             </article>
@@ -248,11 +268,11 @@ export default function ActionPanel({
               )}
             >
               <label>
-                الفئة الوظيفية الحالية ·{' '}
+                {tr('category')} ·{' '}
                 {state.catalog.find((i: any) => i.code === state.category.value && i.kind === 'JOB')?.label ??
-                  'غير محددة'}
+                  tr('unset')}
                 <select name="job" required defaultValue="">
-                  <option value="">اختر فئة نشطة</option>
+                  <option value="">{tr('chooseCategory')}</option>
                   {state.catalog
                     .filter((i: any) => i.kind === 'JOB' && i.active)
                     .map((i: any) => (
@@ -262,18 +282,18 @@ export default function ActionPanel({
                     ))}
                 </select>
               </label>
-              <button>إسناد الفئة</button>
+              <button>{tr('assignCategory')}</button>
             </form>
           )}
           {state.contracts?.map((c: any) => (
             <div key={c.id}>
               <p>
-                العقد بتاريخ {fmt(c.startDate)} ·{' '}
+                {tr('contractDate')} {fmt(c.startDate)} ·{' '}
                 {c.linkUnavailable
-                  ? 'الرابط غير متاح'
+                  ? tr('linkUnavailable')
                   : c.needsContract || c.needsTermination
-                    ? 'مرفقات ناقصة'
-                    : 'لا توجد مرفقات ناقصة'}
+                    ? tr('missing')
+                    : tr('complete')}
               </p>
               {['CONTRACT', 'TERMINATION']
                 .filter((k) => (k === 'CONTRACT' ? c.needsContract : c.needsTermination))
@@ -291,9 +311,9 @@ export default function ActionPanel({
                       )}
                     >
                       <label>
-                        {kind === 'CONTRACT' ? 'وثيقة العقد' : 'وثيقة الإنهاء'}
+                        {kind === 'CONTRACT' ? tr('contract') : tr('termination')}
                         <select name="file" required defaultValue="">
-                          <option value="">اختر وثيقة موثّقة</option>
+                          <option value="">{tr('chooseDocument')}</option>
                           {state.files.map((f: any) => (
                             <option key={f.id} value={f.id}>
                               {f.type} · {f.name}
@@ -303,12 +323,12 @@ export default function ActionPanel({
                       </label>
                       <label>
                         <input name="review" type="checkbox" required />
-                        تأكدت من تطابق الوثيقة والعقد
+                        {tr('match')}
                       </label>
-                      <button>تأكيد الربط</button>
+                      <button>{tr('confirmLink')}</button>
                     </form>
                   ) : (
-                    <p key={kind}>لا توجد وثيقة موثقة متاحة للربط.</p>
+                    <p key={kind}>{tr('noDocument')}</p>
                   ),
                 )}
             </div>
@@ -325,12 +345,12 @@ export default function ActionPanel({
               )}
             >
               <label>
-                طلب وثيقة
+                {tr('documentRequest')}
                 <select required value={type} onChange={(e) => setType(e.target.value)}>
-                  <option value="">اختر النوع</option>
+                  <option value="">{tr('selectType')}</option>
                   {state.requests.map((r: any) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} {labels[r.status] ?? ''}
+                      {r.name} {labels[r.status] ? tr(labels[r.status]) : ''}
                     </option>
                   ))}
                 </select>
@@ -338,30 +358,34 @@ export default function ActionPanel({
               {doc && (
                 <>
                   <label>
-                    الخطوة التالية
+                    {tr('nextStep')}
                     <select key={type} name="status" required>
                       {doc.next.map((k: string) => (
                         <option key={k} value={k}>
-                          {labels[k]}
+                          {labels[k] ? tr(labels[k]) : k}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label>
-                    موعد التنبيه المحلي
+                    {tr('localAlert')}
                     <input name="deadline" type="datetime-local" />
                   </label>
-                  <button>تحديث الطلب</button>
+                  <button>{tr('updateRequest')}</button>
                 </>
               )}
             </form>
           )}
           {state.visits && (
             <>
-              <p>المواعيد المسجلة ({state.visits.length})</p>
+              <p>
+                {tr('appointments')} ({state.visits.length})
+              </p>
               {state.visits.map((v: any) => (
                 <p key={v.id}>
-                  {fmt(v.startsAt)} · {v.type} · {v.status}
+                  {fmt(v.startsAt)} ·{' '}
+                  {appointmentName(v.type, state.types?.find((item: any) => item.code === v.type)?.label)} ·{' '}
+                  {appointmentStatus(v.status)}
                 </p>
               ))}
             </>
@@ -378,21 +402,21 @@ export default function ActionPanel({
               )}
             >
               <label>
-                نوع الموعد
+                {tr('type')}
                 <select required name="visit">
                   {state.types.map((t: any) => (
                     <option key={t.code} value={t.code}>
-                      {t.label}
+                      {appointmentName(t.code, t.label)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                وقت الموعد المحلي
+                {tr('localAppointment')}
                 <input required name="at" type="datetime-local" />
               </label>
-              <button>إضافة موعد</button>
-              <small>تذكير قبل 24 ساعة</small>
+              <button>{tr('addAppointment')}</button>
+              <small>{tr('oneDay')}</small>
             </form>
           )}
           {!!state.cycles?.length && (
@@ -403,7 +427,7 @@ export default function ActionPanel({
               })}
             >
               <label>
-                إعادة فتح مرحلة
+                {tr('reopen')}
                 <select name="cycle" required>
                   {state.cycles.map((r: any, i: number) => (
                     <option key={i} value={i}>
@@ -413,15 +437,15 @@ export default function ActionPanel({
                 </select>
               </label>
               <label>
-                سبب الرجوع
+                {tr('reopenReason')}
                 <input required minLength={5} maxLength={500} name="reason" />
               </label>
-              <button>بدء دورة موافقات جديدة</button>
+              <button>{tr('approval')}</button>
             </form>
           )}
           {scope === 'note' && (
             <>
-              <p>{alarm ? 'التذكير الحالي ' + fmt(alarm.due_at) : 'اختر وقت التذكير حسب توقيت جهازك.'}</p>
+              <p>{alarm ? tr('currentReminder') + ' ' + fmt(alarm.due_at) : tr('chooseTime')}</p>
               <form
                 onSubmit={submit((g) =>
                   run('schedule', {
@@ -436,33 +460,33 @@ export default function ActionPanel({
                 )}
               >
                 <label>
-                  الموعد
+                  {tr('when')}
                   <input name="due" required type="datetime-local" />
                 </label>
                 <label>
-                  التكرار
+                  {tr('recurrence')}
                   <select name="repeat">
-                    <option value="DAILY">يومي</option>
-                    <option value="WEEKLY">أسبوعي</option>
-                    <option value="MONTHLY">شهري</option>
-                    <option value="CUSTOM">عدد أيام مخصص</option>
+                    <option value="DAILY">{tr('daily')}</option>
+                    <option value="WEEKLY">{tr('weekly')}</option>
+                    <option value="MONTHLY">{tr('monthly')}</option>
+                    <option value="CUSTOM">{tr('customDays')}</option>
                   </select>
                 </label>
                 <label>
-                  الفاصل المخصص
+                  {tr('interval')}
                   <input name="days" type="number" min="1" max="365" defaultValue="1" />
                 </label>
                 <label>
-                  نهاية اختيارية
+                  {tr('end')}
                   <input name="end" type="datetime-local" />
                 </label>
-                <button>{alarm ? 'تعديل التذكير' : 'حفظ التذكير'}</button>
+                <button>{alarm ? tr('editReminder') : tr('saveReminder')}</button>
                 {alarm && (
                   <button
                     type="button"
                     onClick={() => run('respond', { id: alarm.id, due: alarm.due_at, action: 'STOP' })}
                   >
-                    إيقاف التكرار
+                    {tr('stopRepeating')}
                   </button>
                 )}
               </form>

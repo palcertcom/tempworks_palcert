@@ -90,11 +90,17 @@ export function AppointmentFormDialog({ open, onClose, ownerType, ownerId, editi
     } else {
       setDraft(emptyDraft());
     }
+  }, [open, editing, ownerType, ownerId]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
     setOptions(null);
     appointmentsApi.responsibleOptions(ownerType, ownerId)
-      .then(setOptions)
-      .catch((e) => { setOptions([]); toast.error(isApiError(e) ? e.message : t('appointments.loadFailed')); });
-  }, [open, editing, ownerType, ownerId, t]);
+      .then(rows => { if (active) setOptions(rows); })
+      .catch((e) => { if (!active) return; setOptions([]); toast.error(isApiError(e) ? e.message : t('appointments.loadFailed')); });
+    return () => { active = false; };
+  }, [open, ownerType, ownerId, t]);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -280,7 +286,7 @@ export function AppointmentCancelDialog({ appointment, onClose, onDone }: { appo
 }
 
 export function AppointmentHistoryDialog({ appointment, onClose }: { appointment: Appointment | null; onClose: () => void }) {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
   const [events, setEvents] = useState<AppointmentEvent[] | null>(null);
   useEffect(() => {
     if (!appointment) return;
@@ -308,7 +314,7 @@ export function AppointmentHistoryDialog({ appointment, onClose }: { appointment
                     <span dir="ltr">{e.details.from?.localDate} {e.details.from?.localTime} → {e.details.to.localDate} {e.details.to.localTime}</span>
                   )}
                   {e.action === 'UPDATED' && Array.isArray(e.details?.fields) && e.details!.fields.length > 0 && (
-                    <span>{e.details!.fields.map((f: string) => t(`appointments.field.${f}`, { defaultValue: f })).join(', ')}</span>
+                    <span>{e.details!.fields.map((f: string) => t(`appointments.field.${f}`, { defaultValue: f })).join(i18n.dir() === 'rtl' ? '، ' : ', ')}</span>
                   )}
                   {e.action === 'UPDATED' && e.details?.reminder && (
                     <span>{t('appointments.reminderChanged')}</span>
@@ -317,7 +323,7 @@ export function AppointmentHistoryDialog({ appointment, onClose }: { appointment
                     <span>{t(`appointments.suppressedReason.${e.details.reason}`, { defaultValue: String(e.details.reason) })}</span>
                   )}
                   {e.action === 'CANCELLED' && e.details?.reason && <span className="italic">{String(e.details.reason)}</span>}
-                  <span className="text-muted-foreground ms-auto" dir="ltr">{new Date(e.createdAt).toLocaleString()}</span>
+                  <span className="text-muted-foreground ms-auto" dir="ltr">{new Date(e.createdAt).toLocaleString(i18n.language)}</span>
                 </li>
               ))}
             </ul>

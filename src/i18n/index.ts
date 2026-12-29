@@ -25,11 +25,13 @@ import enErrors    from './locales/en/errors.json';
 import enDashboard from './locales/en/dashboard.json';
 import enUi        from './locales/en/ui.json';
 import enPages     from './locales/en/pages.json';
+import enInbox    from './locales/en/inbox.json';
+import enTools    from './locales/en/tools.json';
 
 const ENGLISH_RESOURCES: Record<Namespace, Record<string, unknown>> = {
   common: enCommon, nav: enNav, auth: enAuth, public: enPublic,
   enums: enEnums, errors: enErrors, dashboard: enDashboard,
-  ui: enUi, pages: enPages,
+  ui: enUi, pages: enPages, tools: enTools, inbox: enInbox,
 };
 
 // Lazy-load every other locale via dynamic imports. Each locale becomes its

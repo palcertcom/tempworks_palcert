@@ -77,23 +77,22 @@ export function NotificationSettings() {
     const hour = Number(hStr);
     const minute = Number(mStr);
     if (!Number.isInteger(hour) || !Number.isInteger(minute)) {
-      toast.error(t('notifications.digest.invalidTime', { defaultValue: 'Enter a valid time (HH:MM).' }));
+      toast.error(t('inbox:invalidTime'));
       return;
     }
     setSavingSchedule(true);
     try {
       await notificationsApi.adminSetDigestSchedule({ hour, minute, timezone: digestTz });
-      toast.success(t('notifications.digest.scheduleSaved', { defaultValue: 'Daily digest schedule saved' }));
+      toast.success(t('inbox:scheduleSaved'));
     } catch (e: any) {
-      toast.error(e?.message || t('notifications.digest.scheduleFailed', { defaultValue: 'Failed to save schedule' }));
+      toast.error(e?.message || t('inbox:scheduleFailed'));
     } finally {
       setSavingSchedule(false);
     }
   };
 
   const summarise = (r: { emailsSent: number; recipients: number; rows: number }) =>
-    t('notifications.digest.sentSummary', {
-      defaultValue: '{{emails}} email(s) sent · {{rows}} item(s) · {{recipients}} recipient(s)',
+    t('inbox:sentSummary', {
       emails: r.emailsSent, rows: r.rows, recipients: r.recipients,
     });
 
@@ -102,10 +101,10 @@ export function NotificationSettings() {
     try {
       const r = await notificationsApi.adminDigestSendMe();
       r.emailsSent > 0
-        ? toast.success(`${t('notifications.digest.sentMe', { defaultValue: 'Digest sent to you' })} — ${summarise(r)}`)
-        : toast.info(t('notifications.digest.nothingPending', { defaultValue: 'No pending document notifications for you.' }));
+        ? toast.success(`${t('inbox:sentMe')} — ${summarise(r)}`)
+        : toast.info(t('inbox:nothingPending'));
     } catch (e: any) {
-      toast.error(e?.message || t('notifications.digest.sendFailed', { defaultValue: 'Failed to send digest' }));
+      toast.error(e?.message || t('inbox:sendFailed'));
     } finally {
       setSendingMe(false);
     }
@@ -116,10 +115,10 @@ export function NotificationSettings() {
     try {
       const r = await notificationsApi.adminDigestSendAll();
       r.emailsSent > 0
-        ? toast.success(`${t('notifications.digest.sentAll', { defaultValue: 'Digest sent to all recipients' })} — ${summarise(r)}`)
-        : toast.info(t('notifications.digest.nothingPendingAll', { defaultValue: 'No pending document notifications to send.' }));
+        ? toast.success(`${t('inbox:sentAll')} — ${summarise(r)}`)
+        : toast.info(t('inbox:nothingPendingAll'));
     } catch (e: any) {
-      toast.error(e?.message || t('notifications.digest.sendFailed', { defaultValue: 'Failed to send digest' }));
+      toast.error(e?.message || t('inbox:sendFailed'));
     } finally {
       setSendingAll(false);
     }
@@ -191,7 +190,7 @@ export function NotificationSettings() {
         </div>
         <Button onClick={handleSave} disabled={saving || !dirty}>
           {saving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}
-          {saving ? 'Saving…' : 'Save Changes'}
+          {saving ? t('inbox:saving') : t('inbox:saveChanges')}
         </Button>
       </div>
 
@@ -200,9 +199,9 @@ export function NotificationSettings() {
         <CardContent className="p-4 flex items-start gap-3">
           <Info className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-blue-700 dark:text-blue-300">
-            <strong>In-App</strong> — shown in your Notifications inbox.&nbsp;
-            <strong>Email</strong> — sent to your account email.&nbsp;
-            <strong>SMS</strong> — not yet available (coming soon).
+            <strong>{t('inbox:in_app')}</strong> — {t('inbox:appHint')}&nbsp;
+            <strong>{t('inbox:email')}</strong> — {t('inbox:emailHint')}&nbsp;
+            <strong>SMS</strong> — {t('inbox:soon')}
           </div>
         </CardContent>
       </Card>
@@ -213,21 +212,19 @@ export function NotificationSettings() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              {t('notifications.digest.title', { defaultValue: 'Daily Document Digest' })}
-              <Badge variant="outline" className="text-[10px] uppercase">{t('notifications.digest.superOnly', { defaultValue: 'Super User' })}</Badge>
+              {t('inbox:title')}
+              <Badge variant="outline" className="text-[10px] uppercase">{t('inbox:superOnly')}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t('notifications.digest.help', {
-                defaultValue: 'Document notifications (expiring soon, expired, rejected) are consolidated into one daily email. Choose when the scheduled digest is sent, or trigger it manually below.',
-              })}
+              {t('inbox:help')}
             </p>
 
             {/* Schedule */}
             <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.digest.timeLabel', { defaultValue: 'Daily send time' })}</Label>
+                <Label className="text-xs">{t('inbox:timeLabel')}</Label>
                 <Input
                   type="time"
                   className="h-9 w-32"
@@ -237,7 +234,7 @@ export function NotificationSettings() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.digest.tzLabel', { defaultValue: 'Timezone' })}</Label>
+                <Label className="text-xs">{t('inbox:tzLabel')}</Label>
                 <Input
                   className="h-9 w-56"
                   value={digestTz}
@@ -248,7 +245,7 @@ export function NotificationSettings() {
               </div>
               <Button onClick={handleSaveSchedule} disabled={savingSchedule || !scheduleLoaded}>
                 {savingSchedule ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}
-                {t('notifications.digest.saveSchedule', { defaultValue: 'Save Schedule' })}
+                {t('inbox:saveSchedule')}
               </Button>
             </div>
 
@@ -258,16 +255,14 @@ export function NotificationSettings() {
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="outline" onClick={handleSendMe} disabled={sendingMe}>
                 {sendingMe ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Send className="w-4 h-4 me-2" />}
-                {t('notifications.digest.sendMe', { defaultValue: 'Send Me' })}
+                {t('inbox:sendMe')}
               </Button>
               <Button variant="outline" onClick={handleSendAll} disabled={sendingAll}>
                 {sendingAll ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Users className="w-4 h-4 me-2" />}
-                {t('notifications.digest.sendAll', { defaultValue: 'Send All' })}
+                {t('inbox:sendAll')}
               </Button>
               <span className="text-xs text-muted-foreground">
-                {t('notifications.digest.triggerHelp', {
-                  defaultValue: 'Send Me delivers your own pending digest now; Send All runs the full scheduled digest for every recipient.',
-                })}
+                {t('inbox:triggerHelp')}
               </span>
             </div>
           </CardContent>
@@ -280,19 +275,19 @@ export function NotificationSettings() {
         return (
           <Card key={category}>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">{category} Notifications</CardTitle>
+              <CardTitle className="text-base">{t('inbox:' + category, { defaultValue: category })} · {t('notifications.center.title')}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {/* Column headers */}
               <div className="flex items-center border-b px-6 py-3 bg-muted/30">
                 <div className="flex-1" />
                 <div className="flex items-center gap-6">
-                  <ChannelHeader icon={<Bell className="w-4 h-4" />} label="In-App" />
-                  <ChannelHeader icon={<Mail className="w-4 h-4" />} label="Email" />
+                  <ChannelHeader icon={<Bell className="w-4 h-4" />} label={t('inbox:in_app')} />
+                  <ChannelHeader icon={<Mail className="w-4 h-4" />} label={t('inbox:email')} />
                   <ChannelHeader
                     icon={<MessageSquare className="w-4 h-4 opacity-40" />}
                     label="SMS"
-                    sub="Soon"
+                    sub={t('inbox:soon')}
                   />
                 </div>
               </div>
@@ -304,13 +299,14 @@ export function NotificationSettings() {
                   <div key={evt.key}>
                     <div className="flex items-center px-6 py-4">
                       <div className="flex-1 min-w-0 pe-4">
-                        <p className="text-sm font-medium">{evt.label}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{evt.description}</p>
+                        <p className="text-sm font-medium">{t('inbox:eventName.' + evt.key, { defaultValue: evt.label })}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{t('inbox:eventHelp.' + evt.key, { defaultValue: evt.description })}</p>
                       </div>
                       <div className="flex items-center gap-6">
                         {/* In-App toggle */}
                         <div className="min-w-[72px] flex justify-center">
                           <Switch
+                            aria-label={t('inbox:eventName.' + evt.key, { defaultValue: evt.label }) + ' · ' + t('inbox:in_app')}
                             checked={p.in_app}
                             onCheckedChange={() => toggle(evt.key, 'in_app')}
                           />
@@ -318,6 +314,7 @@ export function NotificationSettings() {
                         {/* Email toggle */}
                         <div className="min-w-[72px] flex justify-center">
                           <Switch
+                            aria-label={t('inbox:eventName.' + evt.key, { defaultValue: evt.label }) + ' · ' + t('inbox:email')}
                             checked={p.email}
                             onCheckedChange={() => toggle(evt.key, 'email')}
                           />
@@ -341,7 +338,7 @@ export function NotificationSettings() {
       {meta.length === 0 && (
         <div className="text-center py-12 text-muted-foreground">
           <Bell className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p>No notification types configured.</p>
+          <p>{t('inbox:noTypes')}</p>
         </div>
       )}
 
@@ -349,10 +346,10 @@ export function NotificationSettings() {
       {dirty && (
         <div className="sticky bottom-4 flex justify-end">
           <div className="bg-card border rounded-lg shadow-lg px-4 py-3 flex items-center gap-3">
-            <span className="text-sm text-muted-foreground">{t('notifications.settings.unsavedChanges')}</span>
+            <span className="text-sm text-muted-foreground">{t('inbox:unsavedChanges')}</span>
             <Button size="sm" onClick={handleSave} disabled={saving}>
               {saving ? <Loader2 className="w-4 h-4 me-1.5 animate-spin" /> : <Save className="w-4 h-4 me-1.5" />}
-              Save
+              {t('inbox:save')}
             </Button>
           </div>
         </div>

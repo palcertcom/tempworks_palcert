@@ -17,6 +17,7 @@
  * from Y/M/D parts, never `new Date()` on a date-only value).
  */
 import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CalendarIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { Calendar } from './calendar';
@@ -75,13 +76,14 @@ export function DateInput({
   id,
   name,
   className,
-  placeholder = 'dd.mm.yyyy',
+  placeholder,
   required,
   disabled,
   min,
   max,
   ...rest
 }: DateInputProps) {
+  const { t } = useTranslation('tools');
   const [text, setText] = useState<string>(isoToDisplay(value));
   const [open, setOpen] = useState(false);
   const lastEmitted = useRef<string>(value ?? '');
@@ -127,7 +129,7 @@ export function DateInput({
         inputMode="numeric"
         value={text}
         onChange={(e) => handleText(e.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('dateFormat')}
         required={required}
         disabled={disabled}
         className="pe-9"
@@ -138,7 +140,7 @@ export function DateInput({
           <button
             type="button"
             disabled={disabled}
-            aria-label="Open calendar"
+            aria-label={t('openCalendar')}
             className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             <CalendarIcon className="w-4 h-4" />
@@ -147,6 +149,7 @@ export function DateInput({
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
             mode="single"
+            labels={{ labelNext: () => t('nextMonth'), labelPrevious: () => t('prevMonth') }}
             selected={isoToDate(value)}
             onSelect={handlePick}
             defaultMonth={isoToDate(value)}

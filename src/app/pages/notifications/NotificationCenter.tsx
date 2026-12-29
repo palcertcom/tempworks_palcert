@@ -1,5 +1,5 @@
 import { ScreenTools } from '../../components/ao/ScreenTools';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
@@ -73,6 +73,9 @@ function NotificationRow({
   onToggleSelect: (id: string) => void;
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation('inbox');
+  const channel = n.channel && t(n.channel, { defaultValue: String(n.channel) });
+  const priority = n.priority && t(n.priority, { defaultValue: String(n.priority) });
 
   const handleClick = () => {
     if (!n.isRead) onMarkRead(n.id);
@@ -99,7 +102,7 @@ function NotificationRow({
         <Checkbox
           checked={selected}
           onCheckedChange={() => onToggleSelect(n.id)}
-          aria-label="Select notification"
+          aria-label={t('select')}
         />
       </div>
       {/* Dot + icon */}
@@ -126,9 +129,9 @@ function NotificationRow({
               <Badge
                 variant="outline"
                 className="text-[10px] uppercase tracking-wide whitespace-nowrap text-muted-foreground"
-                title={n.channel}
+                title={channel}
               >
-                {n.channel === 'in_app' ? 'In-App' : n.channel === 'email' ? 'Email' : n.channel}
+                {channel}
               </Badge>
             )}
             {n.priority && n.priority !== 'NORMAL' && (
@@ -141,9 +144,9 @@ function NotificationRow({
                   : n.priority === 'HIGH' ? 'bg-orange-500'
                   : 'bg-slate-400'
                 } text-white`}
-                title={`Priority: ${n.priority}`}
+                title={t('priority') + ' · ' + priority}
               >
-                {n.priority}
+                {priority}
               </Badge>
             )}
             {n.eventType && (
@@ -162,7 +165,7 @@ function NotificationRow({
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ms-1" onClick={e => e.stopPropagation()}>
         {!n.isRead ? (
           <button
-            title="Mark as read"
+            title={t('read')}
             onClick={() => onMarkRead(n.id)}
             className="w-7 h-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
           >
@@ -170,7 +173,7 @@ function NotificationRow({
           </button>
         ) : (
           <button
-            title="Mark as unread"
+            title={t('unread')}
             onClick={() => onMarkUnread(n.id)}
             className="w-7 h-7 flex items-center justify-center rounded hover:bg-accent text-muted-foreground hover:text-foreground"
           >
@@ -178,7 +181,7 @@ function NotificationRow({
           </button>
         )}
         <button
-          title="Delete"
+          title={t('delete')}
           onClick={() => onDelete(n.id)}
           className="w-7 h-7 flex items-center justify-center rounded hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-500"
         >
@@ -192,7 +195,7 @@ function NotificationRow({
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function NotificationCenter() {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
   const tenantVersion = useTenantSyncVersion();
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
   const tenant = useSuperUserTenantFilter();
@@ -200,7 +203,7 @@ export function NotificationCenter() {
   // with NotificationSettings via the in-memory cache. Replaces the
   // hardcoded label table that used to live in this file.
   const notifMeta = useNotificationMeta();
-  const resolveEventLabel = (eventType?: string) => eventLabel(notifMeta, eventType);
+  const resolveEventLabel = (eventType?: string) => eventType ? t('inbox:eventName.' + eventType, { defaultValue: eventLabel(notifMeta, eventType) }) : '';
   const [notifications, setNotifications] = useState<any[]>([]);
   const [total, setTotal]     = useState(0);
   const [page, setPage]       = useState(1);
@@ -256,13 +259,17 @@ export function NotificationCenter() {
     return p;
   }, [page, filterIsRead, filterType, filterEventType, filterCategory, filterChannel, filterPriority, filterRelatedPerson, sortBy, sortOrder, filterDateFrom, filterDateTo, searchTerm, tenant.tenantFilter]);
 
+  // Rows with translation keys are localized by the API using Accept-Language.
+  const requestId = useRef(0);
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
     try {
       const [res, countRes] = await Promise.all([
         notificationsApi.list(buildParams()),
         notificationsApi.getUnreadCount(),
       ]);
+      if (request !== requestId.current) return;
       setNotifications(res?.data ?? []);
       // Backend returns { data, total } (no `meta` wrapper) — reading
       // res.meta.total was always undefined → header showed '0 total'
@@ -270,11 +277,11 @@ export function NotificationCenter() {
       setTotal(res?.total ?? res?.meta?.total ?? (Array.isArray(res?.data) ? res.data.length : 0));
       setUnreadCount(countRes?.count ?? 0);
     } catch {
-      toast.error(t('notifications.toast.loadFailed'));
+      if (request === requestId.current) toast.error(t('notifications.toast.loadFailed'));
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
-  }, [buildParams, tenantVersion]);
+  }, [buildParams, tenantVersion, i18n.language, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -310,7 +317,7 @@ export function NotificationCenter() {
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: false, readAt: null } : n));
       setUnreadCount(c => c + 1);
     } catch {
-      toast.error(t('notifications.toast.markUnreadFailed', { defaultValue: 'Failed to mark as unread' }));
+      toast.error(t('inbox:markUnreadFailed'));
     }
   };
 
@@ -339,9 +346,9 @@ export function NotificationCenter() {
       setNotifications(prev => prev.map(n => selectedIds.has(n.id) ? { ...n, isRead: true, readAt: new Date().toISOString() } : n));
       setUnreadCount(c => Math.max(0, c - (res?.updated ?? 0)));
       clearSelection();
-      toast.success(t('notifications.toast.bulkMarkReadSuccess', { defaultValue: '{{count}} marked as read', count: res?.updated ?? ids.length }));
+      toast.success(t('inbox:bulkMarkReadSuccess', { count: res?.updated ?? ids.length }));
     } catch {
-      toast.error(t('notifications.toast.bulkMarkReadFailed', { defaultValue: 'Bulk mark-read failed' }));
+      toast.error(t('inbox:bulkMarkReadFailed'));
     } finally {
       setBulkBusy(false);
     }
@@ -356,9 +363,9 @@ export function NotificationCenter() {
       setNotifications(prev => prev.map(n => selectedIds.has(n.id) ? { ...n, isRead: false, readAt: null } : n));
       setUnreadCount(c => c + (res?.updated ?? 0));
       clearSelection();
-      toast.success(t('notifications.toast.bulkMarkUnreadSuccess', { defaultValue: '{{count}} marked as unread', count: res?.updated ?? ids.length }));
+      toast.success(t('inbox:bulkMarkUnreadSuccess', { count: res?.updated ?? ids.length }));
     } catch {
-      toast.error(t('notifications.toast.bulkMarkUnreadFailed', { defaultValue: 'Bulk mark-unread failed' }));
+      toast.error(t('inbox:bulkMarkUnreadFailed'));
     } finally {
       setBulkBusy(false);
     }
@@ -367,12 +374,11 @@ export function NotificationCenter() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
     const ok = await confirm({
-      title: t('notifications.toast.bulkDeleteTitle', { defaultValue: 'Delete selected?' }),
-      description: t('notifications.toast.bulkDeleteConfirm', {
-        defaultValue: 'Permanently dismiss {{count}} notification(s)?',
+      title: t('inbox:bulkDeleteTitle'),
+      description: t('inbox:bulkDeleteConfirm', {
         count: selectedIds.size,
       }),
-      confirmText: t('common.delete', { defaultValue: 'Delete' }),
+      confirmText: t('inbox:delete'),
       tone: 'destructive',
     });
     if (!ok) return;
@@ -385,9 +391,9 @@ export function NotificationCenter() {
       setTotal(t => Math.max(0, t - (res?.deleted ?? ids.length)));
       setUnreadCount(c => Math.max(0, c - removedUnread));
       clearSelection();
-      toast.success(t('notifications.toast.bulkDeleteSuccess', { defaultValue: '{{count}} dismissed', count: res?.deleted ?? ids.length }));
+      toast.success(t('inbox:bulkDeleteSuccess', { count: res?.deleted ?? ids.length }));
     } catch {
-      toast.error(t('notifications.toast.bulkDeleteFailed', { defaultValue: 'Bulk delete failed' }));
+      toast.error(t('inbox:bulkDeleteFailed'));
     } finally {
       setBulkBusy(false);
     }
@@ -433,7 +439,7 @@ export function NotificationCenter() {
         <div>
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('notifications.center.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'} · {total} total
+            {unreadCount > 0 ? t('inbox:unreadCount', { num: unreadCount }) : t('inbox:caughtUp')} · {t('inbox:totalCount', { num: total })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -447,7 +453,7 @@ export function NotificationCenter() {
           <Button variant="outline" size="sm" asChild>
             <Link to="/dashboard/notifications/settings">
               <Settings className="w-4 h-4 me-2" />
-              Settings
+              {t('inbox:settings')}
             </Link>
           </Button>
           <Button
@@ -457,15 +463,15 @@ export function NotificationCenter() {
             className={hasActiveFilters ? 'border-blue-500 text-blue-600' : ''}
           >
             <Filter className="w-4 h-4 me-2" />
-            Filters {hasActiveFilters && <Badge className="ms-1 h-4 text-xs bg-blue-500">{[filterIsRead !== 'all', filterType !== 'all', filterEventType !== 'all', filterCategory !== 'all', filterChannel !== 'all', filterPriority !== 'all', !!filterRelatedPerson.trim(), !!filterDateFrom, !!filterDateTo, !!searchTerm].filter(Boolean).length}</Badge>}
+            {t('inbox:filters')} {hasActiveFilters && <Badge className="ms-1 h-4 text-xs bg-blue-500">{[filterIsRead !== 'all', filterType !== 'all', filterEventType !== 'all', filterCategory !== 'all', filterChannel !== 'all', filterPriority !== 'all', !!filterRelatedPerson.trim(), !!filterDateFrom, !!filterDateTo, !!searchTerm].filter(Boolean).length}</Badge>}
           </Button>
           {unreadCount > 0 && (
             <Button size="sm" onClick={handleMarkAllRead} disabled={markingAll}>
               <CheckCheck className="w-4 h-4 me-2" />
-              {markingAll ? 'Marking…' : 'Mark All Read'}
+              {markingAll ? t('inbox:marking') : t('notifications.center.markAllRead')}
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={() => { setPage(1); load(); }}>
+          <Button variant="ghost" size="icon" aria-label={t('inbox:refresh')} onClick={() => { setPage(1); load(); }}>
             <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
@@ -477,7 +483,7 @@ export function NotificationCenter() {
         <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="ps-9"
-          placeholder={t('notifications.center.searchPh', { defaultValue: 'Search notifications…' })}
+          placeholder={t('inbox:searchPh')}
           value={searchInput}
           onChange={e => { setSearchInput(e.target.value); setPage(1); }}
         />
@@ -486,7 +492,7 @@ export function NotificationCenter() {
             type="button"
             onClick={() => { setSearchInput(''); setPage(1); }}
             className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            aria-label={t('common.clear', { defaultValue: 'Clear' })}
+            aria-label={t('inbox:clear')}
           >
             ×
           </button>
@@ -500,12 +506,12 @@ export function NotificationCenter() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {tenant.isPlatformSuper && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Tenant</Label>
+                  <Label className="text-xs">{t('inbox:tenant')}</Label>
                   <TenantFilterSelect value={tenant.tenantFilter} onChange={tenant.setTenantFilter} options={tenant.tenantOptions} />
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label className="text-xs">Status</Label>
+                <Label className="text-xs">{t('inbox:status')}</Label>
                 <Select value={filterIsRead} onValueChange={v => { setFilterIsRead(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -516,16 +522,16 @@ export function NotificationCenter() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Type</Label>
+                <Label className="text-xs">{t('inbox:type')}</Label>
                 <Select value={filterType} onValueChange={v => { setFilterType(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t('notifications.center.allTypes')}</SelectItem>
-                    <SelectItem value="DOCUMENT_EXPIRY">Document</SelectItem>
-                    <SelectItem value="FINANCIAL">Financial</SelectItem>
-                    <SelectItem value="WARNING">Warning</SelectItem>
-                    <SelectItem value="INFO">Info</SelectItem>
-                    <SelectItem value="SYSTEM">System</SelectItem>
+                    <SelectItem value="DOCUMENT_EXPIRY">{t('inbox:document')}</SelectItem>
+                    <SelectItem value="FINANCIAL">{t('inbox:Financial')}</SelectItem>
+                    <SelectItem value="WARNING">{t('inbox:warning')}</SelectItem>
+                    <SelectItem value="INFO">{t('inbox:info')}</SelectItem>
+                    <SelectItem value="SYSTEM">{t('inbox:System')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -535,17 +541,17 @@ export function NotificationCenter() {
                   registry on the backend so a new category surfaces
                   automatically. */}
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.center.category', { defaultValue: 'Category' })}</Label>
+                <Label className="text-xs">{t('inbox:category')}</Label>
                 <Select value={filterCategory} onValueChange={v => { setFilterCategory(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">{t('notifications.center.allCategories', { defaultValue: 'All Categories' })}</SelectItem>
-                    <SelectItem value="Documents">Documents</SelectItem>
-                    <SelectItem value="Financial">Financial</SelectItem>
-                    <SelectItem value="Applicants">Applicants</SelectItem>
-                    <SelectItem value="Employees">Employees</SelectItem>
-                    <SelectItem value="Pipeline">Pipeline</SelectItem>
-                    <SelectItem value="System">System</SelectItem>
+                    <SelectItem value="all">{t('inbox:allCategories')}</SelectItem>
+                    <SelectItem value="Documents">{t('inbox:Documents')}</SelectItem>
+                    <SelectItem value="Financial">{t('inbox:Financial')}</SelectItem>
+                    <SelectItem value="Applicants">{t('inbox:Applicants')}</SelectItem>
+                    <SelectItem value="Employees">{t('inbox:Employees')}</SelectItem>
+                    <SelectItem value="Pipeline">{t('inbox:Pipeline')}</SelectItem>
+                    <SelectItem value="System">{t('inbox:System')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -554,13 +560,13 @@ export function NotificationCenter() {
                   future emission paths that mark email-only or sms
                   rows surface separately. */}
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.center.channel', { defaultValue: 'Channel' })}</Label>
+                <Label className="text-xs">{t('inbox:channel')}</Label>
                 <Select value={filterChannel} onValueChange={v => { setFilterChannel(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">{t('notifications.center.allChannels', { defaultValue: 'All Channels' })}</SelectItem>
-                    <SelectItem value="in_app">In-App</SelectItem>
-                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="all">{t('inbox:allChannels')}</SelectItem>
+                    <SelectItem value="in_app">{t('inbox:in_app')}</SelectItem>
+                    <SelectItem value="email">{t('inbox:email')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -568,15 +574,15 @@ export function NotificationCenter() {
                   every emission; admin-published events default HIGH /
                   URGENT depending on the kind. */}
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.center.priority', { defaultValue: 'Priority' })}</Label>
+                <Label className="text-xs">{t('inbox:priority')}</Label>
                 <Select value={filterPriority} onValueChange={v => { setFilterPriority(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">{t('notifications.center.allPriorities', { defaultValue: 'All Priorities' })}</SelectItem>
-                    <SelectItem value="URGENT">Urgent</SelectItem>
-                    <SelectItem value="HIGH">High</SelectItem>
-                    <SelectItem value="NORMAL">Normal</SelectItem>
-                    <SelectItem value="LOW">Low</SelectItem>
+                    <SelectItem value="all">{t('inbox:allPriorities')}</SelectItem>
+                    <SelectItem value="URGENT">{t('inbox:URGENT')}</SelectItem>
+                    <SelectItem value="HIGH">{t('inbox:HIGH')}</SelectItem>
+                    <SelectItem value="NORMAL">{t('inbox:NORMAL')}</SelectItem>
+                    <SelectItem value="LOW">{t('inbox:LOW')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -584,19 +590,19 @@ export function NotificationCenter() {
                   resolved server-side against applicant / employee
                   names, emails, and business ids. */}
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.center.relatedPerson', { defaultValue: 'Related person' })}</Label>
+                <Label className="text-xs">{t('inbox:relatedPerson')}</Label>
                 <Input
                   className="h-8 text-sm"
                   value={filterRelatedPerson}
                   onChange={e => { setFilterRelatedPerson(e.target.value); setPage(1); }}
-                  placeholder={t('notifications.center.relatedPersonPh', { defaultValue: 'Name, email, or ID' })}
+                  placeholder={t('inbox:relatedPersonPh')}
                 />
               </div>
               {/* Sort by — spec §4.11.4 lists date, category, or
                   priority. Date and priority are first-class; category
                   is handled via the Category filter above. */}
               <div className="space-y-1.5">
-                <Label className="text-xs">{t('notifications.center.sortBy', { defaultValue: 'Sort by' })}</Label>
+                <Label className="text-xs">{t('inbox:sortBy')}</Label>
                 <Select
                   value={`${sortBy}:${sortOrder}`}
                   onValueChange={v => {
@@ -606,17 +612,17 @@ export function NotificationCenter() {
                 >
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="createdAt:desc">{t('notifications.center.sortNewest', { defaultValue: 'Newest first' })}</SelectItem>
-                    <SelectItem value="createdAt:asc">{t('notifications.center.sortOldest', { defaultValue: 'Oldest first' })}</SelectItem>
-                    <SelectItem value="priority:asc">{t('notifications.center.sortPriorityHigh', { defaultValue: 'Highest priority first' })}</SelectItem>
-                    <SelectItem value="priority:desc">{t('notifications.center.sortPriorityLow', { defaultValue: 'Lowest priority first' })}</SelectItem>
-                    <SelectItem value="category:asc">{t('notifications.center.sortCategoryAZ', { defaultValue: 'Category (A → Z)' })}</SelectItem>
-                    <SelectItem value="category:desc">{t('notifications.center.sortCategoryZA', { defaultValue: 'Category (Z → A)' })}</SelectItem>
+                    <SelectItem value="createdAt:desc">{t('inbox:sortNewest')}</SelectItem>
+                    <SelectItem value="createdAt:asc">{t('inbox:sortOldest')}</SelectItem>
+                    <SelectItem value="priority:asc">{t('inbox:sortPriorityHigh')}</SelectItem>
+                    <SelectItem value="priority:desc">{t('inbox:sortPriorityLow')}</SelectItem>
+                    <SelectItem value="category:asc">{t('inbox:sortCategoryAZ')}</SelectItem>
+                    <SelectItem value="category:desc">{t('inbox:sortCategoryZA')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Event</Label>
+                <Label className="text-xs">{t('inbox:event')}</Label>
                 <Select value={filterEventType} onValueChange={v => { setFilterEventType(v); setPage(1); }}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -624,7 +630,7 @@ export function NotificationCenter() {
                     {/* Sourced from the backend event registry so a new
                         event surfaces in this filter automatically. */}
                     {notifMeta.map(m => (
-                      <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>
+                      <SelectItem key={m.key} value={m.key}>{resolveEventLabel(m.key)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -640,7 +646,7 @@ export function NotificationCenter() {
               {hasActiveFilters && (
                 <div className="flex items-end">
                   <Button variant="ghost" size="sm" onClick={handleResetFilters} className="h-8 text-muted-foreground">
-                    <X className="w-3 h-3 me-1" /> Reset
+                    <X className="w-3 h-3 me-1" /> {t('inbox:reset')}
                   </Button>
                 </div>
               )}
@@ -658,27 +664,27 @@ export function NotificationCenter() {
             <Checkbox
               checked={selectedIds.size === notifications.length && notifications.length > 0}
               onCheckedChange={toggleSelectAll}
-              aria-label="Select all on this page"
+              aria-label={t('inbox:bulkSelectAll')}
             />
             {selectedIds.size > 0
-              ? t('notifications.center.bulkSelected', { defaultValue: '{{count}} selected', count: selectedIds.size })
-              : t('notifications.center.bulkSelectAll', { defaultValue: 'Select all on this page' })}
+              ? t('inbox:bulkSelected', { count: selectedIds.size })
+              : t('inbox:bulkSelectAll')}
           </label>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" disabled={bulkBusy} onClick={handleBulkMarkRead}>
                 <Eye className="w-3.5 h-3.5 me-1.5" />
-                {t('notifications.center.bulkMarkRead', { defaultValue: 'Mark read' })}
+                {t('inbox:bulkMarkRead')}
               </Button>
               <Button size="sm" variant="outline" disabled={bulkBusy} onClick={handleBulkMarkUnread}>
                 <EyeOff className="w-3.5 h-3.5 me-1.5" />
-                {t('notifications.center.bulkMarkUnread', { defaultValue: 'Mark unread' })}
+                {t('inbox:bulkMarkUnread')}
               </Button>
               <Button size="sm" variant="outline" disabled={bulkBusy} onClick={handleBulkDelete} className="text-red-600 hover:text-red-700">
                 <Trash2 className="w-3.5 h-3.5 me-1.5" />
-                {t('notifications.center.bulkDismiss', { defaultValue: 'Dismiss' })}
+                {t('inbox:bulkDismiss')}
               </Button>
-              <Button size="sm" variant="ghost" disabled={bulkBusy} onClick={clearSelection}>
+              <Button size="sm" variant="ghost" disabled={bulkBusy} aria-label={t('inbox:clear')} onClick={clearSelection}>
                 <X className="w-3.5 h-3.5" />
               </Button>
             </div>
@@ -697,7 +703,7 @@ export function NotificationCenter() {
             <BellOff className="w-12 h-12 opacity-30" />
             <p className="text-lg font-medium">{t('notifications.center.noNotifications')}</p>
             <p className="text-sm">
-              {hasActiveFilters ? 'No results for the current filters.' : 'You\'re all caught up!'}
+              {hasActiveFilters ? t('inbox:noMatch') : t('inbox:caughtUp')}
             </p>
           </div>
         ) : (
@@ -720,14 +726,14 @@ export function NotificationCenter() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-2">
           <p className="text-sm text-muted-foreground">
-            Page {page} of {totalPages} · {total} notifications
+            {t('inbox:page', { page, pages: totalPages })} · {t('inbox:totalCount', { num: total })}
           </p>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-              Previous
+              {t('inbox:previous')}
             </Button>
             <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-              Next
+              {t('inbox:next')}
             </Button>
           </div>
         </div>

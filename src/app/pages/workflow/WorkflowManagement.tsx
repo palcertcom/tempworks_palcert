@@ -94,8 +94,8 @@ const initialStages: WorkflowStage[] = [
     color: '#06B6D4',
     order: 6,
     requirements: {
-      documents: ['Visa Application', 'Embassy Appointment'],
-      actions: ['Book Embassy Appointment', 'Submit Documents'],
+      documents: ['Visa Application', 'tools:embassyAppointment'],
+      actions: ['tools:bookEmbassy', 'Submit Documents'],
       approvals: ['Embassy Approval'],
     },
   },
@@ -381,7 +381,7 @@ export function WorkflowManagement() {
                 <div className="space-y-2 mt-2">
                   {selectedStage.requirements.documents.map((doc, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <Input value={doc} readOnly className="flex-1" />
+                      <Input value={doc === 'tools:embassyAppointment' ? t(doc) : doc} readOnly className="flex-1" />
                       <Button size="sm" variant="ghost">
                         <Trash2 className="w-4 h-4 text-[#EF4444]" />
                       </Button>
@@ -399,7 +399,7 @@ export function WorkflowManagement() {
                 <div className="space-y-2 mt-2">
                   {selectedStage.requirements.actions.map((action, idx) => (
                     <div key={idx} className="flex items-center gap-2">
-                      <Input value={action} readOnly className="flex-1" />
+                      <Input value={action === 'tools:bookEmbassy' ? t(action) : action} readOnly className="flex-1" />
                       <Button size="sm" variant="ghost">
                         <Trash2 className="w-4 h-4 text-[#EF4444]" />
                       </Button>
