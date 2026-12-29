@@ -9,21 +9,12 @@ import { createRequire } from 'node:module';
 import { startThrowawayCluster } from '../../scripts/release/lib/throwaway-pg.mjs';
 import {
   verifyManifest,
-  HISTORICAL_MIGRATIONS,
-  migrationChecksum,
   BACKEND,
 } from '../../scripts/release/release-manifest.mjs';
 import { loadSpec } from '../../scripts/release/reconcile-production-schema.mjs';
-import {
-  HISTORY_DDL,
-  driftStatements,
-  seed,
-} from '../../../docs/software2-improvements/evidence/ao-1a/tools/fixture-lib.mjs';
-import {
-  SESSION_SETTINGS,
-  splitSql,
-} from '../../../docs/software2-improvements/evidence/ao-1a/tools/lib.mjs';
-import { catalog, layout, fingerprint, assertAdditions, sha, digest, qi } from './identity.mjs';
+import { buildSynthetic } from './synthetic.mjs';
+import { splitSql } from '../../../docs/software2-improvements/evidence/ao-1a/tools/lib.mjs';
+import { catalog, layout, fingerprint, assertAdditions, sha, digest } from './identity.mjs';
 import { execFileSync } from 'node:child_process';
 import { behavior, inventory, sqlReview, mutations } from './controls.mjs';
 import { readiness, parentProbes, reconcile, contention } from './reconcile.mjs';
@@ -36,51 +27,7 @@ const { runReadOnlyReadiness, loadReleaseFiles } = require('../../dist/src/schem
 const release = join(BACKEND, 'prisma/release');
 const files = loadReleaseFiles(release);
 const legacy = async (c) => (await runReadOnlyReadiness(c, files)).failures;
-async function build(c) {
-  const { spec, baseline } = loadSpec();
-  // Only fixture construction may introduce drift and historical synthetic rows.
-  for (const f of ['original-import-baseline.sql', 'original-import-reference-data.sql'])
-    await c.query(readFileSync(join(BACKEND, 'prisma', 'release', 'baseline', f), 'utf8'));
-  await c.query(`SELECT pg_catalog.set_config('search_path', 'public', false)`);
-  await c.query(HISTORY_DDL);
-  for (const n of HISTORICAL_MIGRATIONS)
-    await c.query(
-      `INSERT INTO "_prisma_migrations" (id, checksum, finished_at, migration_name, logs, started_at, applied_steps_count) VALUES (gen_random_uuid()::text, $1, now(), $2, 'synthetic Tier S (pilot)', now(), 1)`,
-      [migrationChecksum(n), n],
-    );
-  await c.query('BEGIN');
-  for (const s of await driftStatements(c, spec)) {
-    if (typeof s === 'string') {
-      await c.query(s);
-      continue;
-    }
-    const ix = (
-      await c.query(
-        `SELECT 1 FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid WHERE i.relname = $1 AND x.indisunique`,
-        [s.name],
-      )
-    ).rowCount;
-    await c.query(
-      ix
-        ? `ALTER TABLE ${qi(s.table)} ADD CONSTRAINT ${qi(s.name)} UNIQUE USING INDEX ${qi(s.name)}`
-        : `ALTER TABLE ${qi(s.table)} ADD CONSTRAINT ${qi(s.name)} ${s.def}`,
-    );
-  }
-  await c.query('COMMIT');
-
-  const seeded = await seed(c, spec, baseline);
-  assert.deepEqual(seeded.failures, []);
-  assert.equal(seeded.tablesSeeded, 87);
-  for (const e of exceptions) {
-    const col = qi(e.column),
-      table = qi(e.table);
-    await c.query(`UPDATE ${table} SET ${col}=$1 WHERE id::text=(SELECT min(id::text) FROM ${table})`, [
-      'fixture-missing-' + e.column,
-    ]);
-  }
-  for (const sql of [...SESSION_SETTINGS, 'SET standard_conforming_strings=on', "SET client_encoding='UTF8'"])
-    await c.query(sql);
-}
+const build = (c) => buildSynthetic(c, exceptions);
 const exceptions = files.fkExceptions.file.exceptions;
 const dir = join(release, 'ao');
 const read = (file) => readFileSync(join(dir, file), 'utf8');
