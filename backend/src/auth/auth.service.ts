@@ -507,7 +507,7 @@ export class AuthService {
 
     // The password hash read before consumption: a password change or reset
     // after that point makes the session write fail (finalizeLogin).
-    return this.finalizeLogin(user as any, passwordExpired, ipAddress, selection.membershipId, user.passwordHash);
+    return this.finalizeLogin(user as any, passwordExpired, ipAddress, selection.membershipId, user.passwordHash, Date.now());
   }
 
   /**
@@ -565,6 +565,7 @@ export class AuthService {
     ipAddress: string | undefined,
     selectedMembershipId: string | undefined,
     verifiedPasswordHash: string,
+    secondFactorAt?: number,
   ) {
     // Phase 1.1-A (SEC-01/SEC-12): resolve and validate the session tenant
     // server-side. An invalid selection is rejected, never replaced.
@@ -585,7 +586,11 @@ export class AuthService {
     // concurrent password change/reset, deactivation or deletion wins), with
     // the tenant scope re-checked under row locks in the same transaction.
     const write = await this.commitSession({
-      subject: { userId: user.id, email: user.email, role: user.role.name, tenantId: scope.tenantId, membershipId: scope.membershipId },
+      subject: {
+        userId: user.id, email: user.email, role: user.role.name,
+        tenantId: scope.tenantId, membershipId: scope.membershipId,
+        ...(secondFactorAt && !passwordExpired ? { secondFactorAt } : {}),
+      },
       homeTenantId: scope.homeTenantId,
       where: { passwordHash: verifiedPasswordHash },
       data: { lastLoginAt: new Date() },

@@ -6,17 +6,11 @@ export const PLATFORM_ADMIN_LEVEL_KEY = 'PLATFORM_ADMIN_LEVEL';
 export type PlatformAdminLevel = 'SUPPORT' | 'OPERATOR' | 'SUPER';
 const LEVEL_RANK: Record<PlatformAdminLevel, number> = { SUPPORT: 1, OPERATOR: 2, SUPER: 3 };
 
-/**
- * Phase 0 SKELETON.
- *
- * - When `PLATFORM_ADMIN_ENABLED=false`: any route protected by this guard
- *   responds 403 deterministically. There is no quiet bypass.
- * - When `PLATFORM_ADMIN_ENABLED=true`: the guard expects a JWT claim
- *   `pa: true` plus a recent `pa_mfa_at` step-up timestamp. The full
- *   implementation lands in Phase 3 (`PlatformPrismaService` consumers).
- *
- * NOT YET CONSUMED by any route.
- */
+/** Require recent, successful 2FA as well as live platform authority. */
+export function freshPlatformFactor(at: unknown, now = Date.now()): boolean {
+  return typeof at === 'number' && Number.isSafeInteger(at) && at > 0 &&
+    at <= now && now - at <= 30 * 60 * 1000;
+}
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
   constructor(
@@ -38,12 +32,12 @@ export class PlatformAdminGuard implements CanActivate {
 
     if (!claims?.pa) throw new ForbiddenException('Platform admin claim missing');
     const haveLevel = claims.paLevel ?? 'SUPPORT';
-    if (LEVEL_RANK[haveLevel] < LEVEL_RANK[required]) {
+    if (!Object.prototype.hasOwnProperty.call(LEVEL_RANK, haveLevel) || LEVEL_RANK[haveLevel] < LEVEL_RANK[required]) {
       throw new ForbiddenException(`Requires ${required}; have ${haveLevel}`);
     }
 
     // Step-up MFA freshness: 30 minutes
-    const fresh = (Date.now() - (claims.paMfaAt ?? 0)) <= 30 * 60 * 1000;
+    const fresh = freshPlatformFactor(claims.paMfaAt);
     if (!fresh) throw new ForbiddenException('Step-up MFA required');
 
     return true;

@@ -38,6 +38,9 @@ export interface SessionSubject {
   role: string;
   tenantId?: string;
   membershipId?: string;
+  // Set exclusively by successful challenge consumption. Never copied to
+  // refresh tokens, password-only logins, tenant switches or renewals.
+  secondFactorAt?: number;
 }
 
 export interface RefreshClaims {
@@ -114,7 +117,10 @@ export class SessionTokensService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(
-        { typ: ACCESS_TOKEN_TYPE, sid, email: subject.email, role: subject.role, ...scope },
+        {
+          typ: ACCESS_TOKEN_TYPE, sid, email: subject.email, role: subject.role, ...scope,
+          ...(subject.secondFactorAt ? { secondFactorAt: subject.secondFactorAt } : {}),
+        },
         {
           secret: this.config.accessSecret, algorithm: JWT_ALGORITHM, expiresIn: this.config.accessExpiresIn,
           issuer: JWT_ISSUER, audience: ACCESS_TOKEN_AUDIENCE, subject: subject.userId, jwtid: randomUUID(),
