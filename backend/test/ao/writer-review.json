@@ -488,7 +488,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:786",
+    "id": "documents/documents.service:818",
     "member": "publicCreate",
     "table": "applicants",
     "op": "updateMany",
@@ -496,7 +496,7 @@
     "policy": "public-identity"
   },
   {
-    "id": "documents/documents.service:919",
+    "id": "documents/documents.service:951",
     "member": "publicCreate",
     "table": "documents",
     "op": "create",
@@ -504,7 +504,7 @@
     "policy": "public-identity"
   },
   {
-    "id": "documents/documents.service:1009",
+    "id": "documents/documents.service:1041",
     "member": "insertUploadedDocumentInTx",
     "table": "documents",
     "op": "create",
@@ -512,7 +512,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1218",
+    "id": "documents/documents.service:1250",
     "member": "update",
     "table": "documents",
     "op": "updateMany",
@@ -520,7 +520,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1312",
+    "id": "documents/documents.service:1344",
     "member": "syncLicenseNumberFromDrivingLicenseDocument",
     "table": "employees",
     "op": "update",
@@ -528,7 +528,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1348",
+    "id": "documents/documents.service:1380",
     "member": "syncLicenseNumberFromDrivingLicenseDocument",
     "table": "applicants",
     "op": "update",
@@ -536,7 +536,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1391",
+    "id": "documents/documents.service:1423",
     "member": "verify",
     "table": "documents",
     "op": "updateMany",
@@ -544,7 +544,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1533",
+    "id": "documents/documents.service:1565",
     "member": "revertVerification",
     "table": "documents",
     "op": "updateMany",
@@ -552,7 +552,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1751",
+    "id": "documents/documents.service:1783",
     "member": "renew",
     "table": "documents",
     "op": "create",
@@ -560,7 +560,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1776",
+    "id": "documents/documents.service:1808",
     "member": "renew",
     "table": "documents",
     "op": "updateMany",
@@ -568,7 +568,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1786",
+    "id": "documents/documents.service:1818",
     "member": "renew",
     "table": "documents",
     "op": "update",
@@ -576,7 +576,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1914",
+    "id": "documents/documents.service:1946",
     "member": "archive",
     "table": "documents",
     "op": "updateMany",
@@ -584,7 +584,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:1958",
+    "id": "documents/documents.service:1990",
     "member": "muteNotifications",
     "table": "documents",
     "op": "update",
@@ -592,7 +592,7 @@
     "policy": "mute"
   },
   {
-    "id": "documents/documents.service:1994",
+    "id": "documents/documents.service:2026",
     "member": "unmuteNotifications",
     "table": "documents",
     "op": "update",
@@ -600,7 +600,7 @@
     "policy": "unmute"
   },
   {
-    "id": "documents/documents.service:2033",
+    "id": "documents/documents.service:2065",
     "member": "unarchive",
     "table": "documents",
     "op": "updateMany",
@@ -608,7 +608,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:2051",
+    "id": "documents/documents.service:2083",
     "member": "remove",
     "table": "documents",
     "op": "updateMany",
@@ -616,7 +616,7 @@
     "policy": "document"
   },
   {
-    "id": "documents/documents.service:2336",
+    "id": "documents/documents.service:2368",
     "member": "checkAndAutoCompleteStage",
     "table": "applicants",
     "op": "update",
