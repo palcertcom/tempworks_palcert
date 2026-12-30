@@ -8,6 +8,7 @@
  * carries the note text; delivery follows the assignee's notification
  * settings.
  */
+import { formatAuditTime } from '../../../i18n/formatters';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -275,7 +276,7 @@ export function NoteReminders({ noteId, reminders, canCreate, onChanged }: Props
                       <span>{t(`noteReminders.suppressedReason.${e.details.reason}`, { defaultValue: String(e.details.reason) })}</span>
                     )}
                     {e.action === 'CANCELLED' && e.details?.reason && <span className="italic">{String(e.details.reason)}</span>}
-                    <span className="text-muted-foreground ms-auto" dir="ltr">{new Date(e.createdAt).toLocaleString()}</span>
+                    <span className="text-muted-foreground ms-auto" dir="ltr">{formatAuditTime(e.createdAt)}</span>
                   </li>
                 ))}
               </ul>

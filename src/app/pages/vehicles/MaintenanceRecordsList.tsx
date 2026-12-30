@@ -465,7 +465,7 @@ export function MaintenanceRecordsList() {
                   <TableCell className="text-sm">{fmtDate(rec.completedDate)}</TableCell>
                   <TableCell className="text-sm">{rec.mileageAtService ? tMR('kmSuffix', { count: rec.mileageAtService }) : '—'}</TableCell>
                   <TableCell className="text-end text-sm">{formatCurrency(rec.cost)}</TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">{rec.createdAt ? new Date(rec.createdAt).toLocaleDateString() : '—'}</TableCell>
+                  <TableCell className="text-sm whitespace-nowrap">{rec.createdAt ? formatDate(new Date(rec.createdAt)) : '—'}</TableCell>
                   <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>
                     <Button
                       size="sm"

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Search, Bell, Settings, User, Lock, Moon, Sun, LogOut, ChevronDown, Eye, EyeOff, CheckCircle, X, Palette, CheckCheck, FileText, DollarSign, AlertTriangle, Info, Building2 } from 'lucide-react';
@@ -70,7 +70,7 @@ function NotificationBell({
   onCountChange: (n: number) => void;
 }) {
   const navigate = useNavigate();
-  const { t } = useTranslation('nav');
+  const { t, i18n } = useTranslation('nav');
   const timeAgo = useTimeAgo();
   const [open, setOpen]           = useState(false);
   const [items, setItems]         = useState<any[]>([]);
@@ -78,21 +78,19 @@ function NotificationBell({
   const [markingAll, setMarkingAll] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await notificationsApi.list({ page: 1, limit: 8 });
-      setItems(res?.data ?? []);
-    } catch {
-      // silent
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // Titles and bodies are translated on the server. Never show a cached
+  // response from another language or a previous opening of the bell.
   useEffect(() => {
-    if (open) load();
-  }, [open, load]);
+    if (!open) return;
+    let current = true;
+    setItems([]);
+    setLoading(true);
+    notificationsApi.list({ page: 1, limit: 8 })
+      .then(res => { if (current) setItems(res?.data ?? []); })
+      .catch(() => { /* An unsuccessful reload must not restore stale text. */ })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [open, i18n.language]);
 
   // Close on outside click
   useEffect(() => {
@@ -145,6 +143,8 @@ function NotificationBell({
         variant="ghost"
         size="icon"
         className="relative"
+        aria-label={t('topbar.notifications')}
+        aria-expanded={open}
         onClick={() => setOpen(v => !v)}
       >
         <Bell className="w-5 h-5" />

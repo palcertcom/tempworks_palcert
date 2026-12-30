@@ -712,7 +712,7 @@ export function EmployeesList() {
                     )}
                     {col('createdAt') && (
                       <TableCell className="text-sm whitespace-nowrap">
-                        {driver.createdAt ? new Date(driver.createdAt).toLocaleDateString() : '—'}
+                        {driver.createdAt ? formatDate(new Date(driver.createdAt)) : '—'}
                       </TableCell>
                     )}
                     <TableCell className="text-end">

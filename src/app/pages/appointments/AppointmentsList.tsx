@@ -7,7 +7,7 @@ import { ScreenTools } from '../../components/ao/ScreenTools';
  * created from the candidate / applicant and employee profiles. No calendar
  * view, no external calendar.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -51,11 +51,15 @@ export function AppointmentsList() {
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [historyOf, setHistoryOf] = useState<Appointment | null>(null);
 
+  const requestId = useRef(0);
   const load = useCallback(async () => {
+    const current = ++requestId.current;
     try {
       const res = await appointmentsApi.list({ ...filters, page, limit: PAGE_SIZE });
+      if (current !== requestId.current) return;
       setRows(res.data); setTotal(res.total); setTotalPages(res.totalPages);
     } catch (e) {
+      if (current !== requestId.current) return;
       setRows([]); setTotal(0); setTotalPages(1);
       toast.error(isApiError(e) ? e.message : t('appointments.loadFailed'));
     }

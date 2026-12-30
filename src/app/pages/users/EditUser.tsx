@@ -29,11 +29,11 @@ const GENDER_KEYS: Record<string, string> = {
 };
 const LANGUAGES: { code: string; label: string }[] = [
   { code: 'English',    label: 'English' },
-  { code: 'Slovenčina', label: 'Slovenčina' },
-  { code: 'Deutsch',    label: 'Deutsch' },
-  { code: 'Русский',    label: 'Русский' },
-  { code: 'العربية',    label: 'العربية' },
-  { code: 'Türkçe',     label: 'Türkçe' },
+  { code: 'Slovenčina', label: 'Slovak' },
+  { code: 'Deutsch',    label: 'German' },
+  { code: 'Русский',    label: 'Russian' },
+  { code: 'العربية',    label: 'Arabic' },
+  { code: 'Türkçe',     label: 'Turkish' },
 ];
 const TIMEZONES = [
   'UTC', 'Europe/London', 'Europe/Warsaw', 'Europe/Berlin', 'Europe/Paris',
@@ -720,7 +720,7 @@ export function EditUser() {
                     </SelectTrigger>
                     <SelectContent>
                       {LANGUAGES.map(l => (
-                        <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>
+                        <SelectItem key={l.code} value={l.code}>{t(`profile.preferences.languages.${l.label}`)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

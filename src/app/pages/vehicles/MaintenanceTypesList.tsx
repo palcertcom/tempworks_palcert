@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../i18n/formatters';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -377,7 +378,7 @@ export function MaintenanceTypesList() {
                   {col('name')        && <TableCell className="font-medium">{t.name}</TableCell>}
                   {col('description') && <TableCell className="text-sm text-muted-foreground">{t.description ?? '—'}</TableCell>}
                   {col('days')        && <TableCell className="text-sm">{t.defaultIntervalDays ? `${t.defaultIntervalDays} days` : '—'}</TableCell>}
-                  {col('km')          && <TableCell className="text-sm">{t.defaultIntervalKm ? `${t.defaultIntervalKm.toLocaleString()} km` : '—'}</TableCell>}
+                  {col('km')          && <TableCell className="text-sm">{t.defaultIntervalKm ? `${formatNumber(t.defaultIntervalKm)} km` : '—'}</TableCell>}
                   {col('active') && (
                     <TableCell>
                       {t.isActive

@@ -8,6 +8,7 @@ import {
   NAMESPACES,
   DEFAULT_NS,
   STORAGE_KEY,
+  setRequestLocale,
   type Locale,
   type Namespace,
 } from './config';
@@ -64,6 +65,8 @@ const lazyBackend: BackendModule = {
       .catch((err) => callback(err as Error, false));
   },
 };
+
+i18n.on('languageChanged', setRequestLocale);
 
 void i18n
   .use(lazyBackend)

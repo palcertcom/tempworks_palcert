@@ -261,6 +261,12 @@ export function NotificationCenter() {
 
   // Rows with translation keys are localized by the API using Accept-Language.
   const requestId = useRef(0);
+  // A failed reload must not show the previous language's notification rows.
+  useEffect(() => {
+    ++requestId.current;
+    setNotifications([]);
+    setTotal(0);
+  }, [i18n.language, tenantVersion]);
   const load = useCallback(async () => {
     const request = ++requestId.current;
     setLoading(true);

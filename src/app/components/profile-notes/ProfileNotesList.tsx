@@ -1,3 +1,4 @@
+import { formatAuditTime } from '../../../i18n/formatters';
 import { aoLab, ScreenTools } from '../ao/ScreenTools';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -50,15 +51,6 @@ function formatUser(u: ProfileNote['createdBy'] | undefined | null): string {
   const full = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || '—';
   const role = u.role?.name;
   return role ? `${full} (${role})` : full;
-}
-
-function formatDateTime(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString();
-  } catch {
-    return iso;
-  }
 }
 
 function humanFileSize(bytes: number): string {
@@ -279,7 +271,7 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                       </Badge>
                     )}
                     <span className="text-xs text-muted-foreground ms-auto">
-                      Added by <span className="font-medium">{formatUser(note.createdBy)}</span> · {formatDateTime(note.createdAt)}
+                      Added by <span className="font-medium">{formatUser(note.createdBy)}</span> · {formatAuditTime(note.createdAt)}
                     </span>
                   </div>
                   <p className="text-sm whitespace-pre-wrap break-words">{visibleText}</p>
@@ -295,7 +287,7 @@ export function ProfileNotesList({ ownerType, ownerId, canWrite = true }: Props)
                   )}
                   {wasEdited && (
                     <p className="text-xs text-muted-foreground mt-2">
-                      Last updated by <span className="font-medium">{formatUser(note.updatedBy)}</span> · {formatDateTime(note.updatedAt)}
+                      Last updated by <span className="font-medium">{formatUser(note.updatedBy)}</span> · {formatAuditTime(note.updatedAt)}
                     </p>
                   )}
                   {note.attachments.length > 0 && (

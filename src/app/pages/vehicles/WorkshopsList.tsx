@@ -1,3 +1,4 @@
+import { formatDate } from '../../../i18n/formatters';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -403,7 +404,7 @@ export function WorkshopsList() {
                   {col('country') && <TableCell className="text-sm">{w.country ?? '—'}</TableCell>}
                   {col('createdAt') && (
                     <TableCell className="text-sm whitespace-nowrap">
-                      {(w as any).createdAt ? new Date((w as any).createdAt).toLocaleDateString() : '—'}
+                      {(w as any).createdAt ? formatDate(new Date((w as any).createdAt)) : '—'}
                     </TableCell>
                   )}
                   {canWrite && (

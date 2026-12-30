@@ -812,7 +812,7 @@ export function EmployeeDocumentExplorer() {
                       )}
                       {empCols.createdAt && (
                         <td className="p-4 text-sm whitespace-nowrap">
-                          {emp.createdAt ? new Date(emp.createdAt).toLocaleDateString() : '—'}
+                          {emp.createdAt ? formatDate(new Date(emp.createdAt)) : '—'}
                         </td>
                       )}
                     </tr>
