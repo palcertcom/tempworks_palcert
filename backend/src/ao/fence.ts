@@ -831,3 +831,96 @@ export function roleCommands(tx: Tx, actor: string, id: string, creating: boolea
   });
   return { role: view.role, permission: view.permission, $transaction: (work: any) => work(view) };
 }
+
+export function recoveryCommands(tx: Tx, id: string, action: string, tokenId?: string) {
+  if (!rawScope.getStore() || !id) reject();
+  const target = action === 'activate' || action === 'resend' ? 'activationToken' : 'passwordResetToken';
+  const issuing = action === 'resend' || action === 'admin' || action === 'forgot';
+  let consumed = false,
+    changed = false;
+  const execute = async (name: string, op: string, args: any) =>
+    modelTicket.run(
+      { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+      async () => await (tx as any)[name][op](args),
+    );
+  const client: any = {
+    $transaction: (work: any) => work(client),
+    $queryRaw: tx.$queryRaw.bind(tx),
+    $aoMemberships: (args: any) => (tx as any).$aoMemberships(args),
+    tenantMembership: tx.tenantMembership,
+    user: {
+      findFirst: (args: any) => tx.user.findFirst(args),
+      findUnique: (args: any) => tx.user.findUnique(args),
+      updateMany: async (args: any) => {
+        const d = args.data;
+        if (issuing || !consumed || args.where.id !== id || args.where.deletedAt !== null) reject();
+        if (changed) {
+          if (
+            action !== 'activate' ||
+            !args.where.passwordHash ||
+            !d.refreshToken ||
+            Object.keys(d).some((k) => !['lastLoginAt', 'refreshToken'].includes(k))
+          )
+            reject();
+        } else if (
+          !d.passwordHash ||
+          d.refreshToken !== null ||
+          !(d.passwordChangedAt instanceof Date) ||
+          Object.keys(d).some(
+            (k) =>
+              !['passwordHash', 'refreshToken', 'passwordChangedAt', 'passwordExpiresAt', 'status'].includes(
+                k,
+              ),
+          ) ||
+          (action === 'activate' ? d.status !== 'ACTIVE' : d.status !== undefined)
+        )
+          reject();
+        changed = true;
+        return execute('user', 'updateMany', args);
+      },
+    },
+    twoFactorChallenge: {
+      updateMany: (args: any) => {
+        if (
+          !changed ||
+          args.where.userId !== id ||
+          args.where.consumedAt !== null ||
+          !(args.data.consumedAt instanceof Date)
+        )
+          reject();
+        return execute('twoFactorChallenge', 'updateMany', args);
+      },
+    },
+    [target]: {
+      findFirst: (args: any) =>
+        (tx as any)[target].findFirst({ ...args, where: { ...args.where, id: tokenId, userId: id } }),
+      updateMany: async (args: any) => {
+        if (
+          args.where.usedAt !== null ||
+          !(args.data.usedAt instanceof Date) ||
+          Object.keys(args.data).length !== 1
+        )
+          reject();
+        if (args.where.id) {
+          if (issuing || !tokenId || args.where.id !== tokenId || !args.where.expiresAt?.gt || consumed)
+            reject();
+          args = { ...args, where: { ...args.where, userId: id } };
+        } else if (args.where.userId !== id || (!issuing && !changed)) reject();
+        const result = await execute(target, 'updateMany', args);
+        if (args.where.id && result.count === 1) consumed = true;
+        return result;
+      },
+      create: (args: any) => {
+        if (
+          !issuing ||
+          args.data.userId !== id ||
+          !/^[a-f0-9]{64}$/.test(args.data.token) ||
+          Object.keys(args.data).some((k) => !['userId', 'token', 'expiresAt', 'type'].includes(k))
+        )
+          reject();
+        return execute(target, 'create', args);
+      },
+    },
+  };
+  return client;
+}

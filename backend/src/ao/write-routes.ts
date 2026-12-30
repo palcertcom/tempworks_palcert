@@ -45,6 +45,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { Recovery, recover } from './recovery';
+import { ForgotPasswordDto } from '../auth/dto/forgot-password.dto';
+import { ActivateAccountDto, ResetPasswordDto } from '../auth/dto/reset-password.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { credentialPrefix } from '../auth/session-tokens.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -376,6 +379,18 @@ export class R2Writes {
       );
     });
   }
+  async recovery(cmd: Recovery, modules: ModuleRef) {
+    const out = await this.transaction((tx) => recover(tx, modules, cmd), false);
+    if (out.deliver) {
+      try {
+        await out.deliver();
+      } catch {
+        if (cmd.kind === 'admin' || cmd.kind === 'resend')
+          throw new ServiceUnavailableException('Delivery unavailable');
+      }
+    }
+    return out.result;
+  }
   async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
     if (!outcome) throw new UnauthorizedException('Invalid credentials');
@@ -408,6 +423,38 @@ export class R2Writes {
 
 @Controller()
 export class R2WriteRoutes {
+  @Public()
+  @Post('auth/activate')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  activate(@Body() d: ActivateAccountDto) {
+    return this.writes.recovery({ kind: 'activate', token: d.token, password: d.password }, this.modules);
+  }
+  @Public()
+  @Post('auth/reset-password')
+  @HttpCode(200)
+  reset(@Body() d: ResetPasswordDto) {
+    return this.writes.recovery({ kind: 'reset', token: d.token, password: d.newPassword }, this.modules);
+  }
+  @Public()
+  @Post('auth/forgot-password')
+  @HttpCode(200)
+  forgot(@Body() d: ForgotPasswordDto) {
+    return this.writes.recovery({ kind: 'forgot', email: d.email }, this.modules);
+  }
+  @Post('auth/admin/reset-password/:userId')
+  @Roles(...hr)
+  @HttpCode(200)
+  adminReset(@CurrentUser() u: Actor, @Param('userId') target: string) {
+    return this.writes.recovery({ kind: 'admin', u, target }, this.modules);
+  }
+  @Post('auth/resend-activation/:userId')
+  @Roles(...hr)
+  @HttpCode(200)
+  resendActivation(@CurrentUser() u: Actor, @Param('userId') target: string) {
+    return this.writes.recovery({ kind: 'resend', u, target }, this.modules);
+  }
+
   constructor(
     private readonly writes: R2Writes,
     private readonly modules: ModuleRef,
