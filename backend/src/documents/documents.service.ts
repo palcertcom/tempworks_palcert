@@ -18,6 +18,7 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto, VerifyActionEnum } from './dto/verify-document.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
+import { DocumentCountsQueryDto } from './dto/document-counts-query.dto';
 import { EntityDocumentsQueryDto } from './dto/entity-documents-query.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { assertDocumentMetadata } from './document-metadata-rules';
@@ -630,6 +631,37 @@ export class DocumentsService {
     if (!doc.fileUrl) throw new NotFoundException({ code: 'DOCUMENT.FILE_MISSING', message: 'Document has no file', params: { id } });
     const buffer = await this.readFile(doc);
     return { buffer, mimeType: doc.mimeType ?? 'application/octet-stream', name: doc.name ?? 'document' };
+  }
+
+  /** Same active view as findByEntity, including employees' attendance proofs.
+   * Only echo requested IDs. Missing and inaccessible owners both count as zero. */
+  async entityCounts({ entityType, ids }: DocumentCountsQueryDto, caller: DocumentCaller) {
+    const scope = await this.access.listScope(caller);
+    const totals = new Map(ids.map(id => [id, 0]));
+    const attendance = new Map<string, string>();
+    const owners: Prisma.DocumentWhereInput[] = [{ entityType, entityId: { in: ids } }];
+    if (entityType === 'EMPLOYEE') {
+      // Match the parent lookup in findByEntity even for missing/legacy owners.
+      const employee = caller.kind === 'user' && !caller.platform
+        ? { id: { in: ids }, OR: [{ tenantId: caller.selectedTenantId }, { tenantId: null }] }
+        : { id: { in: ids } };
+      const records = await this.prisma.attendanceRecord.findMany({
+        where: { employeeId: { in: ids }, employee: { is: employee } },
+        select: { id: true, employeeId: true },
+      });
+      for (const row of records) attendance.set(row.id, row.employeeId);
+      if (attendance.size) owners.push({ entityType: 'ATTENDANCE', entityId: { in: [...attendance.keys()] } });
+    }
+    const groups = await this.prisma.document.groupBy({
+      by: ['entityType', 'entityId'],
+      where: { deletedAt: null, archivedAt: null, AND: [scope], OR: owners },
+      _count: { _all: true },
+    });
+    for (const row of groups) {
+      const id = row.entityType === 'ATTENDANCE' ? attendance.get(row.entityId) : row.entityId;
+      if (id && totals.has(id)) totals.set(id, totals.get(id)! + row._count._all);
+    }
+    return ids.map(id => ({ id, count: totals.get(id)! }));
   }
 
   /**

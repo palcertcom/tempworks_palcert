@@ -20,6 +20,7 @@ import { RevertVerificationDto } from './dto/revert-verification.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
 import { MuteDocumentNotificationsDto } from './dto/mute-document-notifications.dto';
+import { DocumentCountsQueryDto } from './dto/document-counts-query.dto';
 import { EntityDocumentsQueryDto } from './dto/entity-documents-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -105,6 +106,14 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Dashboard document counters with their tenant scope (same scope and rules as the list)' })
   getCounters(@Query() filter: FilterDocumentsDto, @Query('tenantScope') tenantScope: string | undefined, @CurrentUser() user: any) {
     return this.documentsService.dashboardCounters(filter, documentPrincipal(user), { scopeAll: String(tenantScope ?? '').trim().toLowerCase() === 'all' });
+  }
+
+  @Get('entity-counts')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
+  @RequirePermission('documents:read')
+  @ApiOperation({ summary: 'Count visible active documents for a batch of employees or applicants' })
+  entityCounts(@Query() query: DocumentCountsQueryDto, @CurrentUser() user: any) {
+    return this.documentsService.entityCounts(query, documentPrincipal(user));
   }
 
   @Get('entity/:entityType/:entityId')
