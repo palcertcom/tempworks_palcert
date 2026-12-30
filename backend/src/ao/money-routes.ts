@@ -1,3 +1,4 @@
+import { TRANSACTION_TYPES } from '../finance/constants';
 import { financeOrigin } from './finance-origin';
 import { trackedUpload } from './upload-transaction';
 import {
@@ -121,12 +122,13 @@ async function fields(tx: Tx, u: Actor, body: UpdateFinancialRecordDto) {
       >`SELECT x.id FROM users x JOIN tenant_memberships m ON m."userId"=x.id JOIN agencies a ON a.id=x."agencyId" WHERE x.id=${data.paidById} AND x."deletedAt" IS NULL AND x.status='ACTIVE' AND m."tenantId"=${u.tenantId} AND m.status='ACTIVE' AND a."tenantId"=${u.tenantId} AND a."deletedAt" IS NULL FOR SHARE OF x,m,a`,
     );
   if (data.transactionType) {
-    const active = await tx.financeTransactionType.findMany({
-      where: { isActive: true },
-      select: { name: true },
+    const catalog = await tx.financeTransactionType.findMany({
+      select: { name: true, isActive: true },
     });
-    if (active.length && !active.some((t) => t.name === data.transactionType))
-      throw new BadRequestException();
+    const enabled = catalog.length
+      ? catalog.some((t) => t.isActive && t.name === data.transactionType)
+      : TRANSACTION_TYPES.some((name) => name === data.transactionType);
+    if (!enabled) throw new BadRequestException();
   }
   if (!Object.keys(data).length) throw new BadRequestException();
   return data;

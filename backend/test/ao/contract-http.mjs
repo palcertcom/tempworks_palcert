@@ -70,7 +70,10 @@ export async function contractWrites(c, http, ids, live, tokens) {
       assert.equal(new Date(date).toISOString().slice(0, 10), '2042-03-01');
     const edited = await send('alice', 'PATCH', route + '/with-document', 200, { notes: 'replacement' });
     assert.ok(edited.documentId && signed.documentId !== edited.documentId);
-    const end = { endDate: '2041-03-01' };
+    await c.query(
+      `INSERT INTO document_types(id,name,category,"updatedAt") VALUES ('cc72d37f-a0eb-4dab-b638-79d2dc5ae01f','Employment Contract Termination AO','test',now())`,
+    );
+    const end = { endDate: '2041-03-01', documentTypeId: 'cc72d37f-a0eb-4dab-b638-79d2dc5ae01f' };
     await send('other', 'POST', route + '/end', 404, end);
     const closed = await send('alice', 'POST', route + '/end', 200, end);
     assert.ok(closed.terminationDocumentId && closed.terminationDocumentId !== edited.documentId);
@@ -79,6 +82,21 @@ export async function contractWrites(c, http, ids, live, tokens) {
       [signed.id],
     );
     assert.deepEqual(result.rows, [{ term: closed.terminationDocumentId, original: edited.documentId }]);
+    await http('admin', 'PUT', types, 200, { documentTypeIds: [] });
+    const snapshot = async () =>
+      (
+        await c.query(
+          `SELECT c.id,c."startDate",c."endDate",e."contractEndDate"
+      FROM employment_contracts c JOIN employees e ON e.id=c."employeeId"
+      WHERE e.id=$1 AND c."deletedAt" IS NULL ORDER BY c.id`,
+          [ids.A],
+        )
+      ).rows;
+    const before = await snapshot();
+    await http('alice', 'PATCH', '/documents/' + closed.terminationDocumentId, 200, {
+      issueDate: '2040-11-01',
+    });
+    assert.deepEqual(await snapshot(), before);
     await send('alice', 'POST', route + '/end', 409, end);
     assert.equal(uploads.length, 3);
     await http('alice', 'DELETE', route, 200);

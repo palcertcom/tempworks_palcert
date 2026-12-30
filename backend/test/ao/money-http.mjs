@@ -52,6 +52,19 @@ export async function moneyWrites(c, http, ids, live, tokens) {
     assert.equal(r.applicantId, 'money-source');
     assert.equal(r.tenantId, 'A');
     const p = path + '/' + r.id;
+    const disabled = await c.query(
+      'UPDATE finance_transaction_types SET "isActive"=false WHERE "isActive" RETURNING id',
+    );
+    try {
+      assert.ok(disabled.rowCount);
+      await http('alice', 'POST', path, 400, draft);
+      await http('alice', 'PATCH', p, 400, { transactionType: draft.transactionType });
+      await http('alice', 'POST', path, 400, { ...draft, transactionType: 'Unknown' });
+    } finally {
+      await c.query('UPDATE finance_transaction_types SET "isActive"=true WHERE id=ANY($1)', [
+        disabled.rows.map((t) => t.id),
+      ]);
+    }
     await http('other', 'PATCH', p, 404, { description: 'Foreign' });
     await http('alice', 'PATCH', p, 400, { entityId: ids.B });
     const edited = await http('alice', 'PATCH', p, 200, { description: 'New' });

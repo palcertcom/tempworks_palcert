@@ -1,3 +1,4 @@
+import { terminations } from './pilot-layout';
 import {
   ForbiddenException,
   NotFoundException,
@@ -70,6 +71,24 @@ export async function syncDocument(tx: Tx, u: Actor, row: any, type: any, fields
   const links = await tx.$queryRaw<
     any[]
   >`SELECT id,"employeeId" FROM employment_contracts WHERE "documentId"=${row.id} AND "deletedAt" IS NULL FOR UPDATE`;
+  const ending = await tx.$queryRaw<
+    { tenant: string | null; employee: string; owner: string | null }[]
+  >`SELECT l."tenantId" AS tenant, c."employeeId" AS employee,c."tenantId" AS owner
+    FROM ${terminations(tx)} l JOIN employment_contracts c ON c.id=l."contractId"
+    WHERE l."documentId"=${row.id} AND l."unlinkedAt" IS NULL FOR SHARE OF l,c`;
+  if (ending.length) {
+    const [end] = ending;
+    if (
+      ending.length !== 1 ||
+      link ||
+      links.length ||
+      end.employee !== e ||
+      (end.tenant !== null && end.tenant !== u.tenantId) ||
+      (end.owner !== null && end.owner !== u.tenantId)
+    )
+      throw new ConflictException('Ambiguous termination document');
+    return;
+  }
   if (link && links.length) throw new ConflictException('Ambiguous contract document');
   if (link?.kind === 'TERMINATION') return;
   if (!configured && !links.length && !link) return;

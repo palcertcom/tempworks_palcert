@@ -88,12 +88,15 @@ export async function saveApplicant(tx: Tx, u: Actor, d: any, id?: string) {
     if (data[k] === null) throw new BadRequestException();
   for (const k of ['dateOfBirth', 'workAuthorizationExpiry', 'preferredStartDate'])
     if (data[k] != null) data[k] = day(data[k]);
-  if (data.email) {
+  // Repeated applications can share a contact address. Only an edit
+  // changing the address is subject to the existing conflict check.
+  if (old && data.email && data.email !== old.email) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tw:applicant-email:' + data.email.toLowerCase()},0))`;
     const [used] = await tx.$queryRaw<
       any[]
-    >`SELECT id FROM applicants WHERE lower(email)=lower(${data.email}) AND id<>${id ?? ''} FOR SHARE`;
-    if (used) throw new ConflictException('Email unavailable');
+    >`SELECT id FROM applicants WHERE email=${data.email} AND id<>${old.id} FOR SHARE`;
+    if (used)
+      throw new ConflictException({ code: 'APPLICANT.EMAIL_IN_USE', message: 'Email already in use' });
   }
   if (old) {
     if (agency(u)) Object.assign(data, pending);

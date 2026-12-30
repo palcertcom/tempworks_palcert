@@ -14,6 +14,14 @@ export async function applicantWrites(c, http, ids, live, tokens) {
   const saved = await http('alice', 'POST', base, 201, data);
   assert.equal(saved.tenantId, 'A');
   assert.ok(saved.leadNumber);
+  const another = await http('other', 'POST', base, 201, { ...data, lastName: 'Second' });
+  assert.equal(another.tenantId, 'B');
+  const taken = 'occupied-test@example.invalid';
+  await http('other', 'POST', base, 201, { ...data, email: taken });
+  assert.notEqual(another.id, saved.id);
+  await http('other', 'PATCH', base + '/' + another.id, 200, { email: data.email, notes: 'Full form' });
+  await http('other', 'PATCH', base + '/' + another.id, 200, { email: 'different-contact@example.invalid' });
+  await http('other', 'PATCH', base + '/' + another.id, 409, { email: taken });
   const p = base + '/' + saved.id;
   await http('other', 'PATCH', p, 404, { notes: 'No' });
   await http('alice', 'PATCH', p, 400, { approvedById: 'alice' });

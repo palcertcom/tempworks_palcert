@@ -75,7 +75,20 @@ export async function draftWrites(c, http, live, tokens) {
       workPermitExpiryDate: '2042-04-01',
     });
     await upload('photo');
+    const other = await http('other', 'POST', '/applicants', 201, {
+      firstName: 'Earlier',
+      lastName: 'Application',
+      email: result.email,
+      phone: '+12025550134',
+    });
     const a = await http('admin', 'POST', p + '/submit', 201, result);
+    assert.notEqual(a.id, other.id);
+    assert.equal(
+      (await c.query('SELECT id FROM applicants WHERE email=$1 AND "tenantId"=$2', [result.email, 'A']))
+        .rowCount,
+      1,
+    );
+    assert.equal(other.tenantId, 'B');
     assert.equal(
       (await c.query('SELECT id FROM documents WHERE "entityId"=$1 AND "tenantId"=$2', [a.id, 'A'])).rowCount,
       4,
