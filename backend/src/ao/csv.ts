@@ -1,3 +1,4 @@
+import { financeOrigin } from './finance-origin';
 import { TRANSACTION_TYPES } from '../finance/constants';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { pilotLayout } from './pilot-layout';
@@ -65,12 +66,8 @@ export async function bulk(tx:Tx, u:Actor, input:BulkFinancialPreviewDto, confir
   const month = monthOf(day);
   for (const employee of batch.employeeIds) {
     await person(tx, u, 'EMPLOYEE', employee);
-    const origin = await tx.$queryRaw<
-      any[]
-    >`SELECT id,"tenantId" FROM applicants WHERE "convertedToEmployeeId"=${employee} FOR SHARE`;
-    if (origin.some((o) => o.tenantId !== u.tenantId) || origin.length > 1)
-      throw new ConflictException('Ambiguous conversion');
-    if (origin.length) await person(tx, u, 'APPLICANT', origin[0].id);
+    const origin = await financeOrigin(tx,u,employee);
+    if (origin) await actor(tx,u,'applicants:read');
   }
   await parent(tx, u, 'financial_batches.actorId', u.id);
   await parent(tx, u, 'financial_batches.tenantId', u.tenantId);

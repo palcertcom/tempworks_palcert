@@ -42,6 +42,11 @@ export async function moneyWrites(c, http, ids, live, tokens) {
       [ids.A],
     );
     await http('alice', 'POST', path, 404, draft);
+    const csv =
+      'employeeId,transactionType,transactionDate,amount,currency\n' +
+      ids.A +
+      ',Cash Advance,2028-04-03,12.30,EUR';
+    await http('admin', 'POST', '/company-tools/preview', 404, { data: { csv } });
     await c.query(`UPDATE applicants SET "agencyId"='agA',"tenantId"='A' WHERE id='money-source'`);
     const r = await http('alice', 'POST', path, 201, draft);
     assert.equal(r.applicantId, 'money-source');

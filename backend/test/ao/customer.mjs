@@ -272,6 +272,7 @@ export async function customer(c, http, ids, note, rollbackArchive) {
   await req('confirm', { ...confirmation, csv: csv.replace('12.30', '15.30') }, 409);
   const done = await req('confirm', confirmation);
   assert.equal(done.records.length, 1);
+  assert.equal((await c.query('SELECT "applicantId" FROM financial_records WHERE "batchId"=$1',[done.batch.id])).rows[0].applicantId,'money-source');
   assert.equal((await req('confirm', confirmation)).replayed, true);
   assert.equal(
     (await c.query('SELECT 1 FROM financial_records WHERE "batchId"=$1', [done.batch.id])).rowCount,
