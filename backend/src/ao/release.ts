@@ -14,6 +14,7 @@ import { projectFields } from './legacy-fields';
 import { compareDiagnostics } from './r2';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DocumentDigestCron } from '../notifications/document-digest.cron';
 import { cutoff, AoMailDelivery } from './mail-delivery';
 import { prepareR2 } from './r2-application';
 
@@ -124,11 +125,19 @@ export async function startRelease(control: Client, keys: string[], config: Auth
     // pre-cutover mail, start a second scheduler or dispatch on recovery builds.
     const from = cutoff(process.env.TW_MAIL_FROM_UTC);
     const mail = app.get(EmailService);
-    if (from && mail.configured) {
-      delivery = new AoMailDelivery(writer, lease, app.get(NotificationsService), mail, from);
+    if (from) {
+      if (!mail.configured) console.warn('TW_MAIL_WORKER_INACTIVE', 'PROVIDER_NOT_CONFIGURED');
+      delivery = new AoMailDelivery(
+        writer,
+        lease,
+        app.get(NotificationsService),
+        mail,
+        from,
+        app.get(DocumentDigestCron),
+      );
       server.once('listening', () => delivery.start());
     } else {
-      console.warn('TW_MAIL_WORKER_INACTIVE', from ? 'PROVIDER_NOT_CONFIGURED' : 'CUTOFF_REQUIRED');
+      console.warn('TW_MAIL_WORKER_INACTIVE', 'CUTOFF_REQUIRED');
     }
     server.once('close', () => void drain());
     const stop = () => {

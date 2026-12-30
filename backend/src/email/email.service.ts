@@ -184,12 +184,13 @@ export class EmailService {
     }>,
     tenantLabel?: string | null,
     locale?: EmailLocale,
+    idempotencyKey?: string,
   ): Promise<boolean> {
     if (!rows.length) return false;
     const subject = tenantLabel
       ? `Daily Document Notifications Summary — ${tenantLabel}`
       : 'Daily Document Notifications Summary';
-    return (await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale))) !== false;
+    return (await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale), idempotencyKey)) !== false;
   }
 
   // ---------------------------------------------------------------------------

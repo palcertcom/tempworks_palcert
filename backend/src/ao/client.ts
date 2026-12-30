@@ -114,6 +114,11 @@ type NamedWrite =
   | 'agencies'
   | 'applicants'
   | 'documents'
+  | 'new-run'
+  | 'next-run'
+  | 'reminder-key'
+  | 'new-item'
+  | 'settle-item'
   | 'notification_email_outbox'
   | 'two_factor_challenges'
   | 'issue-challenge'
@@ -236,6 +241,11 @@ class AuthorizedCommands extends Set<string> {
       agencies: 'UPDATE agencies',
       documents: 'UPDATE documents',
       applicants: 'UPDATE applicants',
+      'new-run': 'INSERT INTO notification_digest_runs',
+      'next-run': 'UPDATE notification_digest_runs',
+      'reminder-key': 'INSERT INTO notification_dedup_ledger',
+      'new-item': 'INSERT INTO notification_digest_items',
+      'settle-item': 'UPDATE notification_digest_items',
       notification_email_outbox: 'UPDATE notification_email_outbox',
       two_factor_challenges: 'UPDATE two_factor_challenges',
     };

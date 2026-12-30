@@ -6,7 +6,8 @@ import type { EmailService } from '../email/email.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import { eventClassOf, emailNotBefore } from '../notifications/delivery-policy';
 import { NOTIF_EVENT_META } from '../notifications/notification-events';
-import { DIGEST_OUTBOX_EVENT } from '../notifications/document-digest.cron';
+import { AoDocumentJobs } from './mail-digest';
+import { DIGEST_OUTBOX_EVENT, type DocumentDigestCron } from '../notifications/document-digest.cron';
 import type { AoAdmission } from './admission';
 import type { Tx } from './access';
 import { inAuthorizedWrite } from './fence';
@@ -31,19 +32,26 @@ export function cutoff(value?: string): Date | undefined {
 }
 
 export class AoMailDelivery {
+  private jobs?: AoDocumentJobs;
   private timer?: NodeJS.Timeout;
   private active?: Promise<void>;
   private closed = false;
   constructor(
     private readonly writer: PrismaService,
     private readonly lease: AoAdmission,
-    private readonly notifications: Pick<NotificationsService, 'revalidateOutboxDelivery'>,
-    private readonly mail: Pick<EmailService, 'configured' | 'sendNotificationEmail'>,
+    private readonly notifications: NotificationsService,
+    private readonly mail: Pick<
+      EmailService,
+      'configured' | 'sendNotificationEmail' | 'sendDocumentDigestEmail'
+    >,
     private readonly from: Date,
-  ) {}
+    private readonly cron?: DocumentDigestCron,
+  ) {
+    if (cron) this.jobs = new AoDocumentJobs((work) => this.transaction(work), notifications, cron, from);
+  }
 
   start() {
-    if (this.timer || this.closed || !this.lease.releaseEpoch || !this.mail.configured) return;
+    if (this.timer || this.closed || !this.lease.releaseEpoch) return;
     this.timer = setInterval(() => {
       if (this.active || this.closed) return;
       this.active = this.pass()
@@ -106,7 +114,7 @@ export class AoMailDelivery {
              "relatedEntity","relatedEntityId",params,"documentId","attemptCount"
       FROM notification_email_outbox
       WHERE "createdAt" >= ${this.from} AND "sentAt" IS NULL
-        AND "eventType" <> ${DIGEST_OUTBOX_EVENT}
+        AND ("eventType" <> ${DIGEST_OUTBOX_EVENT} OR (${!!this.cron} AND params->>'digestRunId' IS NOT NULL))
         AND ((status='PENDING' AND ("claimedAt" IS NULL OR "claimedAt" <= ${now}))
           OR (status='SENDING' AND "claimedAt" < ${new Date(+now - 600000)}))
       ORDER BY "createdAt",id LIMIT 1 FOR UPDATE SKIP LOCKED`;
@@ -133,16 +141,24 @@ export class AoMailDelivery {
         WHERE id=${row.id}::uuid AND "claimToken"=${row.claimToken} AND status='SENDING'`,
       );
       if (n !== 1) console.warn('TW_MAIL_CLAIM_LOST');
+      else if (row.eventType === DIGEST_OUTBOX_EVENT && status !== 'PENDING') {
+        await namedWrite(
+          'settle-item',
+          () => tx.$executeRaw`UPDATE notification_digest_items SET status=${status},"cancelReason"=${reason},"settledAt"=now()
+        WHERE "outboxId"=${row.id} AND status='QUEUED'`,
+        );
+      }
     });
   }
 
   private async deliver(row: Row, now: Date) {
     const meta = NOTIF_EVENT_META.find((e) => e.key === row.eventType);
-    if (!meta || meta.digestOnly)
+    const digest = row.eventType === DIGEST_OUTBOX_EVENT;
+    if (!digest && (!meta || meta.digestOnly))
       return this.settle(row, meta ? 'SKIPPED_DIGEST' : 'CANCELLED', 'NOT_SINGLE_MAIL');
-    if (!row.tenantId && !meta.key.startsWith('SYSTEM_'))
+    if (!row.tenantId && (digest || !meta?.key.startsWith('SYSTEM_')))
       return this.settle(row, 'CANCELLED', 'MISSING_TENANT');
-    const category = eventClassOf(meta.key);
+    const category = digest ? 'SCHEDULED' : eventClassOf(meta!.key);
     const due = emailNotBefore(category, now);
     if (due) return this.settle(row, 'PENDING', 'WEEKEND', due);
     if (row.tenantId) {
@@ -155,11 +171,58 @@ export class AoMailDelivery {
       );
       if (!active) return this.settle(row, 'CANCELLED', 'INACTIVE_TENANT');
     }
-    const decision = await this.notifications.revalidateOutboxDelivery({ ...row, eventClass: category });
-    if (decision.ok === false) {
-      if (decision.reason === 'REVALIDATION_FAILED')
-        return this.settle(row, 'PENDING', 'REVALIDATION_FAILED', new Date(+now + 300000));
-      return this.settle(row, 'CANCELLED', decision.reason);
+    let send: () => Promise<boolean>;
+    const key = 'tempworks/outbox/' + row.id;
+    if (digest) {
+      if (!this.cron || !row.tenantId) return this.settle(row, 'CANCELLED', 'MISSING_TENANT');
+      const result = await this.cron.prepareDigestDelivery(
+        { ...row, locale: row.locale ?? 'en' },
+        row.claimToken,
+        now,
+        {
+          tenantId: row.tenantId,
+          cancel: (items) =>
+            this.transaction(async (tx) => {
+              for (const [id, reason] of items) {
+                const n = await namedWrite(
+                  'settle-item',
+                  () => tx.$executeRaw`UPDATE notification_digest_items SET status='CANCELLED',"cancelReason"=${reason},"settledAt"=${now}
+          WHERE id=${id} AND "outboxId"=${row.id} AND status='QUEUED' AND EXISTS
+           (SELECT 1 FROM notification_email_outbox WHERE id=${row.id}::uuid AND "claimToken"=${row.claimToken} AND status='SENDING')`,
+                );
+                if (n !== 1) throw Error('CLAIM_LOST');
+              }
+            }),
+        },
+      );
+      if (result.ok === false) return this.settle(row, 'CANCELLED', result.reason);
+      send = () =>
+        this.mail.sendDocumentDigestEmail(
+          row.email,
+          result.name,
+          result.rows,
+          result.tenantLabel,
+          row.locale ?? 'en',
+          key,
+        );
+    } else {
+      const decision = await this.notifications.revalidateOutboxDelivery({ ...row, eventClass: category });
+      if (decision.ok === false) {
+        if (decision.reason === 'REVALIDATION_FAILED')
+          return this.settle(row, 'PENDING', 'REVALIDATION_FAILED', new Date(+now + 300000));
+        return this.settle(row, 'CANCELLED', decision.reason);
+      }
+      send = () =>
+        this.mail.sendNotificationEmail(
+          row.email,
+          row.name ?? row.email,
+          row.title,
+          row.message,
+          row.eventType,
+          row.locale ?? 'en',
+          { relatedEntity: row.relatedEntity, relatedEntityId: row.relatedEntityId, params: row.params },
+          key,
+        );
     }
     if (this.closed) return this.settle(row, 'PENDING', 'STOPPING');
     const marked = await this.transaction((tx) =>
@@ -175,17 +238,7 @@ export class AoMailDelivery {
     if (!marked) return this.settle(row, 'FAILED', 'REVIEW_REQUIRED');
     let accepted = false;
     try {
-      accepted =
-        (await this.mail.sendNotificationEmail(
-          row.email,
-          row.name ?? row.email,
-          row.title,
-          row.message,
-          row.eventType,
-          row.locale ?? 'en',
-          { relatedEntity: row.relatedEntity, relatedEntityId: row.relatedEntityId, params: row.params },
-          'tempworks/outbox/' + row.id,
-        )) === true;
+      accepted = (await send()) === true;
     } catch {
       /* Unknown outcome. Only retry under the same key. */
     }
@@ -200,8 +253,24 @@ export class AoMailDelivery {
   }
 
   async pass(clock = () => new Date()) {
-    if (this.closed || !this.mail.configured || this.lease.kind !== 'NEW' || +clock() < +this.from) return;
+    if (this.closed || this.lease.kind !== 'NEW' || +clock() < +this.from) return;
+
+    if (this.jobs) {
+      try {
+        await this.jobs.check(clock());
+      } catch {
+        console.warn('TW_EXPIRY_PAUSED');
+      }
+    }
+    if (!this.mail.configured || this.closed) return;
     await this.transaction((tx) => this.releaseDue(tx));
+    if (this.jobs) {
+      try {
+        await this.jobs.schedule(clock());
+      } catch {
+        console.warn('TW_DIGEST_PAUSED');
+      }
+    }
     for (let i = 0; i < limit && !this.closed; i++) {
       const now = clock();
       const row = await this.transaction((tx) => this.claim(tx, now));

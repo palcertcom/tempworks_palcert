@@ -9,7 +9,7 @@ const { NotificationsService } = require('../../dist/src/notifications/notificat
 const { R2Writes } = require('../../dist/src/ao/write-routes');
 const { AoMailDelivery, cutoff } = require('../../dist/src/ao/mail-delivery');
 
-export async function mailDelivery(c, live, writes) {
+export async function mailDelivery(c, live, writes, ids) {
   assert.equal(cutoff('2026-02-31T12:00:00Z'), undefined);
   assert.equal(cutoff(''), undefined);
   const { db, lease } = live.app.get(R2Writes);
@@ -120,5 +120,6 @@ export async function mailDelivery(c, live, writes) {
   } finally {
     https.request = original;
   }
-  return { mailDelivery: 'PASS' };
+  await (await import('./mail-digest.mjs')).digestChecks(c, live, db, lease, notifications, ids);
+  return { mailDelivery: 'PASS', digestChecks: 'PASS' };
 }
