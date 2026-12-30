@@ -26,8 +26,9 @@ export type SessionCommand =
   | { kind: 'verify'; challengeId: string; code: string }
   | { kind: 'resend'; challengeId: string };
 
-// Login selects the home membership. Refresh locks the signed membership. Never
-// provision missing memberships or let an unverified token select a principal.
+// Company login locks the membership of the uniquely resolved tenant. Only
+// company-less login uses the home agency. Refresh and 2FA pin the membership
+// from verified claims or the stored challenge. Never provision a membership.
 export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: ModuleRef) {
   let expectedUser: string | null = null,
     expectedMembership: string | null = null,
@@ -49,10 +50,13 @@ export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: Modu
   } else if (verifying) {
     const challenge = await tx.twoFactorChallenge.findUnique({
       where: { challenge: cmd.challengeId },
-      select: { userId: true },
+      select: { userId: true, challenge: true },
     });
     if (!challenge) return null;
+    const selection = AuthService.challengeSelection(challenge.challenge);
+    if (!selection.ok) return null;
     expectedUser = challenge.userId;
+    expectedMembership = selection.membershipId ?? null;
   } else {
     email = cmd.dto.email.trim().toLowerCase();
     if (cmd.kind === 'company' || process.env.TENANT_LOGIN_REQUIRED === 'true' || cmd.dto.company != null) {
@@ -69,7 +73,9 @@ export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: Modu
     any[]
   >`SELECT u.id,u.email,u."twoFactorEnabled" AS second,u."agencyId" AS agency,m.id AS membership,t.id AS tenant
  FROM users u JOIN agencies a ON a.id=u."agencyId"
- JOIN tenant_memberships m ON m."userId"=u.id AND ((${expectedMembership}::text IS NULL AND m."tenantId"=a."tenantId") OR (m.id=${expectedMembership} AND m."tenantId"=${expectedTenant}))
+ JOIN tenant_memberships m ON m."userId"=u.id
+ AND ((${expectedMembership}::text IS NULL AND m."tenantId"=COALESCE(${expectedTenant}::text,a."tenantId"))
+      OR (m.id=${expectedMembership} AND (${expectedTenant}::text IS NULL OR m."tenantId"=${expectedTenant})))
  JOIN tenants t ON t.id=m."tenantId" JOIN roles r ON r.id=u."roleId"
  WHERE (u.email=${email} OR u.id=${expectedUser}) AND u."deletedAt" IS NULL AND a."deletedAt" IS NULL
  AND u.status='ACTIVE' AND m.status='ACTIVE' AND t.status='ACTIVE'
