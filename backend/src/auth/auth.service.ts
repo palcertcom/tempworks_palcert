@@ -384,7 +384,7 @@ export class AuthService {
    * no challenge. At verification the membership is re-validated (ACTIVE,
    * same user, tenant ACTIVE) and there is no fallback to another tenant.
    */
-  private static challengeSelection(challenge: string): { ok: boolean; membershipId?: string } {
+  static challengeSelection(challenge: string): { ok: boolean; membershipId?: string } {
     const m = /^[0-9a-f]{48}(?:\.m\.([A-Za-z0-9-]{1,100}))?$/.exec(challenge);
     return m ? { ok: true, membershipId: m[1] } : { ok: false };
   }

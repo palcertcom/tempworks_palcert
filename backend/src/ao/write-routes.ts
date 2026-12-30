@@ -53,7 +53,7 @@ import { ActivateAccountDto, ResetPasswordDto } from '../auth/dto/reset-password
 import { Roles } from '../auth/decorators/roles.decorator';
 import { credentialPrefix } from '../auth/session-tokens.service';
 import type { PrismaService } from '../prisma/prisma.service';
-import { Actor, Tx, actor, owner } from './access';
+import { Actor, Tx, actor, lockOwnSession, owner } from './access';
 import { AoAdmission } from './admission';
 import { exact, Fields, str, yes, requireOne, checkDocumentRole, hr, admins } from './options';
 import { namedWrite } from './client';
@@ -438,9 +438,8 @@ export class R2Writes {
   }
   logout(u: Actor) {
     return this.transaction(async (tx) => {
-      await agencyLock(tx, u, u.agencyId);
       requireOne(await tx.$queryRaw<any[]>`SELECT id FROM users WHERE id=${u.id} FOR UPDATE`);
-      await actor(tx, u);
+      await lockOwnSession(tx, u);
       changed(
         await namedWrite(
           'users',

@@ -249,7 +249,9 @@ export async function verifyR2Writes(c, http, ids, capture, tokens, mailbox) {
   await refresh(next.refreshToken, 401);
   delete tokens.loginUser;
   assert.deepEqual(await state(), { n: 0, locked: false, signed: false });
+  await verifyCompanyLogin(c, http, tokens, mailbox);
   return {
+    companyMembershipLogin: true,
     memberRevocationRaces: 2,
     passwordLogin: true,
     lockout: true,
@@ -263,4 +265,66 @@ export async function verifyR2Writes(c, http, ids, capture, tokens, mailbox) {
     tenantSafeMute: true,
     logoutRevoked: true,
   };
+}
+
+// An active secondary membership grants entry, never the primary role.
+// All password/OTP values are generated locally and mail is intercepted by the fixture.
+async function verifyCompanyLogin(c, http, tokens, mailbox) {
+  const password = randomBytes(22).toString('hex');
+  const dto = { company: ' TEST-B ', email: 'secondary-login@example.invalid', password };
+  const login = (status) => http(null, 'POST', '/auth/login-v2', status, dto);
+  const check = async (session, expected) => {
+    assert.ok(session.accessToken && session.refreshToken);
+    tokens.member = session.accessToken;
+    const me = await http('member', 'GET', '/auth/me', 200);
+    assert.equal(me.activeTenantId, expected);
+    assert.equal(me.primaryTenantId, 'A');
+    return me;
+  };
+  const suspend = (status) =>
+    c.query(`UPDATE tenant_memberships SET status=$1 WHERE id='away-member'`, [status]);
+  await c.query(
+    `INSERT INTO users(id,email,"passwordHash","firstName","lastName","roleId","agencyId","updatedAt")
+     VALUES ('member',$1,$2,'Test','Member','HR Manager','agA',now())`,
+    [dto.email, await bcrypt.hash(password, 10)],
+  );
+  await c.query(`INSERT INTO tenant_memberships(id,"userId","tenantId") VALUES ('home-member','member','A')`);
+  await login(401);
+  await c.query(`INSERT INTO tenant_memberships(id,"userId","tenantId") VALUES ('away-member','member','B')`);
+  await check(await http(null, 'POST', '/auth/login', 200, { email: dto.email, password }), 'A');
+  const away = await login(200);
+  assert.equal((await check(away, 'B')).roleSource, 'none');
+  await http('member', 'GET', '/employees', 403);
+  await check(await http(null, 'POST', '/auth/refresh', 200, { refreshToken: away.refreshToken }), 'B');
+  await http('member', 'POST', '/auth/logout', 200, {});
+  await http('member', 'GET', '/auth/me', 401);
+  await c.query(`UPDATE users SET "twoFactorEnabled"=true WHERE id='member'`);
+  const first = await login(200);
+  assert.equal(first.twoFactorRequired, true);
+  assert.equal(first.accessToken, undefined);
+  const resend = (status) => http(null, 'POST', '/auth/2fa/resend', status, { challengeId: first.challengeId });
+  const verify = (challengeId, status) =>
+    http(null, 'POST', '/auth/2fa/verify', status, { challengeId, code: mailbox.at(-1).code });
+  await suspend('SUSPENDED');
+  await login(401);
+  await verify(first.challengeId, 401);
+  await resend(401);
+  await suspend('ACTIVE');
+  const next = await resend(200);
+  await verify(first.challengeId, 401);
+  await c.query(`INSERT INTO membership_roles("membershipId","roleId") VALUES ('away-member','Read Only')`);
+  const me = await check(await verify(next.challengeId, 200), 'B');
+  assert.equal(me.roleSource, 'membership');
+  assert.equal(me.role, 'Read Only');
+  await http('member', 'GET', '/logs?tenantId=A', 403);
+  await http('member', 'GET', '/logs?tenantId=B', 200);
+  await verify(next.challengeId, 401);
+  await http('member', 'POST', '/auth/logout', 200, {});
+  await http('member', 'GET', '/auth/me', 401);
+  assert.deepEqual(
+    (await c.query(`SELECT "tenantId",count(*)::int n FROM audit_logs WHERE action='LOGIN'
+       AND "userId"='member' GROUP BY "tenantId" ORDER BY "tenantId"`)).rows,
+    [{ tenantId: 'A', n: 1 }, { tenantId: 'B', n: 2 }],
+  );
+  delete tokens.member;
 }

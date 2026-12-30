@@ -16,10 +16,10 @@ export interface Actor extends RevalidationCaller {
   roleSource?: 'home' | 'membership';
 }
 
-// Re-read session, membership and capability under locks. The tenant must
-// come from the signed session even for a user with platform privileges.
-export async function actor(tx: Tx, user: Actor, permission?: string, roles?: string[]) {
-  if (!user?.tenantId || !user.roleId || !user.membershipId || !user.sessionId)
+// This validates only the signed session, not authority over business data.
+// A member without a role can still revoke their own session.
+export async function lockOwnSession(tx: Tx, user: Actor) {
+  if (!user?.id || !user.tenantId || !user.membershipId || !user.sessionId)
     throw new ForbiddenException();
   const [u] = await tx.$queryRaw<any[]>`SELECT u."refreshToken",u."agencyId" FROM users u
  JOIN agencies a ON a.id=u."agencyId" AND a."deletedAt" IS NULL
@@ -29,6 +29,13 @@ export async function actor(tx: Tx, user: Actor, permission?: string, roles?: st
  FOR SHARE OF u,a,m,t`;
   if (!u || sessionIdOf(u.refreshToken) !== user.sessionId || u.agencyId !== user.agencyId)
     throw new ForbiddenException();
+  return u;
+}
+
+// Business operations always require an effective tenant role.
+export async function actor(tx: Tx, user: Actor, permission?: string, roles?: string[]) {
+  if (!user?.roleId) throw new ForbiddenException();
+  const u = await lockOwnSession(tx, user);
   await tx.$queryRaw`SELECT "roleId" FROM membership_roles WHERE "membershipId"=${user.membershipId} FOR SHARE`;
   await tx.$queryRaw`SELECT "roleId" FROM role_permissions WHERE "roleId"=${user.roleId} FOR SHARE`;
   await tx.$queryRaw`SELECT id FROM agency_permission_overrides WHERE "agencyId"=${u.agencyId} FOR SHARE`;
