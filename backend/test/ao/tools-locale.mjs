@@ -16,6 +16,12 @@ export async function toolsLocale(browser) {
         import {LanguageProvider} from './src/i18n/LanguageContext';
         import {AppointmentFormDialog} from './src/app/components/appointments/AppointmentDialogs';
         import Panel from './src/app/components/ao/ActionPanel';
+        import { MemoryRouter } from 'react-router';
+        import { ThemeProvider } from './src/app/contexts/ThemeContext';
+        import { TenantSyncProvider } from './src/app/contexts/TenantSyncContext';
+        import { Topbar } from './src/app/components/layout/Topbar';
+        import { NotificationCenter } from './src/app/pages/notifications/NotificationCenter';
+        import { AppointmentsList } from './src/app/pages/appointments/AppointmentsList';
         window.locales = SUPPORTED_LOCALES;
         window.choose = async lang => { await i18n.changeLanguage(lang); };
         const root=createRoot(document.querySelector('main'));
@@ -23,6 +29,9 @@ export async function toolsLocale(browser) {
           {scope === 'form' ? <AppointmentFormDialog open ownerType="EMPLOYEE" ownerId="mock" onClose={()=>{}} onSaved={()=>{}}/>
             : <Panel key={scope} scope={scope} id="mock" admin agency={false}/>}
         </LanguageProvider>);
+        window.screens = () => root.render(<LanguageProvider><MemoryRouter><ThemeProvider><TenantSyncProvider>
+          <Topbar/><section id="alerts"><NotificationCenter/></section><AppointmentsList/>
+        </TenantSyncProvider></ThemeProvider></MemoryRouter></LanguageProvider>);
         window.mount('appointments');
       `,
       },
@@ -37,7 +46,11 @@ export async function toolsLocale(browser) {
       minify: true,
     })
   ).outputFiles[0].text;
-  const page = await browser.newPage({ viewport: { width: 360, height: 820 }, serviceWorkers: 'block' });
+  const page = await browser.newPage({
+    locale: 'ar-EG',
+    viewport: { width: 360, height: 820 },
+    serviceWorkers: 'block',
+  });
   const errors = [],
     calls = [];
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 100)));
@@ -56,7 +69,32 @@ export async function toolsLocale(browser) {
       calls.push(url);
       if (url === origin + '/api/v1/company-tools/catalog') return route.fulfill({ json: catalog });
       const path = url.slice((origin + '/api/v1/').length);
+      if (path === 'auth/me')
+        return route.fulfill({
+          json: { id: 'test', firstName: 'Test', lastName: 'User', role: 'System Admin' },
+        });
+      if (path === 'notifications/unread-count') return route.fulfill({ json: { count: 1 } });
+      if (new URL(url).pathname === '/api/v1/notifications') {
+        const lang = route.request().headers()['accept-language'];
+        const row = {
+          id: 'test',
+          title: lang === 'ar' ? 'تذكير' : 'Visit reminder',
+          type: 'INFO',
+          message: 'Test',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        };
+        return route.fulfill({ json: { data: [row], total: 1 } });
+      }
+      if (new URL(url).pathname === '/api/v1/appointments')
+        return route.fulfill({ json: { data: [], total: 0, totalPages: 1, page: 1 } });
+      if (path === 'appointments/responsible-options') return route.fulfill({ json: [] });
       if (path === 'company-tools/types') return route.fulfill({ json: catalog });
+      if (path === 'company-tools/inbox') {
+        return route.fulfill({
+          json: [{ id: 'alarm', due: true, kind: 'APPOINTMENT', due_at: '2030-01-01T09:00:00Z' }],
+        });
+      }
       if (path === 'company-tools/visits')
         return route.fulfill({
           json: [{ id: 'mock', type: 'INTERVIEW', status: 'SCHEDULED', startsAt: '2030-03-31T09:00:00Z' }],
@@ -72,8 +110,9 @@ export async function toolsLocale(browser) {
       return route.abort();
     });
     await page.goto(origin);
+    await page.evaluate(() => localStorage.setItem('tempworks.lang', 'en'));
     await page.addScriptTag({ content: ui });
-    await page.locator('.twAdd > button').click();
+    await page.locator('.twAdd[lang="en"] > button').click();
     await page.locator('.aoTools nav button').click();
     await page.locator('.aoTools article').first().waitFor();
     const name = page.locator('.aoTools form input').last();
@@ -108,6 +147,23 @@ export async function toolsLocale(browser) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang);
     }
     assert.deepEqual(calls, [origin + '/api/v1/company-tools/catalog']);
+    await page.evaluate(() => window.mount('inbox'));
+    await page.locator('[data-ao="inbox"] > button').click();
+    await page.locator('.aoTools nav button').click();
+    await page.locator('.aoTools article').first().waitFor();
+    for (const lang of ['ar', ...locales, 'en']) {
+      const tools = require('../../../src/i18n/locales/' + lang + '/tools.json');
+      await page.evaluate((l) => window.choose(l), lang);
+      await page.locator('.aoTools[lang="' + lang + '"]').waitFor();
+      assert.equal(await page.locator('.twAdd > button').innerText(), tools.upcoming);
+      assert.equal(await page.locator('.aoTools h2').innerText(), tools.companyTools);
+      assert.equal(await page.locator('.aoTools nav button').innerText(), tools.reminders);
+      assert.deepEqual(await page.locator('.aoTools article button').allInnerTexts(), [
+        tools.done,
+        tools.stop,
+      ]);
+      if (lang !== 'ar') assert.doesNotMatch(await page.locator('main').innerText(), /\p{Script=Arabic}/u);
+    }
     for (const scope of ['applicant', 'employee', 'form']) {
       await page.evaluate((k) => window.mount(k), scope);
       if (scope === 'form') {
@@ -146,6 +202,28 @@ export async function toolsLocale(browser) {
             assert.ok(content.includes(tools.assignCategory));
           }
         }
+      }
+    }
+    // The browser remains Arabic while the user changes the site language.
+    // Check the real screens and server-localized titles with the bell open.
+    await page.evaluate(() => window.screens());
+    const bell = page.locator('header button').filter({ has: page.locator('svg.lucide-bell') });
+    await bell.click();
+    for (const lang of ['en', 'ar', 'en']) {
+      await page.evaluate((l) => window.choose(l), lang);
+      const pages = require('../../../src/i18n/locales/' + lang + '/pages.json');
+      const title = lang === 'ar' ? 'تذكير' : 'Visit reminder';
+      await page.getByRole('heading', { name: pages.appointments.listTitle, exact: true }).waitFor();
+      await page.locator('#alerts h1').filter({ hasText: pages.notifications.center.title }).waitFor();
+      for (const target of ['#alerts', 'header'])
+        await page.locator(target).getByText(title, { exact: true }).first().waitFor();
+      if (lang === 'en') {
+        const labels = await page
+          .locator('h1,h2,button,[aria-label],[title]')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => [n.innerText, n.title, n.getAttribute('aria-label')].join(' ')).join(' '),
+          );
+        assert.doesNotMatch(labels, /\p{Script=Arabic}/u);
       }
     }
     assert.deepEqual(errors, []);
