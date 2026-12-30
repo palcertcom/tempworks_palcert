@@ -152,7 +152,7 @@ export function TenantDetails() {
         </TabsContent>
 
         <TabsContent value="members">
-          <MembersTab tenantId={tenant.id} canManage={canManageMembers} />
+          <MembersTab key={tenant.id} tenantId={tenant.id} canManage={canManageMembers} />
         </TabsContent>
 
         <TabsContent value="stats">
@@ -240,19 +240,31 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
     } catch (err) { toast.error(apiError(err)); }
   };
 
-  const load = () => {
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const load = () => setAttempt(n => n + 1);
+  useEffect(() => {
+    let current = true;
     setLoading(true);
+    setError('');
+    setRows([]);
+    setSearch('');
+    setCandidates([]);
+    if (!canManage) {
+      setLoading(false);
+      return;
+    }
     tenantsApi.listMemberships(tenantId)
-      .then((data) => setRows(data))
-      .catch((err) => toast.error(apiError(err)))
-      .finally(() => setLoading(false));
-  };
-  useEffect(load, [tenantId]);
+      .then((data) => { if (current) setRows(data); })
+      .catch((err) => { if (current) setError(apiError(err)); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [tenantId, canManage, attempt]);
 
   // Lazy user search — only fires when the input is non-empty.
   useEffect(() => {
     const q = search.trim();
-    if (q.length < 2) { setCandidates([]); return; }
+    if (!canManage || loading || error || q.length < 2) { setCandidates([]); return; }
     let cancelled = false;
     const handle = setTimeout(() => {
       usersApi.list?.({ search: q, page: 1, limit: 10 })
@@ -260,7 +272,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
         .catch(() => { if (!cancelled) setCandidates([]); });
     }, 250);
     return () => { cancelled = true; clearTimeout(handle); };
-  }, [search]);
+  }, [search, canManage, loading, error]);
 
   const memberUserIds = new Set(
     rows.filter(r => r.status === 'ACTIVE').map(r => r.userId),
@@ -291,6 +303,17 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
       load();
     } catch (err) { toast.error(apiError(err)); }
   };
+
+  if (!canManage || error) return (
+    <Card>
+      <CardContent className="py-6 space-y-3">
+        <h3 className="font-medium">{t('tenants.members.title', { defaultValue: 'Tenant Members' })}</h3>
+        <p role="alert">{!canManage ? t('errors:generic.FORBIDDEN') : error}</p>
+        {canManage && <Button variant="outline" onClick={load}>{t('errors:banner.retry')}</Button>}
+      </CardContent>
+    </Card>
+  );
+  if (loading) return <div role="status" className="p-6">{t('tenants.list.loading')}</div>;
 
   return (
     <Card>
@@ -358,13 +381,10 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading && (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
-            )}
-            {!loading && rows.length === 0 && (
+            {rows.length === 0 && (
               <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
             )}
-            {!loading && rows.map((r) => {
+            {rows.map((r) => {
               const targetIsSuper = r.platformAdminLevel === 'SUPER';
               const isSelf = r.userId === viewerId;
               const canRevokeRow  = canManage && !isSelf && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);

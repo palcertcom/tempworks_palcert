@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { authApi, getCurrentUser, setCurrentUser, type AuthUser } from '../../services/api';
+import { authApi, type AuthUser } from '../../services/api';
+import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
+import { apiError } from '../../../i18n/apiError';
+import { Button } from '../../components/ui/button';
 import { MembersTab } from './TenantDetails';
 
 // Phase 3.17 — dedicated "Tenant Members" page for System Admins so a
@@ -9,24 +12,42 @@ import { MembersTab } from './TenantDetails';
 // with the PlatformAdmin tenant details page.
 // @tenant-reviewed: phase317-multi-tenant-login
 export function MyTenantMembers() {
+  const version = useTenantSyncVersion();
+  return <SessionMembers key={version} />;
+}
+
+function SessionMembers() {
   const { t } = useTranslation('pages');
-  const [me, setMe] = useState<AuthUser | null>(() => getCurrentUser());
-  const [loading, setLoading] = useState(!me?.primaryTenantId);
+  const [me, setMe] = useState<AuthUser | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
-  // Refresh /auth/me on mount so primaryTenantId is populated for users
-  // whose cached AuthUser predates the Phase 3.17 field.
+  // Never guess a tenant from the primary agency or the first membership.
   useEffect(() => {
+    let current = true;
     authApi.me()
-      .then((fresh) => { if (fresh) { setCurrentUser(fresh); setMe(fresh); } })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+      .then((fresh) => {
+        if (!current) return;
+        if (!fresh) throw new Error();
+        setMe(fresh);
+      })
+      .catch((err) => { if (current) setError(apiError(err)); });
+    return () => { current = false; };
+  }, [attempt]);
 
-  const tenantId = me?.primaryTenantId ?? me?.memberships?.[0]?.tenantId ?? null;
+  if (error) return (
+    <div className="p-6 space-y-3">
+      <p role="alert">{error}</p>
+      <Button variant="outline" onClick={() => { setError(''); setAttempt(n => n + 1); }}>
+        {t('errors:banner.retry')}
+      </Button>
+    </div>
+  );
+  const tenantId = me?.activeTenantId;
   const tenantName =
     me?.memberships?.find((m) => m.tenantId === tenantId)?.name ?? null;
 
-  if (loading) return <div className="p-6 text-muted-foreground">{t('tenants.list.loading')}</div>;
+  if (!me) return <div className="p-6 text-muted-foreground">{t('tenants.list.loading')}</div>;
   if (!tenantId) {
     return (
       <div className="p-6 space-y-2">
@@ -54,7 +75,10 @@ export function MyTenantMembers() {
             : t('tenants.myMembers.subtitle', { defaultValue: 'Manage who can sign in to your tenant.' })}
         </p>
       </div>
-      <MembersTab tenantId={tenantId} canManage={true} />
+      <MembersTab key={tenantId} tenantId={tenantId} canManage={
+        me.role === 'System Admin' && !!me.permissions?.includes('tenants:manage-members') &&
+        (me.platformAdmin?.level === 'SUPER' || !!me.memberships?.some(m => m.tenantId === tenantId && m.status === 'ACTIVE'))
+      } />
     </div>
   );
 }
