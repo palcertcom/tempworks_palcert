@@ -5,6 +5,15 @@ const require = createRequire(import.meta.url);
 export async function backupWrites(c, http, live, tokens) {
   const proto = require('../../dist/src/backup/backup.service').BackupService.prototype;
   const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+  const Service = require('../../dist/src/backup/backup.service').BackupService;
+  const host = new Service(null, null);
+  const captured = host.withCatalog({}, {});
+  let stopped = false;
+  captured.activity.directExports.add(() => {
+    stopped = true;
+  });
+  await host.onModuleDestroy();
+  assert.ok(stopped);
   const original = storage.deleteNow;
   const saved = new Map();
   const patch = (name, fn) => {
@@ -78,12 +87,18 @@ export async function backupWrites(c, http, live, tokens) {
     );
     await call('POST', '/storage-purge', 200, { graceHours: 8760 });
     assert.deepEqual(deleted, ['/uploads/lab/item.bin']);
+    await c.query(`INSERT INTO storage_purge_queue(id,"objectKey","originalRef",driver,"requestedAt") SELECT 'blocked-'||x,'../outside','../outside','local',now()-interval '150 years' FROM generate_series(1,20) x;
+    INSERT INTO storage_purge_queue(id,"objectKey","originalRef",driver,"requestedAt") VALUES ('lab-later','lab/later.bin','/uploads/lab/later.bin','local',now()-interval '115 years')`);
+    await call('POST', '/storage-purge', 200, { graceHours: 8760 });
+    assert.equal(deleted.length, 1);
+    await call('POST', '/storage-purge', 200, { graceHours: 8760 });
+    assert.deepEqual(deleted, ['/uploads/lab/item.bin', '/uploads/lab/later.bin']);
     assert.equal((await c.query("SELECT id FROM storage_purge_queue WHERE id='lab-deny'")).rowCount, 1);
   } finally {
     for (const [name, fn] of saved) proto[name] = fn;
     storage.deleteNow = original;
     await c.query(
-      `DELETE FROM platform_admins WHERE id='backup-admin';DELETE FROM storage_purge_queue WHERE id IN ('lab-purge','lab-deny')`,
+      `DELETE FROM platform_admins WHERE id='backup-admin';DELETE FROM storage_purge_queue WHERE id IN ('lab-purge','lab-deny','lab-later') OR id LIKE 'blocked-%'`,
     );
   }
   return { backupActions: 7 };

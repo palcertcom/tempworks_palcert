@@ -90,7 +90,10 @@ export class BackupRoutes {
       $queryRaw: () =>
         this.run(u, (tx) => tx.$queryRaw`SELECT current_setting('server_version_num') AS server_version_num`),
     };
-    return { service: new BackupService(db as any, { log } as any), email };
+    return {
+      service: this.modules.get(BackupService, { strict: false }).withCatalog(db as any, { log } as any),
+      email,
+    };
   }
   @Post()
   async create(@CurrentUser() u: Actor, @Body() d: CreateBackupDto) {
@@ -158,7 +161,7 @@ export class BackupRoutes {
         };
       const rows = await tx.$queryRaw<
         any[]
-      >`SELECT id,"objectKey","originalRef",driver FROM storage_purge_queue WHERE "requestedAt"<=now()-make_interval(hours=>${graceHours}::int) ORDER BY "requestedAt",id LIMIT 20 FOR UPDATE`;
+      >`SELECT id,"objectKey","originalRef",driver FROM storage_purge_queue WHERE "requestedAt"<=now()-make_interval(hours=>${graceHours}::int) ORDER BY attempts,"requestedAt",id LIMIT 20 FOR UPDATE`;
       const storage = this.modules.get(StorageService, { strict: false });
       if (rows.length) {
         const cols = await tx.$queryRaw<
@@ -175,6 +178,14 @@ export class BackupRoutes {
         };
         for (const row of rows) {
           result.examined++;
+          // Rotate blocked entries behind less-attempted work. Keep the
+          // original grace timestamp and never log the object URL or errors.
+          const retry = (cause: string) =>
+            namedWrite(
+              'retry-purge',
+              () =>
+                tx.$executeRaw`UPDATE storage_purge_queue SET attempts=attempts+1,"lastError"=${cause} WHERE id=${row.id} AND "objectKey"=${row.objectKey}`,
+            );
           const key: string = row.objectKey,
             ref = row.originalRef || key;
           if (
@@ -183,6 +194,7 @@ export class BackupRoutes {
             row.driver !==
               (ref.startsWith('/uploads/') ? 'local' : process.env.UPLOAD_STORAGE_DRIVER || 'local')
           ) {
+            await retry('Object unavailable');
             result.failed++;
             continue;
           }
@@ -194,6 +206,7 @@ export class BackupRoutes {
             Prisma.sql`SELECT ${Prisma.join(checks, ' OR ')} AS linked`,
           );
           if (found.linked) {
+            await retry('Still referenced');
             result.stillReferenced++;
             continue;
           }
@@ -201,6 +214,7 @@ export class BackupRoutes {
           try {
             await storage.deleteNow(ref, true);
           } catch {
+            await retry('Object unavailable');
             result.failed++;
             continue;
           }

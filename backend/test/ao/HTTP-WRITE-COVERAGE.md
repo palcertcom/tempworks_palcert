@@ -110,14 +110,14 @@
 | `POST /auth/reset-password` | [`AuthController.resetPassword`](../../src/auth/auth.controller.ts#L237) | [`R2WriteRoutes.reset`](../../src/ao/write-routes.ts#L466) |
 | `POST /auth/admin/reset-password/:userId` | [`AuthController.adminResetPassword`](../../src/auth/auth.controller.ts#L251) | [`R2WriteRoutes.adminReset`](../../src/ao/write-routes.ts#L478) |
 | `POST /auth/resend-activation/:userId` | [`AuthController.resendActivation`](../../src/auth/auth.controller.ts#L268) | [`R2WriteRoutes.resendActivation`](../../src/ao/write-routes.ts#L484) |
-| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | [`BackupRoutes.create`](../../src/ao/backup-routes.ts#L95) |
-| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | [`BackupRoutes.direct`](../../src/ao/backup-routes.ts#L100) |
-| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | [`BackupRoutes.purge`](../../src/ao/backup-routes.ts#L134) |
-| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L111) |
-| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L116) |
-| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L122) |
+| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | [`BackupRoutes.create`](../../src/ao/backup-routes.ts#L98) |
+| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | [`BackupRoutes.direct`](../../src/ao/backup-routes.ts#L103) |
+| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | [`BackupRoutes.purge`](../../src/ao/backup-routes.ts#L137) |
+| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L114) |
+| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L119) |
+| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L125) |
 | `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | استعادة قاعدة البيانات تتطلب قاعدة جديدة معزولة وفق AO‑1 `9.8 |
-| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L128) |
+| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L131) |
 | `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L61) |
 | `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
 | `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L71) |

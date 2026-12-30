@@ -98,9 +98,20 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   private readonly backupDir: string;
   private readonly drDir: string;
   /** The backup child process this instance is running (for shutdown handling). */
-  private active: { id: string; child: ChildProcess; lock: Client | null } | null = null;
-  private readonly directExports = new Set<() => void>();
-  private remoteCache: { at: number; map: Map<string, any> } | null = null;
+  private readonly activity = {
+    active: null as { id: string; child: ChildProcess; lock: Client | null } | null,
+    directExports: new Set<() => void>(),
+    remoteCache: null as { at: number; map: Map<string, any> } | null,
+  };
+
+  // Use the registered service's lifecycle and cache. Each invocation gets
+  // its own catalog adapters; overlapping callers never swap credentials.
+  withCatalog(prisma: PrismaService, auditLog: AuditLogService): BackupService {
+    const scoped: BackupService = Object.create(this);
+    scoped.prisma = prisma;
+    scoped.auditLog = auditLog;
+    return scoped;
+  }
 
   constructor(
     private prisma: PrismaService,
@@ -195,7 +206,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
    * shortened TCP keepalive expires (~1 min).
    */
   private async reconcileStaleRunning(): Promise<number> {
-    if (this.active) return 0;
+    if (this.activity.active) return 0;
     const probe = await this.tryLockRaw(0);
     if (!probe) return 0; // an operation really is in progress — leave RUNNING rows alone
     try {
@@ -223,8 +234,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
    * pool, which may already be closing), then release the lock.
    */
   async onModuleDestroy(): Promise<void> {
-    for (const cancel of this.directExports) cancel();
-    const a = this.active;
+    for (const cancel of this.activity.directExports) cancel();
+    const a = this.activity.active;
     if (!a) return;
     this.logger.warn(`Instance shutting down — interrupting running backup ${a.id}.`);
     a.child.kill('SIGTERM');
@@ -265,7 +276,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
    * Cached 30 s. null = bucket unreachable → presence UNKNOWN (never "missing").
    */
   private async remoteSnapshots(force = false): Promise<Map<string, any> | null> {
-    if (!force && this.remoteCache && Date.now() - this.remoteCache.at < 30_000) return this.remoteCache.map;
+    if (!force && this.activity.remoteCache && Date.now() - this.activity.remoteCache.at < 30_000) return this.activity.remoteCache.map;
     const r = await this.runScript('snapshot.sh', ['list']);
     if (r.status !== 0) {
       this.logger.warn(`backup storage listing failed: ${this.redact(r.stderr).split('\n').filter(Boolean).pop()}`);
@@ -274,7 +285,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     try {
       const list: any[] = JSON.parse(r.stdout.trim().split('\n').pop() || '[]');
       const map = new Map(list.map((x) => [x.package, x]));
-      this.remoteCache = { at: Date.now(), map };
+      this.activity.remoteCache = { at: Date.now(), map };
       return map;
     } catch { return null; }
   }
@@ -412,7 +423,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       // DR_LOCK_HELD: this service already holds the cross-instance lock.
       env: { ...this.scriptEnv(), BACKUP_CATALOG_ID: id, DR_LOCK_HELD: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    this.active = { id, child, lock };
+    this.activity.active = { id, child, lock };
     let stdout = '', stderr = '';
     child.stdout.on('data', (d) => { stdout += d.toString(); });
     child.stderr.on('data', (d) => { stderr = (stderr + d.toString()).slice(-20_000); });
@@ -421,8 +432,8 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       child.on('close', (c, sig) => resolve(c ?? (sig ? 143 : 1)));
       child.on('error', () => resolve(1));
     });
-    this.active = null;
-    this.remoteCache = null;
+    this.activity.active = null;
+    this.activity.remoteCache = null;
 
     try {
       // A written backup has TWO independent verdicts:
@@ -651,7 +662,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           }
         } catch { /* already exited */ }
       };
-      this.directExports.add(cancel);
+      this.activity.directExports.add(cancel);
       lock.on('error', () => { cancel(); stream.destroy(new Error('Export lock lost')); });
       child.stdout.on('data', chunk => { bytes += chunk.length; });
       child.stdout.pipe(stream, { end: false });
@@ -660,7 +671,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         if (settled) return;
         settled = true;
         if (killTimer) clearTimeout(killTimer);
-        this.directExports.delete(cancel);
+        this.activity.directExports.delete(cancel);
         void this.releaseLock(lock);
         if (ok) stream.end();
         else { void report('FAILED'); stream.destroy(new Error('ZIP export failed; discard incomplete download')); }
@@ -838,7 +849,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           this.logger.log(`Retention removed snapshot ${row.fileName}`);
         }
       }
-      this.remoteCache = null;
+      this.activity.remoteCache = null;
       return;
     }
     const rows = await (this.prisma as any).systemBackup.findMany({
@@ -864,7 +875,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     if (this.isStream(record)) {
       const r = await this.runScript('snapshot.sh', ['delete', this.pkgOf(record)]);
       if (r.status !== 0) throw new InternalServerErrorException(`Could not delete snapshot from backup storage: ${this.redact(r.stderr).split('\n').filter(Boolean).pop()}`);
-      this.remoteCache = null;
+      this.activity.remoteCache = null;
       return;
     }
     const meta = record.metadata as any;
