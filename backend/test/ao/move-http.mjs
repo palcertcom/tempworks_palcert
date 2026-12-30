@@ -70,10 +70,17 @@ export async function moveWrites(c, http, ids) {
   const again = base + 'progress/' + resumed.resumed;
   await http('alice', 'POST', again + '/approve', 201, { decision: 'APPROVED' });
   await http('alice', 'PATCH', again, 200, { status: 'COMPLETED' });
+  await c.query(`UPDATE candidate_workflow_assignments SET "tenantId"=NULL WHERE id=$1`, [id]);
+  await http('other', 'POST', advance, 404, { stageId: t });
   const fresh = await http('alice', 'POST', advance, 201, { stageId: t });
   const done = await http('alice', 'POST', base + 'progress/' + fresh.id + '/complete', 201, {});
   assert.equal(done.action, 'ADVANCED');
   assert.equal(done.progress.stageId, last);
+  assert.equal(
+    (await c.query(`SELECT "tenantId" FROM candidate_workflow_assignments WHERE id=$1`, [id])).rows[0]
+      .tenantId,
+    null,
+  );
   const remove = base + 'candidate/' + candidateId + '/assignments/' + id;
   await http('other', 'DELETE', remove, 404);
   await http('admin', 'DELETE', remove, 200);

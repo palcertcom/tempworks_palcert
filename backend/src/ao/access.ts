@@ -1,7 +1,5 @@
-import { withUploads } from './upload-transaction';
-import { namedWrite } from './client';
-import { randomUUID } from 'node:crypto';
-import { backupCommand, inAuthorizedWrite } from './fence';
+import {withUploads} from './upload-transaction';
+import { inAuthorizedWrite } from './fence';
 import { ConflictException, ForbiddenException, NotFoundException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -68,41 +66,8 @@ export async function owner(tx: Tx, type: string, id: string, tenant: string) {
 export class AoAccess {
   constructor(
     private readonly db: PrismaService,
-    @Inject(AoAdmission) readonly lease: Pick<AoAdmission, 'kind' | 'guard'>,
+    @Inject(AoAdmission) readonly lease: Pick<AoAdmission, "kind" | "guard">,
   ) {}
-  // Finish an admitted operation even when the initiating browser signs
-  // out. There is no caller-supplied callback or general transaction access.
-  finishBackup(actorId: string, job: string, data: Record<string, any>) {
-    if (!job || !['COMPLETED', 'DEGRADED', 'INCOMPLETE', 'FAILED'].includes(data.status))
-      throw new ForbiddenException();
-    return this.db.$transaction(async (tx) => {
-      await this.lease.guard(tx, true);
-      const [r] = await tx.$queryRaw<
-        any[]
-      >`SELECT id FROM system_backups WHERE id=${job} AND "createdById"=${actorId} AND status='RUNNING' FOR UPDATE`;
-      if (!r) throw new ConflictException('Job no longer running');
-      const result = await inAuthorizedWrite(async () => {
-        const row = await backupCommand(tx, 'update', { where: { id: job }, data }, actorId);
-        const action = data.status === 'COMPLETED' ? 'BACKUP_CREATED' : 'BACKUP_' + data.status;
-        const changes = {
-          status: data.status,
-          fileName: row.fileName,
-          kind: row.kind,
-          engine: data.metadata?.engine,
-          recoverability: data.metadata?.recoverability,
-          offsiteStatus: row.offsiteStatus,
-        };
-        await namedWrite(
-          'audit_logs',
-          () =>
-            tx.$executeRaw`INSERT INTO audit_logs(id,"userId",action,entity,"entityId",changes) VALUES(${randomUUID()},${actorId},${action},'SystemBackup',${job},${JSON.stringify(changes)}::jsonb)`,
-        );
-        return row;
-      });
-      await this.lease.guard(tx, true);
-      return result;
-    });
-  }
   run<T>(
     user: Actor,
     write: boolean,
@@ -111,8 +76,8 @@ export class AoAccess {
     roles?: string[],
     isolationLevel: 'ReadCommitted' | 'Serializable' = 'Serializable',
   ) {
-    return withUploads<T>((ready) =>
-      this.db.$transaction(
+    return withUploads<T>(ready=>this.db
+      .$transaction(
         async (tx) => {
           await this.lease.guard(tx, write);
           await actor(tx, user, permission, roles);
@@ -122,11 +87,11 @@ export class AoAccess {
           return result;
         },
         { isolationLevel, timeout: 10000 },
-      ),
-    ).catch((err) => {
-      if (err?.code === 'P2034' || ['40001', '40P01'].includes(err?.meta?.code))
-        throw new ConflictException('Concurrent change');
-      throw err;
-    });
+      ))
+      .catch((err) => {
+        if (err?.code === 'P2034' || ['40001', '40P01'].includes(err?.meta?.code))
+          throw new ConflictException('Concurrent change');
+        throw err;
+      });
   }
 }

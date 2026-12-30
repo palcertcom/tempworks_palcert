@@ -96,9 +96,17 @@ export async function writeParents(tx: Tx, u: Actor, table: string, row: Values,
   if (table === 'candidate_stage_progress') {
     const [s] = await tx.$queryRaw<
       any[]
-    >`SELECT s.id FROM candidate_workflow_assignments a JOIN workflow_stages s ON s."workflowId"=a."workflowId"
-   WHERE a.id=${key(row.assignmentId)} AND s.id=${key(row.stageId)} AND a."tenantId"=${u.tenantId} FOR SHARE OF a,s`;
+    >`SELECT s.id,a."candidateId" FROM candidate_workflow_assignments a JOIN workflow_stages s ON s."workflowId"=a."workflowId"
+   JOIN workflows w ON w.id=a."workflowId" AND w."tenantId"=${u.tenantId} AND w."deletedAt" IS NULL
+   WHERE a.id=${key(row.assignmentId)} AND s.id=${key(row.stageId)}
+   AND (a."tenantId"=${u.tenantId} OR a."tenantId" IS NULL)
+   AND (s."tenantId"=${u.tenantId} OR s."tenantId" IS NULL)
+   FOR SHARE OF a,s,w`;
     check(s);
+    // The candidate and the workflow must both belong to the signed tenant.
+    // A missing assignment stamp never grants authority or triggers a backfill.
+    const candidate = await owner(tx, 'APPLICANT', s.candidateId, u.tenantId);
+    if (!u.agencyIsSystem) check(candidate.agencyId === u.agencyId);
   }
   if (table === 'tenant_memberships') {
     const [m] = await tx.$queryRaw<

@@ -1,5 +1,5 @@
 import { RecycleRoutes } from './recycle-routes';
-import { BackupRoutes } from './backup-routes';
+import { BackupCompletion, BackupRoutes } from './backup-routes';
 import { LocksRoutes } from './locks-routes';
 import { BroadcastRoutes } from './broadcast-routes';
 import { DirectoryRoutes } from './directory-routes';
@@ -102,6 +102,7 @@ export async function prepareR2(
       { provide: AoAdmission, useValue: lease },
       { provide: R2Writes, useValue: new R2Writes(writer, lease) },
       { provide: AoAccess, useValue: new AoAccess(writer, lease) },
+      { provide: BackupCompletion, useValue: new BackupCompletion(writer, lease) },
       AoNotes,
       AoSideTables,
       {

@@ -26,7 +26,51 @@ import { assertDestructiveOperationsAllowed } from '../common/destructive-operat
 import { Actor, AoAccess, Tx } from './access';
 import { audit, admins, Fields, exact, numberIn } from './options';
 import { namedWrite } from './client';
-import { backupCommand } from './fence';
+import { backupCommand, inAuthorizedWrite } from './fence';
+import type { PrismaService } from '../prisma/prisma.service';
+import type { AoAdmission } from './admission';
+
+// This adapter is registered only by the candidate application. It must
+// never import the candidate writer into the shared rollback entry point.
+export class BackupCompletion {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly lease: AoAdmission,
+  ) {}
+  // Finish an admitted operation even when the initiating browser signs
+  // out. There is no caller-supplied callback or general transaction access.
+  finishBackup(actorId: string, job: string, data: Record<string, any>) {
+    if (!job || !['COMPLETED', 'DEGRADED', 'INCOMPLETE', 'FAILED'].includes(data.status))
+      throw new ForbiddenException();
+    return this.db.$transaction(async (tx) => {
+      await this.lease.guard(tx, true);
+      const [r] = await tx.$queryRaw<
+        any[]
+      >`SELECT id FROM system_backups WHERE id=${job} AND "createdById"=${actorId} AND status='RUNNING' FOR UPDATE`;
+      if (!r) throw new ConflictException('Job no longer running');
+      const result = await inAuthorizedWrite(async () => {
+        const row = await backupCommand(tx, 'update', { where: { id: job }, data }, actorId);
+        const action = data.status === 'COMPLETED' ? 'BACKUP_CREATED' : 'BACKUP_' + data.status;
+        const changes = {
+          status: data.status,
+          fileName: row.fileName,
+          kind: row.kind,
+          engine: data.metadata?.engine,
+          recoverability: data.metadata?.recoverability,
+          offsiteStatus: row.offsiteStatus,
+        };
+        await namedWrite(
+          'audit_logs',
+          () =>
+            tx.$executeRaw`INSERT INTO audit_logs(id,"userId",action,entity,"entityId",changes) VALUES(${randomUUID()},${actorId},${action},'SystemBackup',${job},${JSON.stringify(changes)}::jsonb)`,
+        );
+        return row;
+      });
+      await this.lease.guard(tx, true);
+      return result;
+    });
+  }
+}
 
 // Every catalog operation, including completion of a background dump, runs
 // through the writer lease. The standard backup provider remains read-only.
@@ -38,6 +82,7 @@ export class BackupRoutes {
   constructor(
     private readonly access: AoAccess,
     private readonly modules: ModuleRef,
+    private readonly completion: BackupCompletion,
   ) {}
   private run<T>(u: Actor, work: (tx: Tx, email: string) => Promise<T>) {
     return this.access.run(
@@ -63,7 +108,7 @@ export class BackupRoutes {
     const write = (op: 'create' | 'update' | 'delete') => async (args: any) => {
       if (action === 'CREATE' && op === 'update' && args.data.status) {
         if (!job || job !== args.where.id) throw new ForbiddenException();
-        return this.access.finishBackup(u.id, job, args.data);
+        return this.completion.finishBackup(u.id, job, args.data);
       }
       const result = await this.run(u, (tx) => backupCommand(tx, op, args, u.id));
       if (
