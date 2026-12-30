@@ -29,6 +29,7 @@ import { contentMatchesDeclared } from '../common/storage/content-sniff';
 import { DocumentIdService } from '../documents/document-id.service';
 import { CreateContractDto, UpdateContractDto, EndContractDto } from '../contracts/dto/contract.dto';
 import { actor, Actor, AoAccess, Tx } from './access';
+import { docType } from './document-lifecycle';
 import { audit, requireOne, person, checkDocumentRole, exact } from './options';
 import { settingCommand } from './fence';
 import { parent } from './references';
@@ -98,7 +99,7 @@ async function saveFile(
   await actor(tx, u, 'documents:read');
   if (!file?.size || !contentMatchesDeclared(file.buffer, file.mimetype)) throw new BadRequestException();
   const type = await contractType(tx, termination, requested);
-  await checkDocumentRole(tx, u, type.id, true);
+  await docType(tx, u, type.id, 'upload');
   const fields = {
     tenantId: u.tenantId,
     entityType: 'EMPLOYEE',

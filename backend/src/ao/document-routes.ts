@@ -1,3 +1,4 @@
+import { advanceTemplate } from './verify-stage';
 import { trackedUpload } from './upload-transaction';
 import { syncDocument } from './document-sync';
 import {
@@ -247,6 +248,7 @@ export class DocumentRoutes {
           ? ((doc.notes || '') + '\n[' + (positive ? 'Approved' : 'Rejected') + '] ' + d.reason).trim()
           : doc.notes,
       });
+      if (positive) await advanceTemplate(tx, u, doc);
       const resolvedAlerts = await closeAlerts(tx, u, doc, positive ? 'VERIFY' : 'REJECT');
       await recordDoc(tx, u, id, positive ? 'VERIFY_DOCUMENT' : 'REJECT_DOCUMENT', {
         status,

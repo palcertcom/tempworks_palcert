@@ -80,8 +80,23 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('alice', 'PATCH', p, 400, { tenantId: 'B' });
     await http('alice', 'PATCH', p, 200, { name: 'Changed', issueDate: '2026-01-01' });
     await http('other', 'POST', p + '/verify', 404, { action: 'VERIFY' });
+    await c.query(
+      `INSERT INTO stage_templates(id,name,"order","requirementsDocuments","updatedAt") VALUES ('auto-check','Verify',901,ARRAY['Doc example'],now()),('auto-next','Next',902,ARRAY[]::text[],now())`,
+    );
+    await http('alice', 'PATCH', '/workflow/employees/' + ids.A + '/current-stage', 200, {
+      stageId: 'auto-check',
+    });
     const approved = await http('alice', 'POST', p + '/verify', 201, { action: 'VERIFY' });
     assert.equal(approved.status, 'VERIFIED');
+    assert.equal(
+      (
+        await c.query(
+          `SELECT "stageId" FROM employee_stages WHERE "employeeId"=$1 AND status='IN_PROGRESS'`,
+          [ids.A],
+        )
+      ).rows[0].stageId,
+      'auto-next',
+    );
     assert.equal(approved.hasFile, true);
     assert.ok(!('fileUrl' in approved));
     await http('alice', 'POST', p + '/verify', 400, { action: 'VERIFY' });

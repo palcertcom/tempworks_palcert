@@ -84,26 +84,7 @@ async function documents(tx: Tx, u: Actor, a: any, s: any) {
   if (required.length !== s.requiredDocs.filter((r: any) => r.isRequired).length)
     throw new ConflictException();
   const db = {
-    documentRequirementRef: {
-      findMany: async ({ where, select, orderBy }: any) => {
-        const { documentType, ...scalars } = select;
-        const refs = await tx.documentRequirementRef.findMany({ where, select: scalars, orderBy });
-        const types = await tx.documentType.findMany({
-          where: { id: { in: refs.map((r: any) => r.documentTypeId).filter(Boolean) } },
-          select: documentType.select,
-        });
-        return refs.map((r: any) => ({
-          ...r,
-          documentType: types.find((t: any) => t.id === r.documentTypeId) ?? null,
-        }));
-      },
-    },
-    jobType: tx.jobType,
-    jobAd: tx.jobAd,
-    documentType: tx.documentType,
-    stageTemplate: tx.stageTemplate,
-    document: tx.document,
-    documentProcurement: tx.documentProcurement,
+    ...requirementReader(tx),
     workflowStage: { findMany: async () => [{ id: s.id, name: s.name, workflow: { tenantId: u.tenantId } }] },
     workflowStageRequiredDoc: {
       findMany: async () => required.map((r) => ({ ...r, documentType: { ...r, id: r.documentTypeId } })),
@@ -204,5 +185,30 @@ export async function changeProgress(
     ...(await tx.candidateStageProgress.findUniqueOrThrow({ where: { id } })),
     stage: next ?? s,
     assignment: await tx.candidateWorkflowAssignment.findUniqueOrThrow({ where: { id: a.id } }),
+  };
+}
+
+export function requirementReader(tx: Tx) {
+  return {
+    documentRequirementRef: {
+      findMany: async ({ where, select, orderBy }: any) => {
+        const { documentType, ...scalars } = select;
+        const refs = await tx.documentRequirementRef.findMany({ where, select: scalars, orderBy });
+        const types = await tx.documentType.findMany({
+          where: { id: { in: refs.map((r: any) => r.documentTypeId).filter(Boolean) } },
+          select: documentType.select,
+        });
+        return refs.map((r: any) => ({
+          ...r,
+          documentType: types.find((t: any) => t.id === r.documentTypeId) ?? null,
+        }));
+      },
+    },
+    jobType: tx.jobType,
+    jobAd: tx.jobAd,
+    documentType: tx.documentType,
+    stageTemplate: tx.stageTemplate,
+    document: tx.document,
+    documentProcurement: tx.documentProcurement,
   };
 }

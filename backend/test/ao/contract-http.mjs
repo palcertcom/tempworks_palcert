@@ -53,6 +53,11 @@ export async function contractWrites(c, http, ids, live, tokens) {
     await http('alice', 'DELETE', path, 200);
     await http('alice', 'DELETE', path, 404);
     await send('other', 'POST', base + '/with-document', 404, data);
+    await c.query(
+      `INSERT INTO document_type_permissions(id,"documentTypeId","roleId","canView","canEdit","canUpload","updatedAt") VALUES ('deny-upload','ct-agreement','HR Manager',true,true,false,now())`,
+    );
+    await send('alice', 'POST', base + '/with-document', 403, data);
+    await c.query("DELETE FROM document_type_permissions WHERE id='deny-upload'");
     assert.equal(uploads.length, 0);
     const signed = await send('alice', 'POST', base + '/with-document', 201, data);
     const route = base + '/' + signed.id;

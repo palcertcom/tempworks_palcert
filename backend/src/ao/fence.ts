@@ -56,8 +56,18 @@ export function calendarCommand(
 }
 // The platform settings adapter gives one scalar mutation to a known
 // model. NO arbitrary model name, nested writes or unrestricted delete.
-export const globalSetting=(key:string)=>['MAX_LOGIN_ATTEMPTS','SESSION_IDLE_TIMEOUT_MINUTES','logs.retentionDays','form.skills','form.truckBrands','form.transportTypes','form.trailerTypes'].includes(key);
-export const systemKey=(key:string)=>/^system\.(version|organizationName|contactEmail|supportPhone|address|website|lastUpdated)$/.test(key);
+export const globalSetting = (key: string) =>
+  [
+    'MAX_LOGIN_ATTEMPTS',
+    'SESSION_IDLE_TIMEOUT_MINUTES',
+    'logs.retentionDays',
+    'form.skills',
+    'form.truckBrands',
+    'form.transportTypes',
+    'form.trailerTypes',
+  ].includes(key);
+export const systemKey = (key: string) =>
+  /^system\.(version|organizationName|contactEmail|supportPhone|address|website|lastUpdated)$/.test(key);
 export function settingCommand(
   tx: Tx,
   name:
@@ -107,7 +117,9 @@ export function settingCommand(
       args.create?.key !== key ||
       !(
         key === 'notifications.expiryReminderDays' ||
-        key === 'contracts.documentTypeIds' || globalSetting(key) || systemKey(key) ||
+        key === 'contracts.documentTypeIds' ||
+        globalSetting(key) ||
+        systemKey(key) ||
         /^vehicle\.[a-zA-Z]+$/.test(key)
       ) ||
       'key' in args.update
@@ -681,4 +693,81 @@ export function applicantCommand(
     { model, op, args: structuredClone(args), used: false },
     async () => await (finance ? tx.applicantFinancialProfile : (tx.applicant as any))[op](args),
   );
+}
+
+// Expose only the delegates used by the tenant service. Each mutation is
+// bound to the locked tenant, subject and exact arguments on this transaction.
+export function tenantCommands(tx: Tx, actor: string, tenant: string, target?: string, membership?: string) {
+  if (!rawScope.getStore() || !actor || !tenant) reject();
+  const allowed = {
+    tenant: ['name', 'slug', 'customDomain', 'region', 'status', 'planId', 'branding'],
+    tenantMembership: ['userId', 'tenantId', 'status', 'invitedBy', 'joinedAt'],
+    membershipRole: ['membershipId', 'roleId'],
+    platformAuditLog: ['actorId', 'tenantId', 'action', 'reason', 'target', 'ip', 'userAgent'],
+  };
+  let audited = false;
+  const view = new Proxy(tx as any, {
+    get(db, name: string) {
+      if (!Object.prototype.hasOwnProperty.call(allowed, name)) {
+        const v = db[name];
+        return typeof v === 'function' ? v.bind(db) : v;
+      }
+      return new Proxy(db[name], {
+        get(delegate, op: string) {
+          if (!['create', 'update', 'deleteMany'].includes(op)) {
+            const v = delegate[op];
+            return typeof v === 'function' ? v.bind(delegate) : v;
+          }
+          return async (args: any) => {
+            const data = args.data ?? {},
+              w = args.where ?? {};
+            if (Object.keys(data).some((k) => !allowed[name].includes(k))) reject();
+            if (name === 'tenant') {
+              if (target || !['create', 'update'].includes(op) || (op === 'update' && w.id !== tenant))
+                reject();
+              if (op === 'create') args = { ...args, data: { ...data, id: tenant } };
+            } else if (name === 'tenantMembership') {
+              if (
+                !target ||
+                (op === 'create'
+                  ? membership ||
+                    data.userId !== target ||
+                    data.tenantId !== tenant ||
+                    data.invitedBy !== actor
+                  : op !== 'update' ||
+                    !membership ||
+                    w.id !== membership ||
+                    Object.keys(data).some((k) => !['status', 'joinedAt'].includes(k)))
+              )
+                reject();
+            } else if (name === 'membershipRole') {
+              if (
+                !target ||
+                !membership ||
+                (op === 'create'
+                  ? data.membershipId !== membership
+                  : op !== 'deleteMany' || w.membershipId !== membership)
+              )
+                reject();
+            } else if (op !== 'create' || data.actorId !== actor || data.tenantId !== tenant) reject();
+            const result = await modelTicket.run(
+              { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+              async () => await delegate[op](args),
+            );
+            if (name === 'platformAuditLog') audited = true;
+            return result;
+          };
+        },
+      });
+    },
+  });
+  return {
+    client: {
+      tenant: view.tenant,
+      tenantMembership: view.tenantMembership,
+      platformAuditLog: view.platformAuditLog,
+      $transaction: (work: any) => work(view),
+    },
+    audited: () => audited,
+  };
 }
