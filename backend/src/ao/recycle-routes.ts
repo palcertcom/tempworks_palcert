@@ -25,7 +25,7 @@ import { guardEmployeeRecordRestore } from '../finance/finance-payroll-lock';
 import { Actor, actor, AoAccess, Tx, owner } from './access';
 import { requireOne, admins, str } from './options';
 import { namedWrite } from './client';
-import { references } from './references';
+import { references, otherParentKinds } from './references';
 import { authorize } from './document-lifecycle';
 import { locked } from './money-routes';
 import { agencyLock } from './write-check';
@@ -59,7 +59,7 @@ const column = (key: string) => {
 // Refuse implicit cascades, set-null side effects and application-only dependants.
 async function leaf(tx: Tx, table: string, id: string) {
   const dependants = await tx.$queryRaw<
-    { child: string; col: string }[]
+    { child: string; col: string; parents?: string[] }[]
   >`SELECT t.relname AS child,a.attname AS col
 FROM pg_constraint f JOIN pg_class t ON t.oid=f.conrelid JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=ANY(f.conkey)
 WHERE f.contype='f' AND f.confrelid=to_regclass(${table})`;
@@ -68,9 +68,20 @@ WHERE f.contype='f' AND f.confrelid=to_regclass(${table})`;
     for (const child of ['financial_records', 'documents', 'visas', 'compliance_alerts', 'profile_notes'])
       dependants.push({ child, col: child === 'profile_notes' ? 'ownerId' : 'entityId' });
   if (table === 'employees') dependants.push({ child: 'attendance_locked_periods', col: 'employeeId' });
-  for (const { child, col } of dependants) {
+  for (const { child, col, parents } of dependants) {
+    let field = col;
+    let condition = Prisma.empty;
+    if (parents && col.includes('/')) {
+      const pair = col.split('/');
+      if (pair.length !== 2) throw new ConflictException();
+      const kind = column(pair[0]);
+      field = pair[1];
+      const other = otherParentKinds(table, parents);
+      if (other.length)
+        condition = Prisma.sql`AND (${kind} IS NULL OR ${kind}::text NOT IN (${Prisma.join(other)}))`;
+    }
     const r = await tx.$queryRaw<any[]>(
-      Prisma.sql`SELECT 1 FROM ${column(child)} WHERE ${column(col)}::text=${id} LIMIT 1 FOR SHARE`,
+      Prisma.sql`SELECT 1 FROM ${column(child)} WHERE ${column(field)}::text=${id} ${condition} LIMIT 1 FOR SHARE`,
     );
     if (r.length) throw new ConflictException('Related records must be retained');
   }

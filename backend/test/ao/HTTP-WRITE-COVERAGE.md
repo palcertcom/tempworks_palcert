@@ -225,8 +225,8 @@
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
 | `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L250) |
 | `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L298) |
-| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | [`RecycleRoutes.restore`](../../src/ao/recycle-routes.ts#L270) |
-| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | [`RecycleRoutes.remove`](../../src/ao/recycle-routes.ts#L281) |
+| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | [`RecycleRoutes.restore`](../../src/ao/recycle-routes.ts#L281) |
+| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | [`RecycleRoutes.remove`](../../src/ao/recycle-routes.ts#L292) |
 | `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | التنظيف الشامل لقاعدة البيانات محظور في AO‑1 `9.8 |
 | `POST /reports` | [`ReportsController.create`](../../src/reports/reports.controller.ts#L96) | [`ReportRoutes.create`](../../src/ao/report-routes.ts#L142) |
 | `POST /reports/preview` | [`ReportsController.preview`](../../src/reports/reports.controller.ts#L107) | [`ReportRoutes.preview`](../../src/ao/report-routes.ts#L191) |

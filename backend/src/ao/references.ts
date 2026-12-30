@@ -157,6 +157,11 @@ export async function parent(tx: Tx, u: Actor, key: string, id: string, kind?: s
   if (!r.parents.includes(t)) absent();
   await lock(tx, u, t, id);
 }
+// Only exclude known alternative parents. A missing or unrecognized kind
+// on an existing ID must not be taken as proof that it is safe to delete.
+export function otherParentKinds(table: string, parents: string[]) {
+  return Object.keys(typed).filter((kind) => parents.includes(typed[kind]) && typed[kind] !== table);
+}
 export function references() {
   return Array.from(registry, ([key, r]) => ({ key, ...r, parents: [...r.parents] }));
 }

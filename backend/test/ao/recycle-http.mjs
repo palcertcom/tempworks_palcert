@@ -41,6 +41,51 @@ export async function recycleWrites(c, http, ids) {
     );
     await c.query(`DELETE FROM documents WHERE id IN ('legacy-bin-a','legacy-bin-b')`);
 
+    // Reuse IDs across tables to prove a polymorphic link protects only
+    // the correct owner. These deleted fixtures never leave this database.
+    const drop = (kind, id, status) =>
+      http('admin', 'DELETE', '/recycle-bin/' + kind + '/' + id, status, { reason: 'Synthetic leaf' });
+    await c.query(`INSERT INTO employees(id,"firstName","lastName",email,phone,nationality,"dateOfBirth","addressLine1",city,country,"postalCode","updatedAt","agencyId","tenantId","deletedAt")
+    VALUES ('bin-person','Test','Employee','binperson@example.invalid','000','XX','1990-01-01','test','test','XX','000',now(),'agA','A',now());
+    INSERT INTO applicants(id,tier,"firstName","lastName",email,phone,"updatedAt","agencyId","tenantId","deletedAt") VALUES ('bin-person','CANDIDATE','Test','Applicant','binapp@example.invalid','000',now(),'agA','A',now());
+    INSERT INTO private_profile_notes(id,"tenantId","ownerType","ownerId","authorId",visibility,"text","sourceType","createdAt","updatedAt")
+      VALUES ('bin-note','A','EMPLOYEE','bin-person','admin','AUTHOR','synthetic','PROFILE',now(),now())`);
+    await drop('EMPLOYEE', 'bin-person', 409);
+    await drop('APPLICANT', 'bin-person', 200);
+    assert.equal((await c.query("DELETE FROM private_profile_notes WHERE id='bin-note'")).rowCount, 1);
+    await drop('EMPLOYEE', 'bin-person', 200);
+    const job = '6fc2b33f-5bd4-4814-9617-cb5664df1894';
+    await c.query(
+      `INSERT INTO job_types(id,name,"updatedAt","deletedAt") VALUES($1,'Bin role',now(),now())`,
+      [job],
+    );
+    await c.query(
+      `INSERT INTO job_ads(id,title,slug,category,description,city,country,status,"tenantId","updatedAt","deletedAt") VALUES ($1,'Test','bin-job','A','Lab','Demo','XX','DRAFT','A',now(),now())`,
+      [job],
+    );
+    await c.query(
+      `INSERT INTO document_requirement_refs(id,"sourceKind","sourceId","jobTypeId","documentTypeId",resolution,origin) VALUES('3ef118ff-be90-487e-99df-7aa15508a403','JOB_TYPE',$1,$1,'term','RESOLVED','CONFIGURATION')`,
+      [job],
+    );
+    await drop('JOB_TYPE', job, 403);
+    await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('platform-bin','admin','SUPER')`);
+    try {
+      await drop('JOB_TYPE', job, 409);
+      await drop('JOB_AD', job, 200);
+      assert.equal(
+        (
+          await c.query(
+            `DELETE FROM document_requirement_refs WHERE "sourceKind"='JOB_TYPE' AND "sourceId"=$1`,
+            [job],
+          )
+        ).rowCount,
+        1,
+      );
+      await drop('JOB_TYPE', job, 200);
+    } finally {
+      await c.query("DELETE FROM platform_admins WHERE id='platform-bin'");
+    }
+
     await c.query(
       `INSERT INTO reports(id,name,"tenantId","createdById","dataSource","updatedAt","deletedAt") VALUES ('bin-a','A','A','admin','EMPLOYEE',now(),now()),('bin-b','B','B','other','EMPLOYEE',now(),now()),('bin-c','C','A','admin','EMPLOYEE',now(),now())`,
     );
