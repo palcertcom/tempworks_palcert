@@ -18,19 +18,21 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!captchaToken) return;
+    if (loading || !captchaToken) return;
     setLoading(true);
     try {
       await authApi.forgotPassword(email, captchaToken);
+      setSubmitted(true);
     } catch {
-      // Intentionally swallow error to prevent enumeration
+      // A failed request consumes the widget challenge. Never display raw server errors.
+      setAttempt(n => n + 1);
     } finally {
       setLoading(false);
-      setSubmitted(true);
       setCaptchaToken(null);
     }
   };
@@ -98,6 +100,7 @@ export function ForgotPasswordPage() {
                   id="email"
                   type="email"
                   placeholder={t('forgot.emailPlaceholder')}
+                  disabled={loading}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -105,8 +108,12 @@ export function ForgotPasswordPage() {
                 />
               </div>
 
+              {attempt > 0 && !loading && (
+                <p role="alert" className="text-sm text-destructive">{t('forgot.requestFailed')}</p>
+              )}
               <div className="flex justify-center">
                 <ReCaptchaV2
+                  key={attempt}
                   siteKey={RECAPTCHA_SITE_KEY}
                   onVerify={(token) => setCaptchaToken(token)}
                   onExpired={() => setCaptchaToken(null)}
