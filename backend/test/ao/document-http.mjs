@@ -134,7 +134,20 @@ export async function documentWrites(c, http, ids, live, tokens) {
     ]);
     assert.deepEqual(resolved.rows, [{ status: 'RESOLVED', tenantId: null }]);
     await http('alice', 'POST', p + '/archive', 200, {});
+    const entity = path + '/entity/EMPLOYEE/' + ids.A;
+    const includesDocument = async (who, query) => {
+      const result = await http(who, 'GET', entity + query, 200);
+      return result.data.some(row => row.id === originalDoc.id);
+    };
+    assert.equal(await includesDocument('alice', ''), false);
+    assert.equal(await includesDocument('alice', '?archived=archived'), true);
+    assert.equal(await includesDocument('alice', '?archived=all'), true);
+    assert.equal(await includesDocument('other', '?archived=all'), false);
+    await http('alice', 'GET', entity + '?archived=invalid', 400);
+    await http('alice', 'GET', entity + '?archived=all&tenantId=B', 400);
     await http('alice', 'POST', p + '/unarchive', 200, {});
+    assert.equal(await includesDocument('alice', '?archived=active'), true);
+    assert.equal(await includesDocument('alice', '?archived=archived'), false);
     await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });
     await c.query('UPDATE documents SET "tenantId"=NULL WHERE id=$1', [originalDoc.id]);
     await c.query('UPDATE document_types SET "isActive"=false WHERE id=$1', [type]);

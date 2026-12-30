@@ -18,7 +18,7 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto, VerifyActionEnum } from './dto/verify-document.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { EntityDocumentsQueryDto } from './dto/entity-documents-query.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
@@ -640,12 +640,12 @@ export class DocumentsService {
    * detail endpoint. Explicit agency grants do not widen this (BD-10).
    * A foreign or missing owner yields an empty page (unchanged contract).
    */
-  async findByEntity(entityType: string, entityId: string, pagination: PaginationDto, caller: DocumentCaller) {
+  async findByEntity(entityType: string, entityId: string, pagination: EntityDocumentsQueryDto, caller: DocumentCaller) {
     const { page = 1, limit = 50 } = pagination;
     const skip  = (Number(page) - 1) * Number(limit);
     const empty = () => PaginatedResponse.create([], 0, page, limit);
     if (!(OWNER_ENTITY_TYPES as readonly string[]).includes(entityType)) return empty();
-    const archivedView = (pagination as any).archived as string | undefined;
+    const archivedView = pagination.archived;
     const archivedPredicate: any =
       archivedView === 'archived' ? { archivedAt: { not: null } } :
       archivedView === 'all'      ? {} :
