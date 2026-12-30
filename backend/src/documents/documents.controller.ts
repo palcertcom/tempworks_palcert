@@ -20,7 +20,8 @@ import { RevertVerificationDto } from './dto/revert-verification.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
 import { MuteDocumentNotificationsDto } from './dto/mute-document-notifications.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { DocumentCountsQueryDto } from './dto/document-counts-query.dto';
+import { EntityDocumentsQueryDto } from './dto/entity-documents-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -107,6 +108,14 @@ export class DocumentsController {
     return this.documentsService.dashboardCounters(filter, documentPrincipal(user), { scopeAll: String(tenantScope ?? '').trim().toLowerCase() === 'all' });
   }
 
+  @Get('entity-counts')
+  @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
+  @RequirePermission('documents:read')
+  @ApiOperation({ summary: 'Count visible active documents for a batch of employees or applicants' })
+  entityCounts(@Query() query: DocumentCountsQueryDto, @CurrentUser() user: any) {
+    return this.documentsService.entityCounts(query, documentPrincipal(user));
+  }
+
   @Get('entity/:entityType/:entityId')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
   @RequirePermission('documents:read')
@@ -116,11 +125,10 @@ export class DocumentsController {
   findByEntity(
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
-    @Query() pagination: PaginationDto,
-    @Query('archived') archived: string | undefined,
+    @Query() pagination: EntityDocumentsQueryDto,
     @CurrentUser() user: any,
   ) {
-    return this.documentsService.findByEntity(entityType, entityId, { ...pagination, archived } as any, documentPrincipal(user));
+    return this.documentsService.findByEntity(entityType, entityId, pagination, documentPrincipal(user));
   }
 
   @Get(':id')

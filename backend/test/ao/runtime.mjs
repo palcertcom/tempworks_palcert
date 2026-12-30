@@ -73,7 +73,7 @@ async function fixture(c, config) {
     'documents:revert-verification',
     'documents:create',
     'documents:read',
-    'attendance:create', 'attendance:lock', 'logs:delete',
+    'attendance:create', 'attendance:lock', 'logs:read', 'logs:delete',
     'attendance:update',
     'workflow:create',
     'workflow:delete',

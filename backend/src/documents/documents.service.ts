@@ -18,7 +18,8 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { VerifyDocumentDto, VerifyActionEnum } from './dto/verify-document.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { RenewDocumentDto } from './dto/renew-document.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { DocumentCountsQueryDto } from './dto/document-counts-query.dto';
+import { EntityDocumentsQueryDto } from './dto/entity-documents-query.dto';
 import { PaginatedResponse } from '../common/dto/pagination-response.dto';
 import { assertDocumentMetadata } from './document-metadata-rules';
 import { ContractsService } from '../contracts/contracts.service';
@@ -632,6 +633,37 @@ export class DocumentsService {
     return { buffer, mimeType: doc.mimeType ?? 'application/octet-stream', name: doc.name ?? 'document' };
   }
 
+  /** Same active view as findByEntity, including employees' attendance proofs.
+   * Only echo requested IDs. Missing and inaccessible owners both count as zero. */
+  async entityCounts({ entityType, ids }: DocumentCountsQueryDto, caller: DocumentCaller) {
+    const scope = await this.access.listScope(caller);
+    const totals = new Map(ids.map(id => [id, 0]));
+    const attendance = new Map<string, string>();
+    const owners: Prisma.DocumentWhereInput[] = [{ entityType, entityId: { in: ids } }];
+    if (entityType === 'EMPLOYEE') {
+      // Match the parent lookup in findByEntity even for missing/legacy owners.
+      const employee = caller.kind === 'user' && !caller.platform
+        ? { id: { in: ids }, OR: [{ tenantId: caller.selectedTenantId }, { tenantId: null }] }
+        : { id: { in: ids } };
+      const records = await this.prisma.attendanceRecord.findMany({
+        where: { employeeId: { in: ids }, employee: { is: employee } },
+        select: { id: true, employeeId: true },
+      });
+      for (const row of records) attendance.set(row.id, row.employeeId);
+      if (attendance.size) owners.push({ entityType: 'ATTENDANCE', entityId: { in: [...attendance.keys()] } });
+    }
+    const groups = await this.prisma.document.groupBy({
+      by: ['entityType', 'entityId'],
+      where: { deletedAt: null, archivedAt: null, AND: [scope], OR: owners },
+      _count: { _all: true },
+    });
+    for (const row of groups) {
+      const id = row.entityType === 'ATTENDANCE' ? attendance.get(row.entityId) : row.entityId;
+      if (id && totals.has(id)) totals.set(id, totals.get(id)! + row._count._all);
+    }
+    return ids.map(id => ({ id, count: totals.get(id)! }));
+  }
+
   /**
    * Documents of one owner (profile Documents tab, Document Explorer).
    * Owner-authoritative: the owner must exist and belong to the caller's
@@ -640,12 +672,12 @@ export class DocumentsService {
    * detail endpoint. Explicit agency grants do not widen this (BD-10).
    * A foreign or missing owner yields an empty page (unchanged contract).
    */
-  async findByEntity(entityType: string, entityId: string, pagination: PaginationDto, caller: DocumentCaller) {
+  async findByEntity(entityType: string, entityId: string, pagination: EntityDocumentsQueryDto, caller: DocumentCaller) {
     const { page = 1, limit = 50 } = pagination;
     const skip  = (Number(page) - 1) * Number(limit);
     const empty = () => PaginatedResponse.create([], 0, page, limit);
     if (!(OWNER_ENTITY_TYPES as readonly string[]).includes(entityType)) return empty();
-    const archivedView = (pagination as any).archived as string | undefined;
+    const archivedView = pagination.archived;
     const archivedPredicate: any =
       archivedView === 'archived' ? { archivedAt: { not: null } } :
       archivedView === 'all'      ? {} :

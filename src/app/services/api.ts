@@ -1091,6 +1091,23 @@ export const documentsApi = {
     });
   },
 
+  async activeCounts(entityType: 'EMPLOYEE' | 'APPLICANT', ids: string[], signal: AbortSignal) {
+    const counts: Record<string, number> = Object.create(null);
+    // Keep each GET below common request-line limits for UUID owners. One
+    // outstanding request per tab instead of one concurrent request per row.
+    for (let i = 0; i < ids.length; i += 80) {
+      const batch = ids.slice(i, i + 80);
+      const query = new URLSearchParams({ entityType, ids: batch.join(',') });
+      const rows = await apiFetch<{ id: string; count: number }[]>(`/documents/entity-counts?${query}`, { signal });
+      if (!Array.isArray(rows) || rows.length !== batch.length) throw new Error('Incomplete document counts');
+      rows.forEach(({ id, count }, index) => {
+        if (id !== batch[index] || !Number.isSafeInteger(count) || count < 0) throw new Error('Invalid document count');
+        counts[id] = count;
+      });
+    }
+    return counts;
+  },
+
   getByEntity: (entityType: string, entityId: string, params?: Record<string, any>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
     return apiFetch<PaginatedResponse<any>>(`/documents/entity/${entityType}/${entityId}${qs}`);

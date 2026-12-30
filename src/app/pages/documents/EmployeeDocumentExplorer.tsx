@@ -312,48 +312,61 @@ export function EmployeeDocumentExplorer() {
   const tenant = useSuperUserTenantFilter();
 
   useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setEmployees([]);
+    setApplicants([]);
+    setAgencies([]);
+    setSelectedEmployees([]);
+    setSelectedApplicants([]);
+    setSelectedDocuments([]);
+    setSelectedApplicantDocs([]);
+    setEmployeeDocuments({});
+    setApplicantDocuments({});
+    setDocCounts({});
+    setApplicantDocCounts({});
     const params = tenant.applyToParams({ limit: 500 });
     Promise.all([
       employeesApi.list(params),
       agenciesApi.list(tenant.applyToParams({ limit: 200 })),
       applicantsApi.list(params),
     ]).then(([empResult, agencyResult, appResult]) => {
+      if (!current) return;
       const emps: any[] = (empResult as any)?.data ?? [];
       const apps: any[] = (appResult as any)?.data ?? [];
       setEmployees(emps);
       setAgencies((agencyResult as any)?.data ?? []);
       setApplicants(apps);
-      // load doc counts for all employees (use total from paginated response)
-      Promise.all(
-        emps.map(emp =>
-          documentsApi.getByEntity('EMPLOYEE', emp.id)
-            .then((res: any) => ({ id: emp.id, count: (res as any)?.total ?? (res?.data ?? res ?? []).length }))
-            .catch(() => ({ id: emp.id, count: 0 }))
-        )
-      ).then(counts => {
-        const map: Record<string, number> = {};
-        counts.forEach(c => { map[c.id] = c.count; });
-        setDocCounts(map);
-      });
-      // load doc counts for all applicants
-      Promise.all(
-        apps.map(app =>
-          documentsApi.getByEntity('APPLICANT', app.id)
-            .then((res: any) => ({ id: app.id, count: (res as any)?.total ?? (res?.data ?? res ?? []).length }))
-            .catch(() => ({ id: app.id, count: 0 }))
-        )
-      ).then(counts => {
-        const map: Record<string, number> = {};
-        counts.forEach(c => { map[c.id] = c.count; });
-        setApplicantDocCounts(map);
-      });
-    }).catch(() => toast.error(tc('toast.loadFailed')))
-      .finally(() => setLoading(false));
+    }).catch(() => { if (current) toast.error(tc('toast.loadFailed')); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantVersion, tenant.tenantFilter]);
 
+  // Counts always describe active documents, including attendance proofs.
+  // Refresh after archiving and discard results from a previous tenant.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = async (type: 'EMPLOYEE' | 'APPLICANT', rows: { id: string }[],
+      save: (counts: Record<string, number>) => void) => {
+      save({});
+      if (!rows.length) return;
+      try {
+        const counts = await documentsApi.activeCounts(type, rows.map(row => row.id), signal);
+        if (!signal.aborted) save(counts);
+      } catch {
+        if (!signal.aborted) toast.error(tc('toast.loadFailed'));
+      }
+    };
+    void load('EMPLOYEE', employees, setDocCounts);
+    void load('APPLICANT', applicants, setApplicantDocCounts);
+    return () => controller.abort();
+  }, [employees, applicants, archiveReload, tc]);
+
   // Load documents when applicant selection changes
   useEffect(() => {
+    let current = true;
     const toLoad = selectedApplicants.filter(id => !applicantDocuments[id]);
     if (toLoad.length === 0) return;
     Promise.all(
@@ -363,16 +376,19 @@ export function EmployeeDocumentExplorer() {
           .catch(() => ({ id, docs: [] }))
       )
     ).then(results => {
+      if (!current) return;
       setApplicantDocuments(prev => {
         const next = { ...prev };
         results.forEach(r => { next[r.id] = r.docs; });
         return next;
       });
     });
+    return () => { current = false; };
   }, [selectedApplicants, archiveReload]);
 
   // Load documents when employee selection changes
   useEffect(() => {
+    let current = true;
     const toLoad = selectedEmployees.filter(id => !employeeDocuments[id]);
     if (toLoad.length === 0) return;
     Promise.all(
@@ -382,12 +398,14 @@ export function EmployeeDocumentExplorer() {
           .catch(() => ({ id, docs: [] }))
       )
     ).then(results => {
+      if (!current) return;
       setEmployeeDocuments(prev => {
         const next = { ...prev };
         results.forEach(r => { next[r.id] = r.docs; });
         return next;
       });
     });
+    return () => { current = false; };
   }, [selectedEmployees, archiveReload]);
 
   const nationalities = Array.from(new Set(employees.map(e => e.nationality).filter(Boolean)));
@@ -807,7 +825,7 @@ export function EmployeeDocumentExplorer() {
                       )}
                       {empCols.documents && (
                         <td className="p-4">
-                          <Badge variant="outline">{tDX('docsBadge', { count: docCounts[emp.id] ?? 0 })}</Badge>
+                          <Badge variant="outline">{docCounts[emp.id] == null ? '—' : tDX('docsBadge', { count: docCounts[emp.id] })}</Badge>
                         </td>
                       )}
                       {empCols.createdAt && (
@@ -1163,7 +1181,7 @@ export function EmployeeDocumentExplorer() {
                         )}
                         {appCols.documents && (
                           <td className="p-4">
-                            <Badge variant="outline">{tDX('docsBadge', { count: applicantDocCounts[app.id] ?? 0 })}</Badge>
+                            <Badge variant="outline">{applicantDocCounts[app.id] == null ? '—' : tDX('docsBadge', { count: applicantDocCounts[app.id] })}</Badge>
                           </td>
                         )}
                       </tr>

@@ -11,6 +11,36 @@ export async function agencyWrites(c, http, ids, live, tokens) {
       email: 'sample-agency@example.invalid',
       phone: '000',
     };
+  // Document Explorer and Agencies request the selected tenant alongside pagination.
+  const list = (who, query, status = 200) => http(who, 'GET', base + '?' + query, status);
+  const checkList = (response, tenant, expected, limit) => {
+    assert.equal(response.meta.limit, limit);
+    assert.equal(response.meta.total, response.data.length);
+    assert.ok(response.data.every(row => row.tenantId === tenant));
+    for (const id of expected) assert.ok(response.data.some(row => row.id === id));
+  };
+  await list(null, 'limit=200&tenantId=A', 401);
+  checkList(await list('admin', 'limit=200&tenantId=A'), 'A', ['agA', 'agC'], 200);
+  checkList(await list('other', 'limit=100'), 'B', ['agB'], 100);
+  const restricted = await list('agent', 'limit=200&tenantId=A');
+  assert.deepEqual(restricted.data.map(row => row.id), ['agA']);
+  assert.equal(restricted.meta.total, 1);
+  await list('agent', 'tenantId=B', 403);
+  await list('admin', 'tenantId=B', 403);
+  await list('admin', 'tenantId=A&unexpected=1', 400);
+  await list('admin', 'tenantId=A&limit=0', 400);
+  await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('agency-scope','admin','SUPER')`);
+  try {
+    checkList(await list('admin', 'limit=200&tenantId=B'), 'B', ['agB'], 200);
+    checkList(await list('admin', 'limit=100&tenantId=A'), 'A', ['agA', 'agC'], 100);
+    await list('admin', 'tenantId=missing', 400);
+    await list('admin', 'tenantId=%20', 400);
+    await list('admin', 'tenantId=A&tenantId=B', 400);
+  } finally {
+    await c.query("DELETE FROM platform_admins WHERE id='agency-scope'");
+  }
+  await list('admin', 'tenantId=B', 403);
+
   await http('alice', 'POST', base, 403, data);
   await http('admin', 'POST', base, 403, { ...data, tenantId: 'B' });
   const row = await http('admin', 'POST', base, 201, data);

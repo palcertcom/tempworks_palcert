@@ -6,6 +6,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiConsume
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryUpload, LOGO_IMAGE_MIME } from '../common/storage/multer.config';
 import { AgenciesService } from './agencies.service';
+import { AgencyListQueryDto } from './dto/agency-list-query.dto';
 import { CreateAgencyDto } from './dto/create-agency.dto';
 import { UpdateAgencyDto } from './dto/update-agency.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
@@ -29,14 +30,13 @@ export class AgenciesController {
   @RequirePermission('agencies:read')
   @ApiOperation({ summary: 'Get all agencies (agency users see only their own)' })
   findAll(
-    @Query() pagination: PaginationDto,
-    @Query('tenantId') tenantIdQuery: string | undefined,
+    @Query() pagination: AgencyListQueryDto,
     @CurrentUser() user: any,
   ) {
     return this.agenciesService.findAll(
       pagination,
       { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem, tenantId: user?.tenantId },
-      tenantIdQuery,
+      pagination.tenantId,
     );
   }
 

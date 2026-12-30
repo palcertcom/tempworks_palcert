@@ -75,6 +75,27 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('admin', 'DELETE', path + '/' + expired.id, 200);
     const originalDoc = await post('alice', '/upload', 201, data);
     const p = path + '/' + originalDoc.id;
+    const endpoint = path + '/entity-counts?entityType=EMPLOYEE&ids=';
+    const counts = (who, status = 200) => http(who, 'GET', endpoint + ids.A + ',' + ids.B, status);
+    const checkCount = async (who, id) => {
+      const rows = await counts(who);
+      const details = await http(who, 'GET', path + '/entity/EMPLOYEE/' + id, 200);
+      assert.deepEqual(rows.map(row => row.id), [ids.A, ids.B]);
+      assert.equal(rows.find(row => row.id !== id).count, 0);
+      assert.equal(rows.find(row => row.id === id).count, details.meta.total);
+      return details.meta.total;
+    };
+    await counts(null, 401);
+    const active = await checkCount('alice', ids.A);
+    assert.ok(active >= 1);
+    await checkCount('other', ids.B);
+    await http('alice', 'GET', endpoint + ids.A + '&tenantId=B', 400);
+    await http('alice', 'GET', endpoint + ids.A + '&ids=' + ids.B, 400);
+    await http('alice', 'GET', endpoint + Array.from({ length: 81 }, (_, i) => i).join(','), 400);
+    await http('alice', 'GET', path + '/entity-counts?entityType=USER&ids=admin', 400);
+    const applicants = await http('alice', 'GET', path + '/entity-counts?entityType=APPLICANT&ids=sample,missing', 200);
+    const sample = await http('alice', 'GET', path + '/entity/APPLICANT/sample', 200);
+    assert.deepEqual(applicants, [{ id: 'sample', count: sample.meta.total }, { id: 'missing', count: 0 }]);
     assert.equal(originalDoc.tenantId, 'A');
     await http('other', 'PATCH', p, 404, { name: 'Bad' });
     await http('alice', 'PATCH', p, 400, { tenantId: 'B' });
@@ -134,7 +155,21 @@ export async function documentWrites(c, http, ids, live, tokens) {
     ]);
     assert.deepEqual(resolved.rows, [{ status: 'RESOLVED', tenantId: null }]);
     await http('alice', 'POST', p + '/archive', 200, {});
+    assert.equal(await checkCount('alice', ids.A), active - 1);
+    const entity = path + '/entity/EMPLOYEE/' + ids.A;
+    const includesDocument = async (who, query) => {
+      const result = await http(who, 'GET', entity + query, 200);
+      return result.data.some(row => row.id === originalDoc.id);
+    };
+    assert.equal(await includesDocument('alice', ''), false);
+    assert.equal(await includesDocument('alice', '?archived=archived'), true);
+    assert.equal(await includesDocument('alice', '?archived=all'), true);
+    assert.equal(await includesDocument('other', '?archived=all'), false);
+    await http('alice', 'GET', entity + '?archived=invalid', 400);
+    await http('alice', 'GET', entity + '?archived=all&tenantId=B', 400);
     await http('alice', 'POST', p + '/unarchive', 200, {});
+    assert.equal(await includesDocument('alice', '?archived=active'), true);
+    assert.equal(await includesDocument('alice', '?archived=archived'), false);
     await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });
     await c.query('UPDATE documents SET "tenantId"=NULL WHERE id=$1', [originalDoc.id]);
     await c.query('UPDATE document_types SET "isActive"=false WHERE id=$1', [type]);
@@ -165,6 +200,7 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('other', 'DELETE', path + '/' + fresh.id, 403);
     await http('admin', 'DELETE', path + '/' + fresh.id, 200);
     await http('admin', 'DELETE', p, 200);
+    const beforeProof = await checkCount('alice', ids.A);
     const attendance = randomUUID();
     await c.query(
       `INSERT INTO attendance_records(id,"employeeId","tenantId",date,"updatedAt") VALUES ($1,$2,'A','2034-11-06',now())`,
@@ -176,6 +212,8 @@ export async function documentWrites(c, http, ids, live, tokens) {
       entityId: attendance,
     });
     assert.equal(proof.entityId, attendance);
+    assert.equal(await checkCount('alice', ids.A), beforeProof + 1);
+    await checkCount('other', ids.B);
     await http('admin', 'DELETE', path + '/' + proof.id, 200);
     const permissions = path + '/type-permissions/' + type + '/' + role;
     await http('admin', 'POST', permissions, 403, { canView: false });

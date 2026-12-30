@@ -125,14 +125,25 @@ type SortOrder = 'asc' | 'desc';
 
 // ─── component ───────────────────────────────────────────────────────────────
 export function LogsDashboard() {
+  // The top bar updates the cached active tenant before bumping this version.
+  // Start a fresh picker on the current tenant, even after an explicit All view.
+  const version = useTenantSyncVersion();
+  return <LogsScope key={version} />;
+}
+
+function LogsScope() {
+  const tenant = useSuperUserTenantFilter();
+  // Remount the table and cards together. Late responses, export data and page
+  // numbers from the previous selection must never enter the new view.
+  return <ScopedLogs key={tenant.tenantFilter} tenant={tenant} />;
+}
+
+function ScopedLogs({ tenant }: { tenant: ReturnType<typeof useSuperUserTenantFilter> }) {
   const { t } = useTranslation('pages');
+  const { t: tc } = useTranslation('common');
   const { user: currentUser } = useAuthContext();
   // Phase 1.2 (BD-01): clearing logs spans every tenant — PlatformAdmin SUPER only.
   const isAdmin = hasPlatformLevel(currentUser, 'SUPER');
-  // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override.
-  const tenantVersion = useTenantSyncVersion();
-  const tenant = useSuperUserTenantFilter();
-
   // filters
   const [search, setSearch] = useState('');
   const [entityFilter, setEntityFilter] = useState('all');
@@ -196,6 +207,9 @@ export function LogsDashboard() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [logsFailed, setLogsFailed] = useState(false);
+  const latestList = useRef(0);
+  const latestStats = useRef(0);
 
   // clear logs dialog
   const [clearOpen, setClearOpen] = useState(false);
@@ -235,7 +249,9 @@ export function LogsDashboard() {
   }, [dateRange, customFrom, customTo]);
 
   const fetchLogs = useCallback(async () => {
+    const request = ++latestList.current;
     setLoading(true);
+    setLogsFailed(false);
     try {
       const params: Record<string, any> = { page, limit, search: search || undefined };
       if (entityFilter !== 'all') params.entity = entityFilter;
@@ -244,31 +260,36 @@ export function LogsDashboard() {
       tenant.applyToParams(params);
       Object.keys(params).forEach(k => params[k] === undefined && delete params[k]);
       const res = await logsApi.list(params);
+      if (request !== latestList.current) return;
       setLogs(res?.data ?? res?.items ?? []);
       setTotal(res?.total ?? res?.meta?.total ?? 0);
     } catch {
+      if (request !== latestList.current) return;
       setLogs([]);
+      setTotal(0);
+      setLogsFailed(true);
     } finally {
-      setLoading(false);
+      if (request === latestList.current) setLoading(false);
     }
-  }, [page, search, entityFilter, actionFilter, getDateFilter, tenantVersion, tenant.tenantFilter]);
+  }, [page, search, entityFilter, actionFilter, getDateFilter, tenant.tenantFilter]);
 
   const fetchStats = useCallback(async () => {
+    const request = ++latestStats.current;
     setStatsLoading(true);
     try {
       // Send the active SUPER tenant filter so the dashboard cards
       // line up with the rows below them.
       const params = tenant.applyToParams({});
       const s = await logsApi.getStats(params);
-      setStats(s);
+      if (request === latestStats.current) setStats(s);
     } catch {
-      setStats(null);
+      if (request === latestStats.current) setStats(null);
     } finally {
-      setStatsLoading(false);
+      if (request === latestStats.current) setStatsLoading(false);
     }
     // Re-fetch whenever the SUPER tenant picker changes so the cards
     // and the row list stay aligned.
-  }, [tenant.tenantFilter, tenantVersion]);
+  }, [tenant.tenantFilter]);
 
   useEffect(() => { setPage(1); }, [search, entityFilter, actionFilter, dateRange, customFrom, customTo]);
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
@@ -456,22 +477,22 @@ export function LogsDashboard() {
         {[
           {
             icon: FileText, label: t('logs.dashboard.totalLogs'),
-            value: statsLoading ? '…' : formatNumber((stats?.total ?? 0)),
+            value: statsLoading ? '…' : !stats ? '—' : formatNumber((stats?.total ?? 0)),
             color: 'text-primary', bg: 'bg-primary/10',
           },
           {
             icon: Activity, label: t('logs.dashboard.last24h'),
-            value: statsLoading ? '…' : formatNumber((stats?.last24hCount ?? 0)),
+            value: statsLoading ? '…' : !stats ? '—' : formatNumber((stats?.last24hCount ?? 0)),
             color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30',
           },
           {
             icon: Shield, label: t('logs.dashboard.last7d'),
-            value: statsLoading ? '…' : formatNumber((stats?.last7dCount ?? 0)),
+            value: statsLoading ? '…' : !stats ? '—' : formatNumber((stats?.last7dCount ?? 0)),
             color: 'text-amber-600', bg: 'bg-amber-100 dark:bg-amber-900/30',
           },
           {
             icon: Users, label: t('logs.dashboard.topModules'),
-            value: statsLoading ? '…' : formatNumber((stats?.byEntity?.length ?? 0)),
+            value: statsLoading ? '…' : !stats ? '—' : formatNumber((stats?.byEntity?.length ?? 0)),
             color: 'text-violet-600', bg: 'bg-violet-100 dark:bg-violet-900/30',
           },
         ].map(({ icon: Icon, label, value, color, bg }) => (
@@ -624,7 +645,7 @@ export function LogsDashboard() {
           <CardTitle className="text-base">
             {t('logs.dashboard.activityLogs')}
             <span className="ms-2 text-sm font-normal text-muted-foreground">
-              {loading ? t('logs.dashboard.loading') : t('logs.dashboard.entries', { count: total })}
+              {loading ? t('logs.dashboard.loading') : logsFailed ? '—' : t('logs.dashboard.entries', { count: total })}
             </span>
           </CardTitle>
           {totalPages > 1 && (
@@ -671,6 +692,10 @@ export function LogsDashboard() {
                       ))}
                     </tr>
                   ))
+                ) : logsFailed ? (
+                  <tr><td role="alert" colSpan={visibleCount} className="px-4 py-12 text-center">
+                    {tc('toast.loadFailed')}
+                  </td></tr>
                 ) : displayLogs.length === 0 ? (
                   <tr>
                     <td colSpan={visibleCount} className="px-4 py-12 text-center text-muted-foreground">
