@@ -1,3 +1,4 @@
+import { notificationWriter } from './notification-writer';
 import {
   BadRequestException,
   ConflictException,
@@ -156,8 +157,18 @@ export async function convert(tx: Tx, u: Actor, a: any, d: Partial<ConvertToEmpl
     'CONVERT_TO_EMPLOYEE',
   );
   await audit(tx, u, 'EMPLOYEE_FROM_CANDIDATE', e);
+  const created = await tx.employee.findUniqueOrThrow({ where: { id: e } });
+  const fullName = [created.firstName, created.lastName].filter(Boolean).join(' ');
+  await notificationWriter(tx, t, 'EMPLOYEE_ONBOARDED').notifyUsersByRoles(
+    ['System Admin', 'HR Manager', 'Recruiter'], 'EMPLOYEE_ONBOARDED', 'New employee onboarded',
+    (fullName || 'A new employee') + ' was onboarded (' + employee.employeeNumber + ').',
+    'EMPLOYEE', e, {
+      titleKey: 'events.employeeOnboarded.title', messageKey: 'events.employeeOnboarded.body',
+      params: { fullName, employeeNumber: employee.employeeNumber },
+    },
+  );
   return {
-    employee: await tx.employee.findUniqueOrThrow({ where: { id: e } }),
+    employee: created,
     employeeNumber: employee.employeeNumber,
     message: 'Applicant successfully converted to employee',
   };

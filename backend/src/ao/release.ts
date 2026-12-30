@@ -12,6 +12,9 @@ import { catalogDigest, catalog, hash } from './catalog';
 import { fencedClient } from './client';
 import { projectFields } from './legacy-fields';
 import { compareDiagnostics } from './r2';
+import { EmailService } from '../email/email.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { cutoff, AoMailDelivery } from './mail-delivery';
 import { prepareR2 } from './r2-application';
 
 const dist = join(__dirname, '../..');
@@ -100,11 +103,14 @@ export async function startRelease(control: Client, keys: string[], config: Auth
   });
   const writer = fencedClient(Native, connection);
   let app: Awaited<ReturnType<typeof prepareR2>>['app'] | undefined;
+  let delivery: AoMailDelivery | undefined;
   let closing: Promise<unknown> | undefined;
   function drain() {
-    return (closing ??= Promise.allSettled([reader.$disconnect(), writer.$disconnect()]).finally(() =>
-      lease.stop(),
-    ));
+    return (closing ??= (async () => {
+      await delivery?.stop();
+      await Promise.allSettled([reader.$disconnect(), writer.$disconnect()]);
+      await lease.stop();
+    })());
   }
   try {
     await lock.connect();
@@ -114,6 +120,16 @@ export async function startRelease(control: Client, keys: string[], config: Auth
       throw Error('AO_CONCURRENT_DRIFT');
     // Shut down Nest before releasing the writer lease.
     const server = app.getHttpServer();
+    // A fixed operator-selected UTC boundary survives restarts. Do not replay
+    // pre-cutover mail, start a second scheduler or dispatch on recovery builds.
+    const from = cutoff(process.env.TW_MAIL_FROM_UTC);
+    const mail = app.get(EmailService);
+    if (from && mail.configured) {
+      delivery = new AoMailDelivery(writer, lease, app.get(NotificationsService), mail, from);
+      server.once('listening', () => delivery.start());
+    } else {
+      console.warn('TW_MAIL_WORKER_INACTIVE', from ? 'PROVIDER_NOT_CONFIGURED' : 'CUTOFF_REQUIRED');
+    }
     server.once('close', () => void drain());
     const stop = () => {
       if (!closing) void app?.close().finally(drain);

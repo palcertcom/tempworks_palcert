@@ -194,6 +194,13 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await post('other', renew, 404, {});
     const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
     assert.equal(fresh.renewedFromId, originalDoc.id);
+    for (const [doc, event] of [[originalDoc.id,'DOCUMENT_UPLOADED'],[originalDoc.id,'DOCUMENT_APPROVED'],[fresh.id,'DOCUMENT_RENEWED']]) {
+      const {rows} = await c.query(`SELECT "tenantId","userId" FROM notification_email_outbox
+        WHERE "documentId"=$1 AND "eventType"=$2 UNION ALL SELECT "tenantId","userId" FROM notification_email_deferrals
+        WHERE "documentId"=$1 AND "eventType"=$2`,[doc,event]);
+      assert.ok(rows.length > 0 && rows.every(r => r.tenantId === 'A' && r.userId !== 'other'),event);
+      assert.equal(new Set(rows.map(r=>r.userId)).size,rows.length);
+    }
     await post('alice', renew, 409, {});
     assert.equal(uploads.length, 3);
     await http('alice', 'POST', p + '/unarchive', 409, {});

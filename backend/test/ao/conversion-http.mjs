@@ -57,5 +57,10 @@ export async function conversionWrites(c, http, ids) {
     employee.id,
   );
   await http('admin', 'POST', p + '/convert', 404, d);
+  const {rows} = await c.query(`SELECT "tenantId","userId" FROM notification_email_outbox
+    WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED' UNION ALL
+    SELECT "tenantId","userId" FROM notification_email_deferrals
+    WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED'`, [employee.id]);
+  assert.ok(rows.length > 0 && rows.every(r => r.tenantId === 'A' && r.userId !== 'other'));
   return { conversionRoutes: 2 };
 }
