@@ -58,7 +58,20 @@ export async function moveWrites(c, http, ids) {
   await http('alice', 'PATCH', path, 200, { status: 'COMPLETED' });
   const next = await http('alice', 'POST', advance, 201, { stageId: t });
   await http('alice', 'POST', path + '/complete', 409, {});
-  const done = await http('alice', 'POST', base + 'progress/' + next.id + '/complete', 201, {});
+  const resumed = await http('alice', 'POST', '/company-tools/reopen', 200, {
+    data: {
+      assignment: id,
+      target: s,
+      previous: next.id,
+      reason: 'Review the first stage',
+    },
+  });
+  await http('alice', 'PATCH', base + 'progress/' + next.id, 404, { status: 'BLOCKED' });
+  const again = base + 'progress/' + resumed.resumed;
+  await http('alice', 'POST', again + '/approve', 201, { decision: 'APPROVED' });
+  await http('alice', 'PATCH', again, 200, { status: 'COMPLETED' });
+  const fresh = await http('alice', 'POST', advance, 201, { stageId: t });
+  const done = await http('alice', 'POST', base + 'progress/' + fresh.id + '/complete', 201, {});
   assert.equal(done.action, 'ADVANCED');
   assert.equal(done.progress.stageId, last);
   const remove = base + 'candidate/' + candidateId + '/assignments/' + id;

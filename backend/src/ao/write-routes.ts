@@ -1,3 +1,5 @@
+import { SessionTokensService } from '../auth/session-tokens.service';
+import { audit } from './options';
 import { Prisma } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import { OwnAccount } from '../auth/decorators/own-account.decorator';
@@ -101,6 +103,37 @@ export class R2Writes {
       }
     }
     throw new ConflictException();
+  }
+  // A roleless entry membership must still allow its authenticated user to leave.
+  switchTenant(u: Actor, d: { tenantId: string }, tokens: SessionTokensService) {
+    return this.transaction(async (tx) => {
+      if (!u?.sessionId || !u.id) throw new UnauthorizedException();
+      const [m] = await tx.$queryRaw<
+        any[]
+      >`SELECT m.id,x.email,r.name AS role FROM tenant_memberships m JOIN tenants t ON m."tenantId"=t.id JOIN users x ON m."userId"=x.id JOIN roles r ON r.id=x."roleId" WHERE m."userId"=${u.id} AND x.status='ACTIVE' AND x."deletedAt" IS NULL AND starts_with(x."refreshToken",${credentialPrefix(u.sessionId)}) AND t.id=${d.tenantId} AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF m,t,r`;
+      if (!m) throw new UnauthorizedException('AUTH.TENANT_MEMBERSHIP_REQUIRED');
+      const subject = {
+        userId: u.id,
+        tenantId: d.tenantId,
+        membershipId: m.id,
+        email: m.email,
+        role: m.role,
+      };
+      const session = await tokens.issue(subject);
+      const count = await namedWrite(
+        'users',
+        () =>
+          tx.$executeRaw`UPDATE users SET "refreshToken"=${session.storedCredential},"updatedAt"=now() WHERE id=${u.id} AND starts_with("refreshToken",${credentialPrefix(u.sessionId)}) AND status='ACTIVE' AND "deletedAt" IS NULL`,
+      );
+      if (count !== 1) throw new UnauthorizedException();
+      await audit(tx, { ...u, tenantId: d.tenantId }, 'TENANT_SWITCH', u.id);
+      return {
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        tenantId: d.tenantId,
+        membershipId: m.id,
+      };
+    });
   }
   private async lockPerson(tx: Tx, u: Actor, kind: Kind, id: string, write: boolean) {
     const hint = requireOne(

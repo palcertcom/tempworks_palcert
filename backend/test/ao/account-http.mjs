@@ -42,9 +42,15 @@ export async function accountWrites(c, http, live, tokens) {
     for (const k of ['enable', 'disable'])
       assert.equal((await http('bob', 'POST', '/auth/2fa/' + k, 200, {})).twoFactorEnabled, k === 'enable');
     await http('bob', 'POST', '/auth/switch-tenant', 401, { tenantId: 'B' });
+    await c.query(`INSERT INTO tenant_memberships(id,"userId","tenantId") VALUES ('bob-away','bob','B')`);
+    const away = await http('bob', 'POST', '/auth/switch-tenant', 200, { tenantId: 'B' });
+    const refreshed = await http(null, 'POST', '/auth/refresh', 200, { refreshToken: away.refreshToken });
+    await http(null, 'POST', '/auth/refresh', 401, { refreshToken: away.refreshToken });
+    tokens.bob = refreshed.accessToken;
     const next = await http('bob', 'POST', '/auth/switch-tenant', 200, { tenantId: 'A' });
     await http('bob', 'POST', '/auth/2fa/enable', 401, {});
     tokens.bob = next.accessToken;
+    await c.query(`DELETE FROM tenant_memberships WHERE id='bob-away'`);
     const currentPassword = 'OldExample!52',
       newPassword = 'NewExample!62';
     await c.query('UPDATE users SET "passwordHash"=$1 WHERE id=$2', [

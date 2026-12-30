@@ -1,3 +1,4 @@
+import { R2Writes } from './write-routes';
 import {
   Body,
   Controller,
@@ -57,6 +58,7 @@ export async function userTarget(tx: Tx, u: Actor, id: string) {
 @Controller()
 export class AccountRoutes {
   constructor(
+    private readonly writes: R2Writes,
     private readonly access: AoAccess,
     private readonly modules: ModuleRef,
   ) {}
@@ -91,31 +93,7 @@ export class AccountRoutes {
   @HttpCode(200)
   @TenantIndependent()
   switch(@CurrentUser() u: Actor, @Body() d: SwitchTenantDto) {
-    return this.access.run(u, true, null, async (tx) => {
-      const [m] = await tx.$queryRaw<
-        any[]
-      >`SELECT m.id,x.email,r.name AS role FROM tenant_memberships m JOIN tenants t ON m."tenantId"=t.id JOIN users x ON m."userId"=x.id JOIN roles r ON r.id=x."roleId" WHERE m."userId"=${u.id} AND t.id=${d.tenantId} AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL FOR SHARE OF m,t,r`;
-      if (!m) throw new UnauthorizedException('AUTH.TENANT_MEMBERSHIP_REQUIRED');
-      const subject = {
-        userId: u.id,
-        tenantId: d.tenantId,
-        membershipId: m.id,
-        email: m.email,
-        role: m.role,
-      };
-      const session = await this.modules.get(SessionTokensService, { strict: false }).issue(subject);
-      await update(
-        () =>
-          tx.$executeRaw`UPDATE users SET "refreshToken"=${session.storedCredential},"updatedAt"=now() WHERE id=${u.id} AND starts_with("refreshToken",${credentialPrefix(u.sessionId)}) AND status='ACTIVE' AND "deletedAt" IS NULL`,
-      );
-      await audit(tx, { ...u, tenantId: d.tenantId }, 'TENANT_SWITCH', u.id);
-      return {
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-        tenantId: d.tenantId,
-        membershipId: m.id,
-      };
-    });
+    return this.writes.switchTenant(u, d, this.modules.get(SessionTokensService, { strict: false }));
   }
   @Post('auth/change-password')
   @HttpCode(200)

@@ -37,7 +37,9 @@ export async function assignment(tx: Tx, u: Actor, id: string, progress = false)
   const list = await steps(tx, u, w),
     history = await tx.$queryRaw<
       any[]
-    >`SELECT * FROM candidate_stage_progress WHERE "assignmentId"=${a.id} ORDER BY "enteredAt" DESC,id FOR UPDATE`;
+    >`SELECT p.* FROM candidate_stage_progress p WHERE p."assignmentId"=${a.id}
+    AND NOT EXISTS (SELECT 1 FROM ao_reopenings r WHERE r.tenant=${u.tenantId} AND r.assignment=p."assignmentId" AND r.previous=p.id)
+    ORDER BY p."enteredAt" DESC,p.id FOR UPDATE OF p`;
   if (history.some((p) => !list.some((s) => s.id === p.stageId)) || history.filter(open).length > 1)
     throw new ConflictException();
   const current = progress
