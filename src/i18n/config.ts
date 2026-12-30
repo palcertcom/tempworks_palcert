@@ -80,3 +80,19 @@ export function normalizeLocale(input: string | null | undefined): Locale {
   if (lower in legacyMap) return legacyMap[lower];
   return FALLBACK_LOCALE;
 }
+
+// Storage is shared across tabs. Keep request language aligned with the
+// translations currently rendered here, even when another tab changes it.
+let activeLocale: Locale | undefined;
+export function setRequestLocale(language: string) {
+  activeLocale = normalizeLocale(language);
+}
+
+export function requestLocale(): Locale {
+  if (activeLocale) return activeLocale;
+  try {
+    const saved = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY);
+    if (saved) return normalizeLocale(saved);
+  } catch { /* Storage may be blocked on first load. */ }
+  return typeof navigator === 'undefined' ? FALLBACK_LOCALE : normalizeLocale(navigator.language);
+}

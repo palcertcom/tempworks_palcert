@@ -80,6 +80,13 @@ export function formatDateTime(
   return `${pad2(p.d)}.${pad2(p.mo)}.${p.y} ${pad2(p.h)}:${pad2(p.mi)}`;
 }
 
+// Keep seconds in the note and reminder audit trails.
+export function formatAuditTime(iso: string): string {
+  const date = new Date(iso);
+  const stamp = formatDateTime(date);
+  return stamp ? stamp + ':' + pad2(date.getSeconds()) : '';
+}
+
 export function formatNumber(
   value: number | null | undefined,
   options?: Intl.NumberFormatOptions,

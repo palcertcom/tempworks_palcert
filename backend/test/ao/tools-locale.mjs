@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
@@ -13,6 +14,10 @@ export async function toolsLocale(browser) {
         import {createRoot} from 'react-dom/client';
         import i18n from './src/i18n';
         import {SUPPORTED_LOCALES} from './src/i18n/config';
+        import {apiFetch} from './src/app/services/api';
+        import {formatNumber,formatDateTime} from './src/i18n/formatters';
+        window.probe = () => apiFetch('/test-locale');
+        window.sample = () => [formatNumber(12345),formatDateTime(new Date(2026,11,30,13,59))];
         import {LanguageProvider} from './src/i18n/LanguageContext';
         import {AppointmentFormDialog} from './src/app/components/appointments/AppointmentDialogs';
         import Panel from './src/app/components/ao/ActionPanel';
@@ -69,6 +74,8 @@ export async function toolsLocale(browser) {
       calls.push(url);
       if (url === origin + '/api/v1/company-tools/catalog') return route.fulfill({ json: catalog });
       const path = url.slice((origin + '/api/v1/').length);
+      if (path === 'test-locale')
+        return route.fulfill({json: {lang: route.request().headers()['accept-language']}});
       if (path === 'auth/me')
         return route.fulfill({
           json: { id: 'test', firstName: 'Test', lastName: 'User', role: 'System Admin' },
@@ -204,12 +211,45 @@ export async function toolsLocale(browser) {
         }
       }
     }
+    // Check every translated namespace, including escaped Unicode values.
+    for (const lang of locales.filter(l => l !== 'ar')) {
+      const folder = '../../../src/i18n/locales/' + lang + '/';
+      for (const file of readdirSync(new URL(folder, import.meta.url)).filter(f => f.endsWith('.json'))) {
+        assert.doesNotMatch(JSON.stringify(require(folder + file)), /\p{Script=Arabic}/u, lang + '/' + file);
+      }
+    }
+    const buttons = {
+      employee: 'employeeTools', applicant: 'applicantTools', agency: 'agencyAccess',
+      document: 'retentionAlerts', note: 'recurring', settings: 'companyPolicies',
+      type: 'typeSettings', finance: 'importBatch', inbox: 'upcoming', appointments: 'customizeAppointments',
+    };
+    for (const [scope, key] of Object.entries(buttons)) {
+      await page.evaluate(k => window.mount(k), scope);
+      for (const lang of ['ar', ...locales, 'en']) {
+        await page.evaluate(l => window.choose(l), lang);
+        const button = page.locator('[data-ao="' + scope + '"][lang="' + lang + '"] > button');
+        const tools = require('../../../src/i18n/locales/' + lang + '/tools.json');
+        assert.equal(await button.innerText(), tools[key]);
+      }
+    }
+    // Another tab can change storage while this tab is still in a different language.
+    for (const lang of [...locales, 'en']) {
+      await page.evaluate(async l => {
+        await window.choose(l);
+        localStorage.setItem('tempworks.lang', l === 'ar' ? 'en' : 'ar');
+      }, lang);
+      assert.equal((await page.evaluate(() => window.probe())).lang, lang);
+      const [number, time] = await page.evaluate(() => window.sample());
+      assert.equal(time, '30.12.2026 13:59');
+      if (lang !== 'ar') assert.doesNotMatch(number, /\p{Script=Arabic}/u);
+    }
+    await page.evaluate(() => localStorage.setItem('tempworks.lang', 'en'));
     // The browser remains Arabic while the user changes the site language.
     // Check the real screens and server-localized titles with the bell open.
     await page.evaluate(() => window.screens());
     const bell = page.locator('header button').filter({ has: page.locator('svg.lucide-bell') });
     await bell.click();
-    for (const lang of ['en', 'ar', 'en']) {
+    for (const lang of ['en', 'ar', ...locales, 'en']) {
       await page.evaluate((l) => window.choose(l), lang);
       const pages = require('../../../src/i18n/locales/' + lang + '/pages.json');
       const title = lang === 'ar' ? 'تذكير' : 'Visit reminder';
@@ -217,7 +257,7 @@ export async function toolsLocale(browser) {
       await page.locator('#alerts h1').filter({ hasText: pages.notifications.center.title }).waitFor();
       for (const target of ['#alerts', 'header'])
         await page.locator(target).getByText(title, { exact: true }).first().waitFor();
-      if (lang === 'en') {
+      if (lang !== 'ar') {
         const labels = await page
           .locator('h1,h2,button,[aria-label],[title]')
           .evaluateAll((nodes) =>

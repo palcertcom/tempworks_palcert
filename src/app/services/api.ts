@@ -1,4 +1,4 @@
-import { normalizeLocale, STORAGE_KEY as LOCALE_STORAGE_KEY } from '../../i18n/config';
+import { requestLocale } from '../../i18n/config';
 import { trackDownload } from './download-progress.mjs';
 import { clearNavContexts, configureNavContextBinding } from '../utils/navigationContext';
 import { finalizeApiError, networkError, parseErrorResponse, type ApiError } from './apiErrorEnvelope';
@@ -465,22 +465,9 @@ export async function apiFetch<T = any>(
   // Forward the active UI locale so the backend can:
   //   - render Notification rows in the correct language (Phase 3.F)
   //   - localize Excel/PDF export column headers (Phase 3.F+)
-  // The header is set unconditionally; legacy endpoints that don't
-  // care about it just ignore it. Reads `localStorage[STORAGE_KEY]` —
-  // the same source `i18next-browser-languagedetector` uses — to avoid
-  // pulling i18next into this module synchronously.
-  if (!headers['Accept-Language']) {
-    try {
-      // Host locales can include OS suffixes such as en-US@posix. A raw
-      // suffix makes Accept-Language fail CORS preflight on first login.
-      const saved = typeof localStorage !== 'undefined'
-        ? localStorage.getItem(LOCALE_STORAGE_KEY)
-        : null;
-      const navigatorLang = typeof navigator !== 'undefined' ? navigator.language : '';
-      headers['Accept-Language'] = normalizeLocale(saved || navigatorLang);
-    } catch {
-      headers['Accept-Language'] = 'en';
-    }
+  // Keep explicit overrides. Otherwise prefer this tab's active language.
+  if (!Object.keys(headers).some(key => key.toLowerCase() === 'accept-language')) {
+    headers['Accept-Language'] = requestLocale();
   }
 
   let response: Response;

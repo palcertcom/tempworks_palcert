@@ -17,7 +17,7 @@ import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { useSuperUserTenantFilter } from '../../hooks/useSuperUserTenantFilter';
 import { TenantFilterSelect } from '../../components/ui/tenant-filter-select';
 import { useAuthContext } from '../../contexts/AuthContext';
-import { formatDateTime } from '../../../i18n/formatters';
+import { formatDateTime, formatNumber } from '../../../i18n/formatters';
 import { DateInput } from '../../components/ui/date-input';
 import { hasPlatformLevel } from '../../utils/platformAuthority';
 
@@ -456,22 +456,22 @@ export function LogsDashboard() {
         {[
           {
             icon: FileText, label: t('logs.dashboard.totalLogs'),
-            value: statsLoading ? '…' : (stats?.total ?? 0).toLocaleString(),
+            value: statsLoading ? '…' : formatNumber((stats?.total ?? 0)),
             color: 'text-primary', bg: 'bg-primary/10',
           },
           {
             icon: Activity, label: t('logs.dashboard.last24h'),
-            value: statsLoading ? '…' : (stats?.last24hCount ?? 0).toLocaleString(),
+            value: statsLoading ? '…' : formatNumber((stats?.last24hCount ?? 0)),
             color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30',
           },
           {
             icon: Shield, label: t('logs.dashboard.last7d'),
-            value: statsLoading ? '…' : (stats?.last7dCount ?? 0).toLocaleString(),
+            value: statsLoading ? '…' : formatNumber((stats?.last7dCount ?? 0)),
             color: 'text-amber-600', bg: 'bg-amber-100 dark:bg-amber-900/30',
           },
           {
             icon: Users, label: t('logs.dashboard.topModules'),
-            value: statsLoading ? '…' : (stats?.byEntity?.length ?? 0).toLocaleString(),
+            value: statsLoading ? '…' : formatNumber((stats?.byEntity?.length ?? 0)),
             color: 'text-violet-600', bg: 'bg-violet-100 dark:bg-violet-900/30',
           },
         ].map(({ icon: Icon, label, value, color, bg }) => (
@@ -503,7 +503,7 @@ export function LogsDashboard() {
                 {stats.byEntity.slice(0, 6).map((row: any) => (
                   <div key={row.entity} className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{row.entity}</span>
-                    <Badge variant="outline">{row._count.id.toLocaleString()}</Badge>
+                    <Badge variant="outline">{formatNumber(row._count.id)}</Badge>
                   </div>
                 ))}
               </div>
@@ -518,7 +518,7 @@ export function LogsDashboard() {
                 {stats.byAction.slice(0, 6).map((row: any) => (
                   <div key={row.action} className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{row.action}</span>
-                    <Badge variant="outline">{row._count.id.toLocaleString()}</Badge>
+                    <Badge variant="outline">{formatNumber(row._count.id)}</Badge>
                   </div>
                 ))}
               </div>

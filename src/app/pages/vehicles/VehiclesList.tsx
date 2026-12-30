@@ -22,7 +22,7 @@ import {
 import { vehiclesApi, settingsApi } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
-import { formatDate } from '../../../i18n/formatters';
+import { formatDate, formatNumber } from '../../../i18n/formatters';
 
 // Legacy enum codes that may still appear on rows created before the
 // vehicle-types lookup was introduced. The frontend resolves them through
@@ -559,12 +559,12 @@ export function VehiclesList() {
                       )}
                       {col('odometer') && (
                         <TableCell className="text-sm">
-                          {v.currentMileage ? `${Number(v.currentMileage).toLocaleString()} km` : <span className="text-muted-foreground">—</span>}
+                          {v.currentMileage ? `${formatNumber(Number(v.currentMileage))} km` : <span className="text-muted-foreground">—</span>}
                         </TableCell>
                       )}
                       {col('createdAt') && (
                         <TableCell className="text-sm whitespace-nowrap">
-                          {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : <span className="text-muted-foreground">—</span>}
+                          {v.createdAt ? formatDate(new Date(v.createdAt)) : <span className="text-muted-foreground">—</span>}
                         </TableCell>
                       )}
                       <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>

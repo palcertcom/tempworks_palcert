@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../i18n/formatters';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -244,7 +245,7 @@ export function DatabaseCleanup() {
           <CardHeader>
             <CardTitle className="text-base text-amber-900">{t('settings.databaseCleanup.cleanupPreview')}</CardTitle>
             <CardDescription>
-              ~{preview.totalToRemove.toLocaleString()} records will be permanently removed.
+              ~{formatNumber(preview.totalToRemove)} records will be permanently removed.
             </CardDescription>
           </CardHeader>
           <CardContent>
