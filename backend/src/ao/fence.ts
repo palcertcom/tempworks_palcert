@@ -771,3 +771,63 @@ export function tenantCommands(tx: Tx, actor: string, tenant: string, target?: s
     audited: () => audited,
   };
 }
+
+export function roleCommands(tx: Tx, actor: string, id: string, creating: boolean) {
+  if (!rawScope.getStore() || !actor || !id) reject();
+  const view = new Proxy(tx as any, {
+    get(db, name: string) {
+      if (name === '$executeRaw')
+        return (query: any, ...args: any[]) => {
+          if (query?.length === 1 && query[0] === "SET LOCAL lock_timeout = '15s'" && !args.length)
+            return tx.$executeRaw`SELECT set_config('lock_timeout','15s',true)`;
+          return db.$executeRaw(query, ...args);
+        };
+      if (!['role', 'rolePermission', 'rolePermissionChange'].includes(name)) {
+        const v = db[name];
+        return typeof v === 'function' ? v.bind(db) : v;
+      }
+      return new Proxy(db[name], {
+        get(delegate, op: string) {
+          if (!['create', 'update', 'createMany', 'deleteMany'].includes(op)) {
+            const v = delegate[op];
+            return typeof v === 'function' ? v.bind(delegate) : v;
+          }
+          return async (args: any) => {
+            if (name === 'role') {
+              if (creating ? op !== 'create' : op !== 'update' || args.where?.id !== id) reject();
+              if (
+                Object.keys(args.data).some(
+                  (k) => !['name', 'description', 'deletedAt', 'deletedBy'].includes(k),
+                )
+              )
+                reject();
+              if (creating) args = { ...args, data: { ...args.data, id } };
+            } else if (op === 'deleteMany') {
+              if (
+                name !== 'rolePermission' ||
+                args.where?.roleId !== id ||
+                !Array.isArray(args.where.permissionId?.in)
+              )
+                reject();
+            } else if (
+              op !== 'createMany' ||
+              !Array.isArray(args.data) ||
+              args.data.some(
+                (r: any) =>
+                  r.roleId !== id ||
+                  !r.permissionId ||
+                  (name === 'rolePermissionChange' && r.actorId !== actor),
+              )
+            )
+              reject();
+            return modelTicket.run(
+              { model: name[0].toUpperCase() + name.slice(1), op, args: structuredClone(args), used: false },
+              async () => await delegate[op](args),
+            );
+          };
+        },
+      });
+    },
+  });
+  return { role: view.role, permission: view.permission, $transaction: (work: any) => work(view) };
+}

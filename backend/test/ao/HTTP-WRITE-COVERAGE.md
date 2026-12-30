@@ -32,15 +32,15 @@
 | `profile-notes` | 9 | 9 | 0 |
 | `recycle-bin` | 3 | 0 | 3 |
 | `reports` | 9 | 9 | 0 |
-| `roles` | 3 | 0 | 3 |
-| `_platform/admin/grants` | 2 | 0 | 2 |
+| `roles` | 3 | 3 | 0 |
+| `_platform/admin/grants` | 2 | 2 | 0 |
 | `settings` | 24 | 24 | 0 |
 | `tenants/:id/memberships` | 3 | 3 | 0 |
 | `tenants` | 6 | 6 | 0 |
-| `users` | 15 | 8 | 7 |
+| `users` | 15 | 11 | 4 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **224** | **43** |
+| **المجموع** | **267** | **232** | **35** |
 
 ## التفاصيل
 
@@ -235,11 +235,11 @@
 | `DELETE /reports/:id/share/:userId` | [`ReportsController.revoke`](../../src/reports/reports.controller.ts#L164) | [`ReportRoutes.revoke`](../../src/ao/report-routes.ts#L172) |
 | `POST /reports/:id/run` | [`ReportsController.run`](../../src/reports/reports.controller.ts#L178) | [`ReportRoutes.run`](../../src/ao/report-routes.ts#L197) |
 | `POST /reports/:id/export` | [`ReportsController.exportReport`](../../src/reports/reports.controller.ts#L195) | [`ReportRoutes.exportReport`](../../src/ao/report-routes.ts#L203) |
-| `POST /roles` | [`RolesController.create`](../../src/roles/roles.controller.ts#L43) | للمراجعة |
-| `PATCH /roles/:id` | [`RolesController.update`](../../src/roles/roles.controller.ts#L53) | للمراجعة |
-| `DELETE /roles/:id` | [`RolesController.remove`](../../src/roles/roles.controller.ts#L63) | للمراجعة |
-| `POST /_platform/admin/grants` | [`PlatformAdminController.grant`](../../src/saas/platform-admin/platform-admin.controller.ts#L45) | للمراجعة |
-| `DELETE /_platform/admin/grants/:userId` | [`PlatformAdminController.revoke`](../../src/saas/platform-admin/platform-admin.controller.ts#L59) | للمراجعة |
+| `POST /roles` | [`RolesController.create`](../../src/roles/roles.controller.ts#L43) | [`RoleRoutes.create`](../../src/ao/role-routes.ts#L103) |
+| `PATCH /roles/:id` | [`RolesController.update`](../../src/roles/roles.controller.ts#L53) | [`RoleRoutes.edit`](../../src/ao/role-routes.ts#L109) |
+| `DELETE /roles/:id` | [`RolesController.remove`](../../src/roles/roles.controller.ts#L63) | [`RoleRoutes.remove`](../../src/ao/role-routes.ts#L115) |
+| `POST /_platform/admin/grants` | [`PlatformAdminController.grant`](../../src/saas/platform-admin/platform-admin.controller.ts#L45) | [`RoleRoutes.grant`](../../src/ao/role-routes.ts#L229) |
+| `DELETE /_platform/admin/grants/:userId` | [`PlatformAdminController.revoke`](../../src/saas/platform-admin/platform-admin.controller.ts#L59) | [`RoleRoutes.revoke`](../../src/ao/role-routes.ts#L237) |
 | `PATCH /settings` | [`SettingsController.batchUpdate`](../../src/settings/settings.controller.ts#L44) | [`SettingsRoutes.batch`](../../src/ao/settings-routes.ts#L83) |
 | `PATCH /settings/vehicle/:key` | [`SettingsController.updateVehicleSetting`](../../src/settings/settings.controller.ts#L70) | [`SettingsRoutes.vehicle`](../../src/ao/settings-routes.ts#L235) |
 | `POST /settings/job-types` | [`SettingsController.createJobType`](../../src/settings/settings.controller.ts#L102) | [`RequirementRoutes.createJobType`](../../src/ao/requirement-routes.ts#L246) |
@@ -279,15 +279,15 @@
 | `PATCH /users/me/profile` | [`UsersController.updateMeProfile`](../../src/users/users.controller.ts#L89) | [`R2WriteRoutes.account`](../../src/ao/write-routes.ts#L415) |
 | `POST /users` | [`UsersController.create`](../../src/users/users.controller.ts#L121) | للمراجعة |
 | `PATCH /users/:id` | [`UsersController.update`](../../src/users/users.controller.ts#L130) | للمراجعة |
-| `PUT /users/:id/platform-admin-level` | [`UsersController.setPlatformAdminLevel`](../../src/users/users.controller.ts#L146) | للمراجعة |
+| `PUT /users/:id/platform-admin-level` | [`UsersController.setPlatformAdminLevel`](../../src/users/users.controller.ts#L146) | [`RoleRoutes.level`](../../src/ao/role-routes.ts#L222) |
 | `DELETE /users/:id` | [`UsersController.remove`](../../src/users/users.controller.ts#L156) | للمراجعة |
 | `POST /users/me/photo` | [`UsersController.uploadOwnPhoto`](../../src/users/users.controller.ts#L181) | [`AccountRoutes.own`](../../src/ao/account-routes.ts#L216) |
 | `POST /users/:id/photo` | [`UsersController.uploadPhoto`](../../src/users/users.controller.ts#L198) | [`AccountRoutes.other`](../../src/ao/account-routes.ts#L222) |
 | `POST /users/:id/unlock` | [`UsersController.unlockUser`](../../src/users/users.controller.ts#L218) | [`AccountRoutes.unlock`](../../src/ao/account-routes.ts#L229) |
 | `POST /users/:id/approve` | [`UsersController.approveAgencyUser`](../../src/users/users.controller.ts#L229) | [`AccountRoutes.approve`](../../src/ao/account-routes.ts#L250) |
 | `POST /users/:id/manager-override` | [`UsersController.setManagerOverride`](../../src/users/users.controller.ts#L238) | [`AccountRoutes.flags`](../../src/ao/account-routes.ts#L274) |
-| `POST /users/:id/permissions` | [`UsersController.setPermission`](../../src/users/users.controller.ts#L278) | للمراجعة |
-| `DELETE /users/:id/permissions/:permission` | [`UsersController.removePermission`](../../src/users/users.controller.ts#L292) | للمراجعة |
+| `POST /users/:id/permissions` | [`UsersController.setPermission`](../../src/users/users.controller.ts#L278) | [`RoleRoutes.set`](../../src/ao/role-routes.ts#L158) |
+| `DELETE /users/:id/permissions/:permission` | [`UsersController.removePermission`](../../src/users/users.controller.ts#L292) | [`RoleRoutes.clear`](../../src/ao/role-routes.ts#L164) |
 | `POST /vehicles/maintenance/types` | [`VehiclesController.createMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L107) | [`FleetRoutes.createMaintenanceType`](../../src/ao/fleet-routes.ts#L467) |
 | `PATCH /vehicles/maintenance/types/:id` | [`VehiclesController.updateMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L116) | [`FleetRoutes.updateMaintenanceType`](../../src/ao/fleet-routes.ts#L473) |
 | `DELETE /vehicles/maintenance/types/:id` | [`VehiclesController.deleteMaintenanceType`](../../src/vehicles/vehicles.controller.ts#L125) | [`FleetRoutes.deleteMaintenanceType`](../../src/ao/fleet-routes.ts#L483) |
