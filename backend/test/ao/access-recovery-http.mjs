@@ -332,6 +332,75 @@ export async function accessRecovery(c, http, live, tokens, mailbox) {
       assert.ok(elapsed < 1000, 'answered after ' + elapsed + ' ms');
       await settle(async () => assert.equal(sentTo(u.email).length, sent + 1));
     });
+
+    // U: the shipped screens, in Arabic: an expired password leads to the
+    // change page, other pages send back to it, and the change ends it.
+    if (process.env.AO_BROWSER === '1')
+      await run('U1 browser: expired password, change page, then full access', async () => {
+        await account('hx-ui', {
+          email: 'hx-ui@example.invalid', tenant: 'B', role: 'HR Manager', lang: 'ar', expired: true,
+          memberships: [['B', 'ACTIVE']],
+        });
+        const u = users['hx-ui'];
+        // The shipped build on its own loopback server; /api goes to the app.
+        const web = require('express')();
+        const api = new URL(live.origin);
+        web.use('/api', (req, res) => {
+          const up = require('http').request(
+            { host: api.hostname, port: api.port, method: req.method, path: req.originalUrl, headers: req.headers },
+            (r) => {
+              res.writeHead(r.statusCode, r.headers);
+              r.pipe(res);
+            },
+          );
+          up.on('error', () => res.destroy());
+          req.pipe(up);
+        });
+        const clean = (await import('./r2-browser.mjs')).serveR2(web);
+        const server = await new Promise((ok) => {
+          const srv = web.listen(0, '127.0.0.1', () => ok(srv));
+        });
+        const origin = 'http://127.0.0.1:' + server.address().port;
+        const browser = await require('playwright').chromium.launch({ headless: true });
+        try {
+          const ctx = await browser.newContext({ serviceWorkers: 'block' });
+          await ctx.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
+          await ctx.addInitScript(() => localStorage.setItem('tempworks.lang', 'ar'));
+          const page = await ctx.newPage();
+          page.setDefaultTimeout(10000);
+          const crashes = [];
+          page.on('pageerror', (e) => crashes.push(e.name));
+          await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' });
+          await page.locator('#company').fill('test-b');
+          await page.locator('#email').fill(u.email);
+          await page.locator('#password').fill(u.password);
+          await page.locator('form button[type=submit]').click();
+          await page.waitForURL(/\/dashboard\/change-password$/);
+          await page.goto(origin + '/dashboard/employees', { waitUntil: 'domcontentloaded' });
+          await page.waitForURL(/\/dashboard\/change-password$/);
+          const fresh = password();
+          await page.locator('#current-password').fill(u.password);
+          await page.locator('#new-password').fill(fresh);
+          await page.locator('#confirm-password').fill(fresh);
+          const [changed] = await Promise.all([
+            page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/auth/change-password'),
+            page.locator('form button[type=submit]').click(),
+          ]);
+          assert.equal(changed.status(), 200);
+          const [list] = await Promise.all([
+            page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/employees'),
+            page.goto(origin + '/dashboard/employees', { waitUntil: 'domcontentloaded' }),
+          ]);
+          assert.equal(list.status(), 200);
+          assert.ok(page.url().endsWith('/dashboard/employees'), page.url());
+          assert.ok(new Date(await expiry('hx-ui')) > new Date());
+          assert.deepEqual(crashes, []);
+        } finally {
+          await browser.close();
+          await new Promise((ok) => server.close(ok));
+          clean();
+        }
+      });
   } finally {
     provider.delay = 0;
     https.request = saved.request;
