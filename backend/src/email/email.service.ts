@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as https from 'https';
+import { randomUUID } from 'node:crypto';
 import { tEmail, interpolate, type EmailLocale } from './email-i18n';
 
 @Injectable()
@@ -15,15 +16,11 @@ export class EmailService {
     this.from = this.config.get<string>('SMTP_FROM', 'TempWorks <onboarding@resend.dev>') || process.env.SMTP_FROM || 'TempWorks <onboarding@resend.dev>';
     this.frontendUrl = this.config.get<string>('FRONTEND_URL', 'http://localhost:5173') || process.env.FRONTEND_URL || 'http://localhost:5173';
 
-    if (this.apiKey) {
-      this.logger.log(`Email service ready (Resend API). Key: ${this.apiKey.substring(0, 8)}... FROM: ${this.from}`);
-    } else {
-      this.logger.error(
-        'RESEND_API_KEY not found in environment! ' +
-        `ConfigService returned: "${this.config.get('RESEND_API_KEY')}" | process.env: "${process.env.RESEND_API_KEY}". ` +
-        'Emails will NOT be sent. Restart the backend after fixing .env',
-      );
-    }
+    if (!this.configured) this.logger.warn('Resend is not configured');
+  }
+
+  get configured(): boolean {
+    return !!this.apiKey.trim() && !!this.from.trim();
   }
 
   // ---------------------------------------------------------------------------
@@ -33,13 +30,13 @@ export class EmailService {
   async sendActivationEmail(to: string, name: string, token: string, frontendUrl?: string, locale?: EmailLocale): Promise<void> {
     const url = `${frontendUrl ?? this.frontendUrl}/activate?token=${token}`;
     const t = tEmail(locale, 'activation');
-    await this.sendMail(to, interpolate(t.subject, { name }), this.buildActivationTemplate(name, url, locale));
+    if (!(await this.sendMail(to, interpolate(t.subject, { name }), this.buildActivationTemplate(name, url, locale)))) throw new Error('EMAIL_DELIVERY_UNAVAILABLE');
   }
 
   async sendPasswordResetEmail(to: string, name: string, token: string, frontendUrl?: string, isAdminInitiated = false, locale?: EmailLocale): Promise<void> {
     const url = `${frontendUrl ?? this.frontendUrl}/reset-password?token=${token}`;
     const t = tEmail(locale, isAdminInitiated ? 'passwordResetAdmin' : 'passwordReset');
-    await this.sendMail(to, interpolate(t.subject, { name }), this.buildPasswordResetTemplate(name, url, isAdminInitiated, locale));
+    if (!(await this.sendMail(to, interpolate(t.subject, { name }), this.buildPasswordResetTemplate(name, url, isAdminInitiated, locale)))) throw new Error('EMAIL_DELIVERY_UNAVAILABLE');
   }
 
   async sendTwoFactorCode(
@@ -110,10 +107,11 @@ export class EmailService {
       relatedEntityId?: string | null;
       params?: Record<string, any> | null;
     },
+    idempotencyKey?: string,
   ): Promise<boolean> {
     // Phase 5: the transport outcome is returned (false = not accepted) so
     // the outbox worker never records SENT for a rejected / failed send.
-    return (await this.sendMail(to, title, this.buildNotificationTemplate(name, title, message, eventType, locale, context))) !== false;
+    return (await this.sendMail(to, title, this.buildNotificationTemplate(name, title, message, eventType, locale, context), idempotencyKey)) !== false;
   }
 
   /**
@@ -186,83 +184,65 @@ export class EmailService {
     }>,
     tenantLabel?: string | null,
     locale?: EmailLocale,
+    idempotencyKey?: string,
   ): Promise<boolean> {
     if (!rows.length) return false;
     const subject = tenantLabel
       ? `Daily Document Notifications Summary — ${tenantLabel}`
       : 'Daily Document Notifications Summary';
-    return (await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale))) !== false;
+    return (await this.sendMail(to, subject, this.buildDocumentDigestTemplate(name, rows, locale), idempotencyKey)) !== false;
   }
 
   // ---------------------------------------------------------------------------
   // Core send — calls Resend REST API directly (no SDK, no SMTP)
   // ---------------------------------------------------------------------------
 
-  /**
-   * Resolves true when the transport accepted the message (provider 2xx, or
-   * the log-only fallback of a key-less environment) and false otherwise.
-   * It never rejects: callers on a main flow keep ignoring the result.
-   * Acceptance by the provider is not delivery to the mailbox, and no
-   * exactly-once guarantee is claimed.
-   */
-  /** Phase 6 (R-4): provider request timeout. */
-  static readonly PROVIDER_TIMEOUT_MS = 30_000;
+  static readonly PROVIDER_TIMEOUT_MS = 10_000;
 
-  private sendMail(to: string, subject: string, html: string): Promise<boolean> {
-    if (!this.apiKey) {
-      const preview = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 500);
-      this.logger.log(`[EMAIL FALLBACK] To: ${to} | Subject: ${subject}\nPreview: ${preview}`);
-      return Promise.resolve(true);
+  // No synthetic success or logging of recipients, response bodies, keys or reset URLs.
+  // Direct messages retry transient failures once with an identical payload and key.
+  // Durable outbox retries are owned by the worker, never by this retry loop.
+  private async sendMail(to: string, subject: string, html: string, key?: string): Promise<boolean> {
+    if (!this.configured) {
+      console.warn('TW_MAIL_UNCONFIGURED');
+      return false;
     }
-
     const payload = JSON.stringify({ from: this.from, to, subject, html });
+    const requestId = key ?? 'direct/' + randomUUID();
+    for (let attempt = 0; attempt < (key ? 1 : 2); attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 1000));
+      const status = await this.submit(payload, requestId);
+      if (status >= 200 && status < 300) return true;
+      console.warn('TW_MAIL_NOT_ACCEPTED', status);
+      if (status && status !== 429 && status !== 408 && status < 500) break;
+    }
+    return false;
+  }
 
-    return new Promise((resolve) => {
-      const req = https.request(
-        {
-          hostname: 'api.resend.com',
-          path: '/emails',
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${this.apiKey}`,
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(payload),
-          },
+  private submit(payload: string, requestId: string): Promise<number> {
+    return new Promise<number>((resolve) => {
+      const req = https.request({
+        hostname: 'api.resend.com', path: '/emails', method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + this.apiKey,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          'Idempotency-Key': requestId,
         },
-        (res) => {
-          let body = '';
-          res.on('data', (chunk) => { body += chunk; });
-          res.on('end', () => {
-            const accepted = !!(res.statusCode && res.statusCode < 300);
-            if (accepted) {
-              try {
-                const parsed = JSON.parse(body);
-                this.logger.log(`Email sent to ${to} | id: ${parsed?.id ?? 'n/a'}`);
-              } catch {
-                this.logger.log(`Email sent to ${to}`);
-              }
-            } else {
-              this.logger.error(`Resend API error ${res.statusCode} for ${to}: ${body}`);
-            }
-            resolve(accepted);
-          });
-        },
-      );
-
-      req.on('error', (err) => {
-        this.logger.error(`Failed to send email to ${to}: ${err.message}`);
-        resolve(false); // Graceful — never let email failure break main flow
+      }, res => {
+        res.on('error', () => finish(0));
+        res.on('aborted', () => finish(0));
+        res.on('end', () => finish(res.statusCode ?? 0));
+        res.resume();
       });
-      // Phase 6 (R-4): a provider that does not answer is a failed attempt
-      // (retried by the outbox), never a worker blocked past its claim lease.
-      // A timed-out request may still have been accepted: at least once.
-      req.setTimeout(EmailService.PROVIDER_TIMEOUT_MS, () => {
-        req.destroy(new Error(`provider did not answer within ${EmailService.PROVIDER_TIMEOUT_MS} ms`));
-      });
-
-      req.write(payload);
-      req.end();
-    });
+      const timer = setTimeout(() => { finish(0); req.destroy(); }, EmailService.PROVIDER_TIMEOUT_MS);
+      function finish(status: number) {
+        clearTimeout(timer);
+        resolve(status);
+      }
+      req.on('error', () => finish(0));
+      req.end(payload);
+    }).catch(() => 0);
   }
 
   // ---------------------------------------------------------------------------

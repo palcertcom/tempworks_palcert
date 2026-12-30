@@ -48,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { Recovery, recover } from './recovery';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 import { ForgotPasswordDto } from '../auth/dto/forgot-password.dto';
 import { ActivateAccountDto, ResetPasswordDto } from '../auth/dto/reset-password.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -453,6 +454,13 @@ export class R2Writes {
   }
 }
 
+class PublicRecoveryDto extends ForgotPasswordDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(8192)
+  recaptchaToken: string;
+}
+
 @Controller()
 export class R2WriteRoutes {
   @Public()
@@ -471,7 +479,16 @@ export class R2WriteRoutes {
   @Public()
   @Post('auth/forgot-password')
   @HttpCode(200)
-  forgot(@Body() d: ForgotPasswordDto) {
+  @Header('Cache-Control', 'private, no-store')
+  async forgot(@Body() d: PublicRecoveryDto) {
+    // Check the one-use token before account lookup and outside transaction retries.
+    try {
+      await captcha(d.recaptchaToken);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw new BadRequestException('Verification failed');
+      throw new ServiceUnavailableException('Verification unavailable');
+    }
+    if (!process.env.RESEND_API_KEY) throw new ServiceUnavailableException('Delivery unavailable');
     return this.writes.recovery({ kind: 'forgot', email: d.email }, this.modules);
   }
   @Post('auth/admin/reset-password/:userId')
