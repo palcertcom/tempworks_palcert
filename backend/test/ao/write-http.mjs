@@ -271,7 +271,7 @@ export async function verifyR2Writes(c, http, ids, capture, tokens, mailbox) {
 // All password/OTP values are generated locally and mail is intercepted by the fixture.
 async function verifyCompanyLogin(c, http, tokens, mailbox) {
   const password = randomBytes(22).toString('hex');
-  const dto = { company: ' TEST-B ', email: 'member@example.invalid', password };
+  const dto = { company: ' TEST-B ', email: 'secondary-login@example.invalid', password };
   const login = (status) => http(null, 'POST', '/auth/login-v2', status, dto);
   const check = async (session, expected) => {
     assert.ok(session.accessToken && session.refreshToken);
