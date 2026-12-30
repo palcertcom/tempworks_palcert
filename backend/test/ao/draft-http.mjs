@@ -58,11 +58,32 @@ export async function draftWrites(c, http, live, tokens) {
     assert.equal((await c.query('SELECT id FROM applicants WHERE email=$1', [result.email])).rowCount, 0);
     await http('admin', 'DELETE', p + '/documents/' + bad.documents[0].id, 200);
     await upload('documents', 'Termination test');
+    for (const name of ['Passport', 'Visa', 'Work Permit']) {
+      await c.query('INSERT INTO document_types(id,name,category,"updatedAt") VALUES($1,$2,$3,now())', [
+        'draft-' + name.replace(' ', ''),
+        name,
+        'draft',
+      ]);
+      await upload('documents', name);
+    }
+    await http('admin', 'POST', p + '/submit', 400, result);
+    Object.assign(result.applicationData, {
+      passportNumber: 'P01',
+      passportIssueDate: '2024-01-01',
+      passportExpiryDate: '2040-01-01',
+      euVisaExpiryDate: '2041-02-01',
+      workPermitExpiryDate: '2042-04-01',
+    });
     await upload('photo');
     const a = await http('admin', 'POST', p + '/submit', 201, result);
     assert.equal(
       (await c.query('SELECT id FROM documents WHERE "entityId"=$1 AND "tenantId"=$2', [a.id, 'A'])).rowCount,
-      1,
+      4,
+    );
+    assert.equal(
+      (await c.query('SELECT id FROM documents WHERE "entityId"=$1 AND "expiryDate" IS NOT NULL', [a.id]))
+        .rowCount,
+      3,
     );
     assert.equal(removed.length, 2);
     assert.equal((await c.query('SELECT id FROM application_drafts WHERE id=$1', [d.id])).rowCount, 0);

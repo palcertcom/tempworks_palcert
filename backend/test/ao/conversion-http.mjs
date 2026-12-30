@@ -12,7 +12,7 @@ export async function conversionWrites(c, http, ids) {
     nationality: 'XX',
     tier: 'CANDIDATE',
   };
-  const a = await http('admin', 'POST', base, 201, data);
+  const a = await http('alice', 'POST', base, 201, data);
   const p = base + '/' + a.id;
   const change = { action: 'STATUS_CHANGE', ids: [a.id], value: 'SCREENING' };
   await http('reader', 'POST', bulk, 403, change);
@@ -42,6 +42,10 @@ export async function conversionWrites(c, http, ids) {
   await http('admin', 'POST', p + '/approve', 201, {});
   const { employee } = await http('admin', 'POST', p + '/convert', 201, d);
   assert.equal(employee.tenantId, 'A');
+  assert.equal(
+    (await c.query('SELECT "createdById" FROM employees WHERE id=$1', [employee.id])).rows[0].createdById,
+    'alice',
+  );
   assert.equal(employee.candidateNumber, a.candidateNumber);
   assert.equal(
     (await c.query('SELECT "entityId" FROM documents WHERE id=$1', [doc])).rows[0].entityId,

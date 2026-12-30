@@ -28,6 +28,8 @@ import { readConfidentialFile } from '../common/storage/confidential-file';
 import { sendStoredFile } from '../common/storage/file-response';
 import { memoryUpload, IMAGE_MIME, DOCUMENT_MIME } from '../common/storage/multer.config';
 import { contentMatchesDeclared } from '../common/storage/content-sniff';
+import { resolveCanonicalDocumentType } from '../documents/document-metadata-rules';
+import { syncDocument } from './document-sync';
 import { DocumentIdService } from '../documents/document-id.service';
 import { actor, Actor, AoAccess, Tx } from './access';
 import { audit, requireOne, str, exact, Fields } from './options';
@@ -61,7 +63,14 @@ async function checkJob(tx: Tx, u: Actor, id: string | null) {
       >`SELECT id FROM job_ads WHERE id=${str(id)} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND status='PUBLISHED' FOR SHARE`,
     );
 }
-async function attach(tx: Tx, u: Actor, modules: ModuleRef, entityId: string, d: any) {
+async function attach(
+  tx: Tx,
+  u: Actor,
+  modules: ModuleRef,
+  entityId: string,
+  d: any,
+  form: Record<string, unknown>,
+) {
   await actor(tx, u, 'documents:create');
   const hint = d.sectionKey?.startsWith('required:') ? d.sectionKey.slice(9) : hints.get(d.sectionKey);
   let documentTypeId: string | undefined;
@@ -78,6 +87,22 @@ async function attach(tx: Tx, u: Actor, modules: ModuleRef, entityId: string, d:
   if (!documentTypeId) throw new ConflictException('Select an active document type');
   const subject = { tenantId: u.tenantId, entityId, entityType: 'APPLICANT' as const, documentTypeId };
   const type = await authorize(tx, u, subject, 'upload');
+  const canonical = resolveCanonicalDocumentType(type);
+  const prefix =
+    canonical === 'PASSPORT'
+      ? 'passport'
+      : canonical === 'VISA'
+        ? 'euVisa'
+        : canonical === 'WORK_PERMIT'
+          ? 'workPermit'
+          : null;
+  const fields = prefix
+    ? {
+        issueDate: form[prefix + 'IssueDate'],
+        expiryDate: form[prefix + 'ExpiryDate'],
+        documentNumber: form[prefix + 'Number'],
+      }
+    : {};
   const docId = await modules
     .get(DocumentIdService, { strict: false })
     .generate(entityId, 'APPLICANT', documentTypeId, tx);
@@ -86,14 +111,35 @@ async function attach(tx: Tx, u: Actor, modules: ModuleRef, entityId: string, d:
     ...subject,
     id,
     docId,
-    ...metadata(type, { name: d.name }),
+    ...metadata(type, { name: d.name, ...fields }),
     fileUrl: d.url,
     fileSize: d.fileSize,
     mimeType: d.mimeType,
     status: 'PENDING',
     uploadedById: u.id,
   };
-  await documentCommand(tx, u.tenantId, id, 'document', 'create', { data });
+  const { tenantId, entityType } = subject;
+  const result = await documentCommand(tx, tenantId, id, 'document', 'create', { data });
+  await syncDocument(tx, u, result, type, data);
+  if (result.expiryDate) {
+    const days = Math.floor((result.expiryDate.getTime() - Date.now()) / 86400000);
+    if (days <= Math.max(1, type.renewalPeriodDays ?? 30)) {
+      await documentCommand(tx, tenantId, id, 'complianceAlert', 'create', {
+        data: {
+          tenantId,
+          documentId: id,
+          entityType,
+          entityId,
+          alertType: 'DOCUMENT_EXPIRY',
+          severity: days <= 7 ? 'CRITICAL' : days <= 14 ? 'HIGH' : 'MEDIUM',
+          status: 'OPEN',
+          dueDate: result.expiryDate,
+          message: 'Document ' + result.docId + ' expires in ' + days + ' days',
+        },
+      });
+    }
+  }
+
   await recordDoc(tx, u, id, 'UPLOAD', { ...subject, docId });
 }
 @Controller('application-drafts')
@@ -286,7 +332,7 @@ export class DraftRoutes {
         const jobAdId = body.jobAdId === undefined ? draft.jobAdId : body.jobAdId;
         await checkJob(tx, u, jobAdId);
         const a = await saveApplicant(tx, u, { ...body, jobAdId, photoUrl: draft.photoUrl });
-        for (const doc of draft.documents) await attach(tx, u, this.modules, a.id, doc);
+        for (const doc of draft.documents) await attach(tx, u, this.modules, a.id, doc, body.applicationData);
         await this.clear(tx, u, draft.id);
         return a;
       },

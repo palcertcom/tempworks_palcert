@@ -86,7 +86,7 @@ export async function convert(tx: Tx, u: Actor, a: any, d: Partial<ConvertToEmpl
     (await namedWrite(
       'employees',
       () =>
-        tx.$executeRaw`UPDATE employees SET "leadNumber"=${a.leadNumber},"candidateNumber"=${a.candidateNumber},"candidateConvertedAt"=${a.candidateConvertedAt},"employeeConvertedAt"=${at},"applicationData"=${a.applicationData == null ? null : JSON.stringify(a.applicationData)}::jsonb,source=${a.source ?? 'STAFF_CREATED'},"photoUrl"=${a.photoUrl} WHERE id=${e} AND "tenantId"=${t}`,
+        tx.$executeRaw`UPDATE employees SET "createdById"=${a.createdById ?? null},"leadNumber"=${a.leadNumber},"candidateNumber"=${a.candidateNumber},"candidateConvertedAt"=${a.candidateConvertedAt},"employeeConvertedAt"=${at},"applicationData"=${a.applicationData == null ? null : JSON.stringify(a.applicationData)}::jsonb,source=${a.source ?? 'STAFF_CREATED'},"photoUrl"=${a.photoUrl} WHERE id=${e} AND "tenantId"=${t}`,
     )) !== 1
   )
     throw new ConflictException();

@@ -88,8 +88,23 @@ export class ConversionRoutes {
                 await patchApplicant(tx, u, a, { tier: 'LEAD' }, 'BULK_TIER');
                 return {};
               case 'CONVERT_TO_EMPLOYEE': {
-                const result = await convert(tx, u, a, {}, agencyId);
-                return { employeeId: result.employee.id, employeeNumber: result.employeeNumber };
+                const ad = a.applicationData ?? {};
+                const result = await convert(
+                  tx,
+                  u,
+                  a,
+                  {
+                    licenseNumber: ad.licenseNumber == null ? undefined : str(ad.licenseNumber, 255),
+                    licenseCategory:
+                      Array.isArray(ad.licenseCategories) && ad.licenseCategories.length
+                        ? ad.licenseCategories.map((v: unknown) => str(v)).join(',')
+                        : undefined,
+                    yearsExperience: Number(ad.euExpYears ?? ad.domesticExpYears ?? 0),
+                  },
+                  agencyId,
+                );
+                if (!result.employee?.id) throw new Error('AO_CONVERSION_INCOMPLETE');
+                return { employeeId: result.employee?.id, employeeNumber: result.employeeNumber };
               }
               case 'DELETE':
                 await actor(tx, u, 'applicants:delete', hr);

@@ -51,7 +51,9 @@ export class AoNotes {
       AND "deletedAt" IS NULL AND ("authorId"=${u.id} OR (${admin} AND visibility='AUTHOR_AND_TENANT_ADMINS'))
       AND ("sourceType"='PROFILE' OR EXISTS(SELECT 1 FROM candidate_stage_progress p
        JOIN candidate_workflow_assignments a ON p."assignmentId"=a.id
-       WHERE p.id="workflowProgressId" AND a."candidateId"=${id}
+       WHERE p.id="workflowProgressId" AND ${kind==='EMPLOYEE'
+ ? Prisma.sql`EXISTS(SELECT 1 FROM applicants converted WHERE converted.id=a."candidateId" AND converted."convertedToEmployeeId"=${id} AND (converted."tenantId"=${u.tenantId} OR converted."tenantId" IS NULL))`
+ : Prisma.sql`a."candidateId"=${id}`}
        AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}))`;
       const historical =
         kind === 'EMPLOYEE'
