@@ -1144,8 +1144,7 @@ export class AuthService {
           `${user.firstName} ${user.lastName}`,
           token,
           frontendUrl,
-          false,
-          user.preferredLanguage as any,
+          false, user.preferredLanguage as any,
         )
         .catch(() => undefined);
 
@@ -1194,8 +1193,7 @@ export class AuthService {
         `${user.firstName} ${user.lastName}`,
         token,
         frontendUrl,
-        true,
-        user.preferredLanguage as any,
+        true, user.preferredLanguage as any,
       )
       .catch(() => undefined);
 
