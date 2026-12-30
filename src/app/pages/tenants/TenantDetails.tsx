@@ -8,11 +8,21 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { tenantsApi, usersApi, rolesApi, getCurrentUser, type TenantRecord } from '../../services/api';
+import { tenantsApi, usersApi, rolesApi, getCurrentUser, type AuthUser, type TenantRecord } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
+
+// Mirror the server's capability checks for the UI. A validated home
+// session may predate membership rows. Never select the home tenant here.
+export function canManageTenantMembers(me: AuthUser | null, id?: string): boolean {
+  if (!id || me?.role !== 'System Admin' || !me.permissions?.includes('tenants:manage-members')) return false;
+  if (me.platformAdmin?.level === 'SUPER') return true;
+  if (me.activeTenantId !== id) return false;
+  const membership = me.memberships?.find(m => m.tenantId === id);
+  return membership ? membership.status === 'ACTIVE' : me.primaryTenantId === id;
+}
 
 // Phase 3.15 — Tenant Details page.
 // @tenant-reviewed: phase315-tenant-management-module
@@ -23,17 +33,7 @@ export function TenantDetails() {
   const level = me?.platformAdmin?.level ?? 'NONE';
   const isSuper = level === 'SUPER';
   const canWrite = level === 'SUPER' || level === 'OPERATOR';
-  // Phase 7A-RBAC (D-01): membership administration needs the System Admin
-  // role AND the tenants:manage-members permission (as listed by /auth/me for
-  // the selected tenant), and either this tenant selected with an ACTIVE
-  // membership, or platform level SUPER. The server re-checks all of it.
-  const holdsMembersCapability =
-    me?.role === 'System Admin' && (me?.permissions ?? []).includes('tenants:manage-members');
-  const isSystemAdminOfThis =
-    holdsMembersCapability &&
-    (me as any)?.activeTenantId === id &&
-    !!me?.memberships?.some((m) => m.tenantId === id && m.status === 'ACTIVE');
-  const canManageMembers = (isSuper && holdsMembersCapability) || isSystemAdminOfThis;
+  const canManageMembers = canManageTenantMembers(me, id);
 
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [stats, setStats] = useState<Record<string, any> | null>(null);

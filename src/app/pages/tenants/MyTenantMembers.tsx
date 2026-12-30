@@ -4,7 +4,7 @@ import { authApi, type AuthUser } from '../../services/api';
 import { useTenantSyncVersion } from '../../contexts/TenantSyncContext';
 import { apiError } from '../../../i18n/apiError';
 import { Button } from '../../components/ui/button';
-import { MembersTab } from './TenantDetails';
+import { canManageTenantMembers, MembersTab } from './TenantDetails';
 
 // Phase 3.17 — dedicated "Tenant Members" page for System Admins so a
 // tenant manager can add/remove users from their own tenant without
@@ -75,10 +75,7 @@ function SessionMembers() {
             : t('tenants.myMembers.subtitle', { defaultValue: 'Manage who can sign in to your tenant.' })}
         </p>
       </div>
-      <MembersTab key={tenantId} tenantId={tenantId} canManage={
-        me.role === 'System Admin' && !!me.permissions?.includes('tenants:manage-members') &&
-        (me.platformAdmin?.level === 'SUPER' || !!me.memberships?.some(m => m.tenantId === tenantId && m.status === 'ACTIVE'))
-      } />
+      <MembersTab key={tenantId} tenantId={tenantId} canManage={canManageTenantMembers(me, tenantId)} />
     </div>
   );
 }
