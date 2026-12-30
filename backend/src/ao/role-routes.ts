@@ -20,7 +20,11 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { PlatformOnly, PlatformAction, resolveEffectivePermissions } from '../auth/tenant-authority';
 import { CreateRoleDto } from '../roles/dto/create-role.dto';
 import { RolesService } from '../roles/roles.service';
-import { PlatformAdminGuard, RequirePlatformAdmin } from '../saas/platform-admin/platform-admin.guard';
+import {
+  freshPlatformFactor,
+  PlatformAdminGuard,
+  RequirePlatformAdmin,
+} from '../saas/platform-admin/platform-admin.guard';
 import {
   GrantPlatformAdminDto,
   RevokePlatformAdminDto,
@@ -179,6 +183,14 @@ export class RoleRoutes {
           any[]
         >`SELECT id FROM platform_admins WHERE "userId"=${u.id} AND level='SUPER' FOR SHARE`;
         if (!caller) throw new ForbiddenException();
+        // The user-management UI and grant API modify the same authority.
+        // Apply the same step-up policy on both when the API is enabled.
+        if (external || process.env.PLATFORM_ADMIN_HTTP_ENABLED === 'true') {
+          const [account] = await tx.$queryRaw<
+            { enabled: boolean }[]
+          >`SELECT "twoFactorEnabled" AS enabled FROM users WHERE id=${u.id} FOR SHARE`;
+          if (!account?.enabled || !freshPlatformFactor(req.user?.paMfaAt)) throw new ForbiddenException();
+        }
         const [target] = await tx.$queryRaw<
           any[]
         >`SELECT x.status::text,r.name FROM users x JOIN roles r ON r.id=x."roleId" WHERE x.id=${id} AND x."deletedAt" IS NULL AND r."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF r`;

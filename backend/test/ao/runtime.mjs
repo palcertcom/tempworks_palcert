@@ -305,6 +305,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
     assert.match(boot.stdout + boot.stderr, /AO_REFUSED_BUILD/);
     results.noEpoch = { status: 'REFUSED', exit: boot.status };
     const { tokens, ids } = await fixture(c, conf);
+    process.env.PLATFORM_ADMIN_ENABLED = 'true';
     const all = await layout(c);
     const capture = async () => ({
       cat: digest(await catalog(c)),
@@ -395,7 +396,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./broadcast-http.mjs')).broadcastWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./directory-http.mjs')).directoryWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./recovery-http.mjs')).recoveryWrites(c,http,live));
-      Object.assign(results.guardedWrites, await (await import('./role-http.mjs')).roleWrites(c,http));
+      Object.assign(results.guardedWrites, await (await import('./role-http.mjs')).roleWrites(c,http,tokens,mailbox));
       Object.assign(results.guardedWrites, await (await import('./tenant-http.mjs')).tenantWrites(c,http));
       Object.assign(results.guardedWrites, await (await import('./account-http.mjs')).accountWrites(c,http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./draft-http.mjs')).draftWrites(c,http,live,tokens));

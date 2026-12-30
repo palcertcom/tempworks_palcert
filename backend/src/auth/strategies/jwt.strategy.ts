@@ -214,6 +214,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       membershipId: payload?.membershipId,
       // Phase 1.1-A: login-session id (used by switch-tenant).
       sessionId: payload.sid,
+      // Use the signed challenge time, never an authority level from the token.
+      ...(platformLevel && Number.isSafeInteger(payload.secondFactorAt)
+        ? { pa: true, paLevel: platformLevel, paMfaAt: payload.secondFactorAt } : {}),
     };
   }
 

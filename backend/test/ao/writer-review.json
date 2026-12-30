@@ -344,7 +344,7 @@
     "policy": "session"
   },
   {
-    "id": "auth/auth.service:654",
+    "id": "auth/auth.service:659",
     "member": "commitSession",
     "table": "users",
     "op": "updateMany",
@@ -352,7 +352,7 @@
     "policy": "login"
   },
   {
-    "id": "auth/auth.service:702",
+    "id": "auth/auth.service:707",
     "member": "setTwoFactorEnabled",
     "table": "users",
     "op": "update",
@@ -360,7 +360,7 @@
     "policy": "session"
   },
   {
-    "id": "auth/auth.service:731",
+    "id": "auth/auth.service:736",
     "member": "logout",
     "table": "users",
     "op": "updateMany",
@@ -368,7 +368,7 @@
     "policy": "logout"
   },
   {
-    "id": "auth/auth.service:882",
+    "id": "auth/auth.service:887",
     "member": "changePassword",
     "table": "users",
     "op": "updateMany",
@@ -376,7 +376,7 @@
     "policy": "session"
   },
   {
-    "id": "auth/auth.service:1047",
+    "id": "auth/auth.service:1052",
     "member": "activateAccount",
     "table": "users",
     "op": "updateMany",
@@ -384,7 +384,7 @@
     "policy": "session"
   },
   {
-    "id": "auth/auth.service:1242",
+    "id": "auth/auth.service:1247",
     "member": "resetPassword",
     "table": "users",
     "op": "updateMany",
