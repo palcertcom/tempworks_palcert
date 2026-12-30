@@ -1,0 +1,90 @@
+import { Readable } from 'node:stream';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+export async function backupWrites(c, http, live, tokens) {
+  const proto = require('../../dist/src/backup/backup.service').BackupService.prototype;
+  const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+  const original = storage.deleteNow;
+  const saved = new Map();
+  const patch = (name, fn) => {
+    saved.set(name, proto[name]);
+    proto[name] = fn;
+  };
+  const call = (method, route, status, d = {}) => http('admin', method, '/backup' + route, status, d);
+  await call('POST', '', 403);
+  await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('backup-admin','admin','SUPER')`);
+  let key;
+  try {
+    // Never invoke external storage, subprocesses, or the operator's database.
+    patch('preflight', async () => ({ ok: true }));
+    patch('acquireLock', async () => null);
+    patch('releaseLock', async () => {});
+    patch('engine', () => 'stream');
+    patch('runBackupJob', async () => {});
+    patch('runScript', async (name, args) => {
+      assert.ok(['verify', 'legacy-inventory', 'delete'].includes(args[0]));
+      return { status: 0, stdout: '{}', stderr: '' };
+    });
+    patch('remoteSnapshots', async () => new Map());
+    await call('POST', '/direct-download', 400, { kind: 'unsupported' });
+    let delivery;
+    patch('directZip', async (kind, actor) => {
+      assert.equal(kind, 'FILES');
+      assert.equal(actor, 'admin');
+      return {
+        fileName: 'test.zip',
+        stream: Readable.from([Buffer.from('fixture')]),
+        cancel: () => {},
+        report: async (result) => {
+          delivery = result;
+        },
+      };
+    });
+    const response = await fetch(live.origin + '/api/v1/backup/direct-download', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokens.admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'FILES' }),
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /application\/zip/);
+    assert.equal(await response.text(), 'fixture');
+    assert.equal(delivery, 'STREAMED');
+    await call('POST', '/legacy-inventory', 201);
+    await call('POST', '', 400, { kind: 'other' });
+    const r = await call('POST', '', 201, { kind: 'DATABASE' });
+    key = r.id;
+    assert.ok(key);
+    await call('DELETE', '/' + key, 400);
+    await c.query(
+      `UPDATE system_backups SET status='COMPLETED', metadata='{"engine":"stream","package":"lab"}'::jsonb WHERE id=$1`,
+      [key],
+    );
+    await call('POST', '/' + key + '/verify', 200);
+    await call('POST', '/reconcile', 200);
+    const check = (
+      await c.query(`SELECT "createdById","verifyResult","fileMissing" FROM system_backups WHERE id=$1`, [
+        key,
+      ])
+    ).rows[0];
+    assert.deepEqual(check, { createdById: 'admin', verifyResult: 'VERIFIED', fileMissing: true });
+    await call('POST', '/' + key + '/restore', 503);
+    await call('DELETE', '/' + key, 200);
+    await call('POST', '/storage-purge', 400, { graceHours: -1 });
+    const deleted = [];
+    storage.deleteNow = async (k) => deleted.push(k);
+    await c.query(
+      `INSERT INTO storage_purge_queue(id,"objectKey","originalRef",driver,"requestedAt") VALUES ('lab-purge','lab/item.bin','/uploads/lab/item.bin','local',now()-interval '120 years'),('lab-deny','../outside','../outside','local',now()-interval '120 years')`,
+    );
+    await call('POST', '/storage-purge', 200, { graceHours: 8760 });
+    assert.deepEqual(deleted, ['/uploads/lab/item.bin']);
+    assert.equal((await c.query("SELECT id FROM storage_purge_queue WHERE id='lab-deny'")).rowCount, 1);
+  } finally {
+    for (const [name, fn] of saved) proto[name] = fn;
+    storage.deleteNow = original;
+    await c.query(
+      `DELETE FROM platform_admins WHERE id='backup-admin';DELETE FROM storage_purge_queue WHERE id IN ('lab-purge','lab-deny')`,
+    );
+  }
+  return { backupActions: 7 };
+}

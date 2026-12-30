@@ -957,3 +957,27 @@ export function directoryCommand(
     async () => await (tx as any)[model][op](args),
   );
 }
+
+export async function backupCommand(tx: Tx, op: 'create' | 'update' | 'delete', args: any, actorId: string) {
+  if (!rawScope.getStore()) reject();
+  const fields =
+    'id fileName filePath fileSize backupType kind status notes errorMessage checksum verifyResult verifiedAt restoreTestedAt offsiteStatus offsiteLocation fileMissing metadata createdAt completedAt createdById'.split(
+      ' ',
+    );
+  if (
+    op !== 'create' &&
+    (!args.where?.id || typeof args.where.id !== 'string' || Object.keys(args.where).length !== 1)
+  )
+    reject();
+  if (op !== 'delete') {
+    const d = args.data;
+    if (!d || Object.keys(d).some((k) => !fields.includes(k))) reject();
+    if (op === 'update' && ('id' in d || 'createdById' in d)) reject();
+    if (op === 'create' && (!d.id || (d.createdById != null && d.createdById !== actorId))) reject();
+  }
+  if (Object.keys(args).some((k) => !['data', 'where'].includes(k))) reject();
+  return modelTicket.run(
+    { model: 'SystemBackup', op, args: structuredClone(args), used: false },
+    async () => await (tx.systemBackup as any)[op](args),
+  );
+}

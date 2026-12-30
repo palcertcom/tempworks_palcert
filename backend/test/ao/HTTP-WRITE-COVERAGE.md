@@ -14,7 +14,7 @@
 | `appointments` | 4 | 4 | 0 |
 | `attendance` | 10 | 10 | 0 |
 | `auth` | 15 | 15 | 0 |
-| `backup` | 8 | 0 | 8 |
+| `backup` | 8 | 7 | 1 |
 | `company-profiles` | 3 | 3 | 0 |
 | `compliance` | 1 | 1 | 0 |
 | `contracts/settings` | 2 | 2 | 0 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 15 | 0 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **253** | **14** |
+| **المجموع** | **267** | **260** | **7** |
 
 ## التفاصيل
 
@@ -108,14 +108,14 @@
 | `POST /auth/reset-password` | [`AuthController.resetPassword`](../../src/auth/auth.controller.ts#L237) | [`R2WriteRoutes.reset`](../../src/ao/write-routes.ts#L466) |
 | `POST /auth/admin/reset-password/:userId` | [`AuthController.adminResetPassword`](../../src/auth/auth.controller.ts#L251) | [`R2WriteRoutes.adminReset`](../../src/ao/write-routes.ts#L478) |
 | `POST /auth/resend-activation/:userId` | [`AuthController.resendActivation`](../../src/auth/auth.controller.ts#L268) | [`R2WriteRoutes.resendActivation`](../../src/ao/write-routes.ts#L484) |
-| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | للمراجعة |
-| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | للمراجعة |
-| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | للمراجعة |
-| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | للمراجعة |
-| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | للمراجعة |
-| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | للمراجعة |
+| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | [`BackupRoutes.create`](../../src/ao/backup-routes.ts#L95) |
+| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | [`BackupRoutes.direct`](../../src/ao/backup-routes.ts#L100) |
+| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | [`BackupRoutes.purge`](../../src/ao/backup-routes.ts#L134) |
+| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L111) |
+| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L116) |
+| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L122) |
 | `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | للمراجعة |
-| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | للمراجعة |
+| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L128) |
 | `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L61) |
 | `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
 | `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L71) |

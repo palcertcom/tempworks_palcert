@@ -366,6 +366,9 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
         notes: dto.notes ?? null,
         createdById: userId ?? null,
       },
+    }).catch(async (error: unknown) => {
+      await this.releaseLock(lock);
+      throw error;
     });
     this.logger.log(`Backup started: ${id} (kind=${kind})`);
 
