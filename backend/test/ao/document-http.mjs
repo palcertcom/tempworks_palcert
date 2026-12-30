@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+const require = createRequire(import.meta.url);
+export async function documentWrites(c, http, ids, live, tokens) {
+  const { trackedUpload, withUploads } = require('../../dist/src/ao/upload-transaction');
+  const removed = [];
+  let count = 0;
+  const fake = {
+    uploadFile: async () => ({ key: 'generated-' + ++count }),
+    deleteFileByUrlOrKey: async (key) => removed.push(key),
+  };
+  await withUploads(async (done) => {
+    await trackedUpload(fake, Buffer.from('ok'), {});
+    done();
+  });
+  await assert.rejects(
+    withUploads(async () => {
+      await trackedUpload(fake, Buffer.from('fail'), {});
+      throw Error('rollback');
+    }),
+    /rollback/,
+  );
+  assert.deepEqual(removed, ['generated-2']);
+  const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+  const original = storage.uploadFile,
+    read = storage.readStoredFile,
+    uploads = [];
+  const bytes = Buffer.from('%PDF-1.4\n%%EOF');
+  storage.uploadFile = async (buffer, options) => {
+    uploads.push(options.keyPrefix);
+    return { url: options.keyPrefix + '/private.pdf' };
+  };
+  storage.readStoredFile = async () => bytes;
+  const path = '/documents',
+    type = randomUUID(),
+    role = randomUUID();
+  const post = async (who, route, status, values, content = bytes) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(values)) body.append(k, v);
+    body.append('file', new Blob([content], { type: 'application/pdf' }), 'test.pdf');
+    const res = await fetch(live.origin + '/api/v1' + path + route, {
+      method: 'POST',
+      body,
+      headers: { Authorization: 'Bearer ' + tokens[who] },
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, route + JSON.stringify(result).slice(0, 160));
+    assert.ok(!JSON.stringify(result).includes('private.pdf'));
+    return result;
+  };
+  await c.query(
+    `INSERT INTO permissions(id,name,module,action) VALUES('documents:delete','documents:delete','documents','delete') ON CONFLICT(name) DO NOTHING`,
+  );
+  await c.query(
+    `INSERT INTO role_permissions("roleId","permissionId") SELECT 'System Admin',id FROM permissions WHERE name='documents:delete'`,
+  );
+  try {
+    await c.query(
+      `INSERT INTO document_types(id,name,category,"updatedAt") VALUES ($1,'Doc example','test',now())`,
+      [type],
+    );
+    await c.query(`INSERT INTO roles(id,name,"updatedAt") VALUES ($1,'Doc example role',now())`, [role]);
+    const data = { name: 'Document', entityType: 'EMPLOYEE', entityId: ids.A, documentTypeId: type };
+    await post('other', '/upload', 404, data);
+    await post('reader', '/upload', 403, data);
+    await post('alice', '/upload', 400, data, 'text');
+    assert.equal(uploads.length, 0);
+    const expired = await post('alice', '/upload', 201, { ...data, expiryDate: '2021-01-01' });
+    const alerts = await c.query(
+      'SELECT severity,status,"tenantId" FROM compliance_alerts WHERE "documentId"=$1',
+      [expired.id],
+    );
+    assert.deepEqual(alerts.rows, [{ severity: 'CRITICAL', status: 'OPEN', tenantId: 'A' }]);
+    await http('admin', 'DELETE', path + '/' + expired.id, 200);
+    const originalDoc = await post('alice', '/upload', 201, data);
+    const p = path + '/' + originalDoc.id;
+    assert.equal(originalDoc.tenantId, 'A');
+    await http('other', 'PATCH', p, 404, { name: 'Bad' });
+    await http('alice', 'PATCH', p, 400, { tenantId: 'B' });
+    const countContracts = async () =>
+      (await c.query('SELECT id FROM employment_contracts WHERE "employeeId"=$1', [ids.A])).rowCount;
+    const count = await countContracts();
+    await c.query(
+      `INSERT INTO ao_contract_files(tenant,contract,document,kind) VALUES ('A',$1,$2,'CONTRACT')`,
+      [ids.contract, originalDoc.id],
+    );
+    await http('alice', 'PATCH', p, 200, { name: 'Changed', issueDate: '2026-01-01' });
+    assert.equal(await countContracts(), count);
+    assert.equal(
+      (
+        await c.query(`SELECT "startDate"::date::text AS d FROM employment_contracts WHERE id=$1`, [
+          ids.contract,
+        ])
+      ).rows[0].d,
+      '2026-01-01',
+    );
+    await c.query(`DELETE FROM ao_contract_files WHERE contract=$1 AND document=$2`, [
+      ids.contract,
+      originalDoc.id,
+    ]);
+    await http('other', 'POST', p + '/verify', 404, { action: 'VERIFY' });
+    await c.query(
+      `INSERT INTO stage_templates(id,name,"order","requirementsDocuments","updatedAt") VALUES ('auto-check','Verify',901,ARRAY['Doc example'],now()),('auto-next','Next',902,ARRAY[]::text[],now())`,
+    );
+    await http('alice', 'PATCH', '/workflow/employees/' + ids.A + '/current-stage', 200, {
+      stageId: 'auto-check',
+    });
+    const approved = await http('alice', 'POST', p + '/verify', 201, { action: 'VERIFY' });
+    assert.equal(approved.status, 'VERIFIED');
+    assert.equal(
+      (
+        await c.query(
+          `SELECT "stageId" FROM employee_stages WHERE "employeeId"=$1 AND status='IN_PROGRESS'`,
+          [ids.A],
+        )
+      ).rows[0].stageId,
+      'auto-next',
+    );
+    assert.equal(approved.hasFile, true);
+    assert.ok(!('fileUrl' in approved));
+    await http('alice', 'POST', p + '/verify', 400, { action: 'VERIFY' });
+    await http('alice', 'POST', p + '/revert-verification', 400, { reason: '' });
+    const undone = await http('alice', 'POST', p + '/revert-verification', 200, { reason: 'Recheck' });
+    assert.equal(undone.status, 'PENDING');
+    const legacyAlert = await c.query(
+      'UPDATE compliance_alerts SET "tenantId"=NULL WHERE "documentId"=$1 RETURNING id',
+      [originalDoc.id],
+    );
+    assert.equal(legacyAlert.rowCount, 1);
+    await http('alice', 'POST', p + '/verify', 201, { action: 'REJECT', reason: 'Mismatch' });
+    const resolved = await c.query('SELECT status,"tenantId" FROM compliance_alerts WHERE id=$1', [
+      legacyAlert.rows[0].id,
+    ]);
+    assert.deepEqual(resolved.rows, [{ status: 'RESOLVED', tenantId: null }]);
+    await http('alice', 'POST', p + '/archive', 200, {});
+    await http('alice', 'POST', p + '/unarchive', 200, {});
+    await http('other', 'POST', path + '/bulk-download', 404, { ids: [originalDoc.id] });
+    await c.query('UPDATE documents SET "tenantId"=NULL WHERE id=$1', [originalDoc.id]);
+    await c.query('UPDATE document_types SET "isActive"=false WHERE id=$1', [type]);
+    await post('alice', '/upload', 404, data);
+    await http('other', 'PATCH', p, 404, { name: 'Foreign' });
+    const retained = await http('alice', 'PATCH', p, 200, { name: 'Archived type', documentTypeId: type });
+    assert.equal(retained.tenantId, null);
+    const zip = await fetch(live.origin + '/api/v1/documents/bulk-download', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokens.alice, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [originalDoc.id] }),
+    });
+    assert.equal(zip.status, 200);
+    assert.equal(
+      Buffer.from(await zip.arrayBuffer())
+        .subarray(0, 2)
+        .toString(),
+      'PK',
+    );
+    await c.query('UPDATE document_types SET "isActive"=true WHERE id=$1', [type]);
+    const renew = '/' + originalDoc.id + '/renew';
+    await post('other', renew, 404, {});
+    const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
+    assert.equal(fresh.renewedFromId, originalDoc.id);
+    await post('alice', renew, 409, {});
+    assert.equal(uploads.length, 3);
+    await http('alice', 'POST', p + '/unarchive', 409, {});
+    await http('other', 'DELETE', path + '/' + fresh.id, 403);
+    await http('admin', 'DELETE', path + '/' + fresh.id, 200);
+    await http('admin', 'DELETE', p, 200);
+    const attendance = randomUUID();
+    await c.query(
+      `INSERT INTO attendance_records(id,"employeeId","tenantId",date,"updatedAt") VALUES ($1,$2,'A','2034-11-06',now())`,
+      [attendance, ids.A],
+    );
+    const proof = await post('alice', '/upload', 201, {
+      ...data,
+      entityType: 'ATTENDANCE',
+      entityId: attendance,
+    });
+    assert.equal(proof.entityId, attendance);
+    await http('admin', 'DELETE', path + '/' + proof.id, 200);
+    const permissions = path + '/type-permissions/' + type + '/' + role;
+    await http('admin', 'POST', permissions, 403, { canView: false });
+    await c.query(
+      `INSERT INTO platform_admins(id,"userId",level) VALUES ('platform-doc','admin','OPERATOR')`,
+    );
+    const grant = await http('admin', 'POST', permissions, 201, { canView: false });
+    assert.equal(grant.canView, false);
+    return { documentRoutes: 10 };
+  } finally {
+    storage.uploadFile = original;
+    await c.query(
+      `DELETE FROM role_permissions WHERE "roleId"='System Admin' AND "permissionId"=(SELECT id FROM permissions WHERE name='documents:delete')`,
+    );
+    storage.readStoredFile = read;
+    await c.query("DELETE FROM platform_admins WHERE id='platform-doc'");
+  }
+}

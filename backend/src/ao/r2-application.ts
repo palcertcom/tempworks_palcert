@@ -1,3 +1,28 @@
+import { RecycleRoutes } from './recycle-routes';
+import { BackupCompletion, BackupRoutes } from './backup-routes';
+import { LocksRoutes } from './locks-routes';
+import { BroadcastRoutes } from './broadcast-routes';
+import { DirectoryRoutes } from './directory-routes';
+import { RoleRoutes } from './role-routes';
+import { TenantRoutes } from './tenant-routes';
+import { AccountRoutes } from './account-routes';
+import { DraftRoutes } from './draft-routes';
+import { ConversionRoutes } from './conversion-routes';
+import { ApplicantRoutes } from './applicant-routes';
+import { MoveRoutes } from './move-routes';
+import { PipelineRoutes } from './pipeline-routes';
+import { AgencyRoutes } from './agency-routes';
+import { PermitRoutes } from './permit-routes';
+import { StaffRoutes } from './staff-routes';
+import { MoneyRoutes } from './money-routes';
+import { DocumentRoutes } from './document-routes';
+import { ContractRoutes } from './contract-routes';
+import { HistoryRoutes } from './history-routes';
+import { ReportRoutes } from './report-routes';
+import { FleetRoutes } from './fleet-routes';
+import { RequirementRoutes } from './requirement-routes';
+import { SettingsRoutes } from './settings-routes';
+import { OperationsRoutes } from './operations-routes';
 import { CompanyRoutes } from './company-routes';
 import { CalendarRoutes } from './calendar-routes';
 import { InboxRoutes } from './inbox-routes';
@@ -70,13 +95,14 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes, LocksRoutes, BackupRoutes, RecycleRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
       { provide: AoAdmission, useValue: lease },
       { provide: R2Writes, useValue: new R2Writes(writer, lease) },
       { provide: AoAccess, useValue: new AoAccess(writer, lease) },
+      { provide: BackupCompletion, useValue: new BackupCompletion(writer, lease) },
       AoNotes,
       AoSideTables,
       {
@@ -115,10 +141,11 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes, LocksRoutes, BackupRoutes, RecycleRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
+        if (context.getClass().name==='ApplicationDraftsController') throw new ServiceUnavailableException('AO_LEGACY_DRAFT');
         if (!['GET', 'HEAD'].includes(req.method) && !qualified.has(context.getClass()))
           throw new ServiceUnavailableException('AO_WRITER_NOT_QUALIFIED');
         return true;
@@ -138,6 +165,76 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method==='POST' && /^\/api\/v1\/recycle-bin\/[^/]+\/[^/]+\/restore$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/recycle-bin\/[^/]+\/[^/]+$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/backup(?:\/(?:direct-download|legacy-inventory|reconcile|storage-purge|[^/]+\/verify))?$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/backup\/[^/]+$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/logs(?:\/[^/]+)?$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/notifications\/admin\/(?:document-digest\/send-(?:me|all)|maintenance|audit-alert|bulk-job-result|version-updated)$/.test(req.path)) &&
+        !(req.method==='PUT' && /^\/api\/v1\/notifications\/admin\/(?:document-digest\/schedule|role-defaults\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/users(?:\/bulk-import)?$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/users\/[^/]+$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/auth\/(?:activate|reset-password|forgot-password|(?:admin\/reset-password|resend-activation)\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/(?:roles|_platform\/admin\/grants|users\/[^/]+\/permissions)$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/roles\/[^/]+$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/(?:roles\/[^/]+|_platform\/admin\/grants\/[^/]+|users\/[^/]+\/permissions\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='PUT' && /^\/api\/v1\/users\/[^/]+\/platform-admin-level$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/tenants(?:\/[^/]+\/(?:archive|activate|restore|memberships))?$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/tenants\/[^/]+$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/tenants\/[^/]+(?:\/memberships\/[^/]+)?$/.test(req.path)) &&
+        !(req.method==='PUT' && /^\/api\/v1\/tenants\/[^/]+\/memberships\/[^/]+\/role$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/(?:auth\/(?:2fa\/(?:enable|disable)|change-password|switch-tenant)|users\/[^/]+\/(?:photo|unlock|approve|manager-override))$/.test(req.path)) &&
+        !(req.method==='PATCH' && ['/api/v1/settings','/api/v1/settings/system-info'].includes(req.path)) &&
+        !(req.method==='POST' && req.path==='/api/v1/settings/branding/logo') &&
+        !(req.method==='PUT' && req.path==='/api/v1/application-drafts/mine') &&
+        !(req.method==='POST' && /^\/api\/v1\/application-drafts\/mine\/(submit|photo|documents)$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/application-drafts\/mine(?:\/photo|\/documents\/[^/]+)?$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/applicants\/(?:bulk-action|[^/]+\/convert)$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/applicants(?:\/delete-requests|\/[^/]+\/(?:approve|reject|convert-to-candidate|delete-request))?$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/applicants\/(?:delete-requests\/[^/]+|[^/]+(?:\/photo|\/status|\/stage|\/agency|\/financial)?)$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/applicants\/[^/]+$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/workflows\/(?:assign-bulk|employee\/[^/]+\/stages\/[^/]+\/approve|assignments\/[^/]+\/advance|progress\/[^/]+\/(?:complete|notes|approve))$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/workflows\/progress\/[^/]+(?:\/flag)?$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/workflows\/(?:(?:candidate|employee)\/[^/]+\/assignments\/[^/]+|notes\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/workflows(?:\/[^/]+\/(?:copy|access-users\/[^/]+|stages))?$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/workflows\/(?:[^/]+(?:\/archive|\/stages\/reorder)?|stages\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/workflows\/[^/]+(?:\/access-users\/[^/]+)?$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/agencies(?:\/[^/]+\/permission-overrides)?$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/agencies\/[^/]+(?:\/logo)?$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/agencies\/[^/]+(?:\/permission-overrides\/[^/]+)?$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/workflow\/(?:work-permits|visas)$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/workflow\/(?:(?:work-permits|visas)\/[^/]+|employees\/[^/]+\/(?:current-stage|workflow-stage\/[^/]+))$/.test(req.path)) &&
+        !(req.method==='POST' && /^\/api\/v1\/employees\/[^/]+\/agency-access$/.test(req.path)) &&
+        !(req.method==='PATCH' && /^\/api\/v1\/employees\/[^/]+\/(?:status|photo|agency-access\/[^/]+)$/.test(req.path)) &&
+        !(req.method==='DELETE' && /^\/api\/v1\/employees\/[^/]+(?:\/agency-access\/[^/]+)?$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/finance(?:\/[^/]+\/(?:deductions|attachments))?$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/finance\/[^/]+(?:\/status)?$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/finance\/(?:[^/]+(?:\/attachments\/[^/]+)?|deductions\/[^/]+)$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/documents\/(?:upload|bulk-download|type-permissions\/[^/]+\/[^/]+|[^/]+\/(?:renew|verify|revert-verification|archive|unarchive))$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/documents\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/(?:employees\/[^/]+\/contracts(?:\/with-document|\/[^/]+\/end)?|contracts\/settings\/run-status-sweep)$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/employees\/[^/]+\/contracts\/[^/]+(?:\/with-document)?$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/employees\/[^/]+\/contracts\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'PUT' && req.path==='/api/v1/contracts/settings/document-types') &&
+        !(req.method === 'POST' && /^\/api\/v1\/(?:employees\/[^/]+\/work-history(?:\/[^/]+\/attachments)?|profile-notes\/[^/]+\/attachments)$/.test(req.path)) &&
+        !(['PATCH','DELETE'].includes(req.method) && /^\/api\/v1\/employees\/[^/]+\/work-history\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/(?:employees\/[^/]+\/work-history\/[^/]+|profile-notes)\/attachments\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/reports(?:\/preview|\/[^/]+\/(?:run|export|share))?$/.test(req.path)) &&
+        !(['PUT','DELETE'].includes(req.method) && /^\/api\/v1\/reports\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/reports\/[^/]+\/share\/[^/]+$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/reports\/[^/]+\/visibility$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/vehicles(?:\/(?:workshops|maintenance\/(?:types|records|records\/[\w-]+\/attachments)|[\w-]+\/(?:drivers|documents)))?$/.test(req.path)) &&
+        !(['PATCH','DELETE'].includes(req.method) && /^\/api\/v1\/vehicles\/(?:(?:workshops|maintenance\/(?:types|records)|[\w-]+\/documents)\/)?[\w-]+$/.test(req.path)) &&
+        !(req.method === 'DELETE' && /^\/api\/v1\/vehicles\/(?:maintenance\/attachments|[\w-]+\/drivers)\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))$/.test(req.path)) &&
+        !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/(job-ads|settings\/(job-types|workflow-stages))\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'POST' && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)$/.test(req.path)) &&
+        !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/settings\/(transaction-types|work-history-event-types|notification-rules|document-types)\/[\w-]+$/.test(req.path)) &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/settings\/(vehicle\/[\w-]+|workflow-stages\/reorder)$/.test(req.path)) &&
+        !(req.method === 'PUT' && req.path === '/api/v1/settings/notifications/expiry-reminder-days') &&
+        !(req.method === 'POST' && ['/api/v1/finance/bulk', '/api/v1/finance/bulk/preview'].includes(req.path)) &&
+        !(req.method === 'PUT' && req.path === '/api/v1/document-procurements') &&
+        !(req.method === 'PATCH' && /^\/api\/v1\/compliance\/alerts\/[\w-]+$/.test(req.path)) &&
         !(req.method === 'POST' && req.path === '/api/v1/company-profiles') &&
         !(['PATCH', 'DELETE'].includes(req.method) && /^\/api\/v1\/company-profiles\/[\w-]+$/.test(req.path)) &&
         !(

@@ -247,9 +247,12 @@ export class StorageService implements OnModuleInit {
   }
 
   /** Physically delete an object NOW (used by the purge worker and as fallback). */
-  async deleteNow(urlOrKey: string): Promise<void> {
+  async deleteNow(urlOrKey: string, strict = false): Promise<void> {
     const key = this.extractKeyFromUrl(urlOrKey);
-    if (!key) return;
+    if (!key) {
+      if (strict) throw new Error('Invalid object reference');
+      return;
+    }
 
     // Legacy local /uploads URLs — best-effort filesystem unlink.
     // Files were served by express.static from `<cwd>/uploads`, so map
@@ -261,6 +264,7 @@ export class StorageService implements OnModuleInit {
         await fs.unlink(join(process.cwd(), 'uploads', rel));
       } catch (err: any) {
         if (err?.code !== 'ENOENT') {
+          if (strict) throw err;
           this.logger.warn(`Local unlink failed for ${urlOrKey}: ${err?.message ?? err}`);
         }
       }
@@ -271,6 +275,7 @@ export class StorageService implements OnModuleInit {
       try {
         await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
       } catch (err: any) {
+        if (strict) throw err;
         this.logger.warn(`Spaces delete failed for ${key}: ${err?.message ?? err}`);
       }
       return;
@@ -281,6 +286,7 @@ export class StorageService implements OnModuleInit {
       await fs.unlink(join(this.localRoot, key));
     } catch (err: any) {
       if (err?.code !== 'ENOENT') {
+          if (strict) throw err;
         this.logger.warn(`Local unlink failed for ${key}: ${err?.message ?? err}`);
       }
     }

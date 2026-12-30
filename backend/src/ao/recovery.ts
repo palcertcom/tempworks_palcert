@@ -1,0 +1,112 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { AuthService } from '../auth/auth.service';
+import { SessionTokensService } from '../auth/session-tokens.service';
+import { EmailService } from '../email/email.service';
+import { Actor, actor, Tx } from './access';
+import { userTarget } from './account-routes';
+import { recoveryCommands } from './fence';
+import { hr, audit } from './options';
+export type Recovery =
+  | { kind: 'activate' | 'reset'; token: string; password: string }
+  | { kind: 'forgot'; email: string }
+  | { kind: 'admin' | 'resend'; u: Actor; target: string };
+export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
+  const activation = cmd.kind === 'activate' || cmd.kind === 'resend';
+  let id: string, tokenId: string | undefined;
+  const neutral = { message: 'If an active account exists, a password reset email has been requested' };
+  if ('u' in cmd) {
+    await actor(tx, cmd.u, undefined, hr);
+    await userTarget(tx, cmd.u, cmd.target);
+    id = cmd.target;
+  } else if ('email' in cmd) {
+    const found = await tx.user.findFirst({
+      where: { email: cmd.email.trim().toLowerCase(), status: 'ACTIVE', deletedAt: null },
+      select: { id: true },
+    });
+    if (!found) return { result: neutral };
+    id = found.id;
+  } else {
+    if (Buffer.byteLength(cmd.password) > 72 || !cmd.token) throw new BadRequestException();
+    const found = await (activation ? tx.activationToken : (tx.passwordResetToken as any)).findFirst({
+      where: { token: cmd.token, usedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, userId: true },
+    });
+    if (!found) throw new BadRequestException('Invalid or expired token');
+    id = found.userId;
+    tokenId = found.id;
+  }
+  const [target] = await tx.$queryRaw<
+    any[]
+  >`SELECT x.status::text,x.email,x."twoFactorEnabled",x."approvalStatus"::text,a."tenantId" FROM users x JOIN agencies a ON x."agencyId"=a.id JOIN tenant_memberships m ON m."userId"=x.id AND m."tenantId"=a."tenantId" JOIN tenants t ON m."tenantId"=t.id JOIN roles r ON r.id=x."roleId" WHERE x.id=${id} AND x."deletedAt" IS NULL AND a."deletedAt" IS NULL AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF a,m,t,r`;
+  if (
+    cmd.kind === 'forgot' &&
+    (!target || target.email !== cmd.email.trim().toLowerCase() || target.status !== 'ACTIVE')
+  )
+    return { result: neutral };
+  if (!target || ('u' in cmd && target.tenantId !== cmd.u.tenantId)) throw new NotFoundException();
+  if (
+    activation
+      ? !['PENDING', 'INACTIVE'].includes(target.status) ||
+        target.approvalStatus !== 'APPROVED' ||
+        target.twoFactorEnabled
+      : target.status !== 'ACTIVE'
+  )
+    throw new BadRequestException('Invalid account status');
+  const db = recoveryCommands(tx, id, cmd.kind, tokenId);
+  const mails: Array<() => Promise<unknown>> = [];
+  const enqueue =
+    (method: string) =>
+    async (...args: any[]) => {
+      if (args[0] !== target.email) throw new ForbiddenException();
+      mails.push(() => modules.get(EmailService, { strict: false })[method](...args));
+    };
+  const mail = {
+    sendPasswordResetEmail: enqueue('sendPasswordResetEmail'),
+    sendActivationEmail: enqueue('sendActivationEmail'),
+    sendPasswordChangedConfirmation: enqueue('sendPasswordChangedConfirmation'),
+    sendWelcomeEmail: enqueue('sendWelcomeEmail'),
+  };
+  const logger = {
+    log: (event: any) =>
+      audit(tx, { id: 'u' in cmd ? cmd.u.id : id, tenantId: target.tenantId } as Actor, event.action, id),
+  };
+  const svc = new AuthService(
+    db,
+    undefined,
+    modules.get(ConfigService, { strict: false }),
+    logger as any,
+    mail as any,
+    undefined,
+    modules.get(SessionTokensService, { strict: false }),
+  );
+  let result: any;
+  switch (cmd.kind) {
+    case 'activate':
+      result = await svc.activateAccount(cmd.token, cmd.password);
+      break;
+    case 'reset':
+      await svc.resetPassword(cmd.token, cmd.password);
+      result = { message: 'Password reset successfully' };
+      break;
+    case 'forgot':
+      await svc.forgotPassword(cmd.email);
+      result = neutral;
+      break;
+    case 'admin':
+      await svc.adminResetPassword(id, cmd.u.id);
+      result = { message: 'Password reset email requested' };
+      break;
+    case 'resend':
+      await svc.resendActivation(id, cmd.u.id);
+      result = { message: 'Activation email requested' };
+      break;
+  }
+  return {
+    result,
+    deliver: async () => {
+      for (const send of mails) await send();
+    },
+  };
+}

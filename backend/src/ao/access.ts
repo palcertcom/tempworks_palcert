@@ -1,3 +1,4 @@
+import {withUploads} from './upload-transaction';
 import { inAuthorizedWrite } from './fence';
 import { ConflictException, ForbiddenException, NotFoundException, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -75,17 +76,18 @@ export class AoAccess {
     roles?: string[],
     isolationLevel: 'ReadCommitted' | 'Serializable' = 'Serializable',
   ) {
-    return this.db
+    return withUploads<T>(ready=>this.db
       .$transaction(
         async (tx) => {
           await this.lease.guard(tx, write);
           await actor(tx, user, permission, roles);
           const result = write ? await inAuthorizedWrite(() => work(tx)) : await work(tx);
           if (write) await this.lease.guard(tx, true);
+          ready();
           return result;
         },
         { isolationLevel, timeout: 10000 },
-      )
+      ))
       .catch((err) => {
         if (err?.code === 'P2034' || ['40001', '40P01'].includes(err?.meta?.code))
           throw new ConflictException('Concurrent change');

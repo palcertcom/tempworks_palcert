@@ -1,9 +1,10 @@
+import { financeOrigin } from './finance-origin';
 import { TRANSACTION_TYPES } from '../finance/constants';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { pilotLayout } from './pilot-layout';
 import { Prisma } from '@prisma/client';
 import { BulkFinancialService } from '../finance/bulk-financial.service';
-import { BulkFinancialConfirmDto, MAX_BULK_FINANCE_EMPLOYEES } from '../finance/dto/bulk-financial.dto';
+import { BulkFinancialConfirmDto, BulkFinancialPreviewDto, MAX_BULK_FINANCE_EMPLOYEES } from '../finance/dto/bulk-financial.dto';
 import { takeFinanceKeys, monthOf } from '../finance/finance-payroll-lock';
 import { Actor, actor, Tx } from './access';
 import { exact, Fields, person, str } from './options';
@@ -50,19 +51,23 @@ export function parseBatch(input: unknown) {
 }
 export async function csv(tx: Tx, u: Actor, d: Fields, confirm: boolean) {
   exact(d, confirm ? 'csv previewToken key' : 'csv');
-  const batch = parseBatch(d.csv);
+  const input = parseBatch(d.csv);
+  return bulk(tx,u,input,confirm ? { idempotencyKey:str(d.key,100),previewToken:str(d.previewToken,160) } : undefined);
+}
+
+export async function bulk(tx:Tx, u:Actor, input:BulkFinancialPreviewDto, confirm?:Pick<BulkFinancialConfirmDto,'previewToken'|'idempotencyKey'>){
+  const ids=input.employeeIds;
+  if ((input.tenantId!=null && input.tenantId!==u.tenantId) || !ids.length || ids.length>MAX_BULK_FINANCE_EMPLOYEES ||
+      ids.some(id=>!id.trim() || id.trim()!==id) || new Set(ids).size!==ids.length) throw new BadRequestException();
+  const batch={...input,employeeIds:[...ids].sort()};
   const day = new Date(batch.transactionDate + 'T00:00:00Z');
   if (!Number.isFinite(+day) || day.toISOString().slice(0, 10) !== batch.transactionDate)
     throw new BadRequestException();
   const month = monthOf(day);
   for (const employee of batch.employeeIds) {
     await person(tx, u, 'EMPLOYEE', employee);
-    const origin = await tx.$queryRaw<
-      any[]
-    >`SELECT id,"tenantId" FROM applicants WHERE "convertedToEmployeeId"=${employee} FOR SHARE`;
-    if (origin.some((o) => o.tenantId !== u.tenantId) || origin.length > 1)
-      throw new ConflictException('Ambiguous conversion');
-    if (origin.length) await person(tx, u, 'APPLICANT', origin[0].id);
+    const origin = await financeOrigin(tx,u,employee);
+    if (origin) await actor(tx,u,'applicants:read');
   }
   await parent(tx, u, 'financial_batches.actorId', u.id);
   await parent(tx, u, 'financial_batches.tenantId', u.tenantId);
@@ -91,8 +96,8 @@ export async function csv(tx: Tx, u: Actor, d: Fields, confirm: boolean) {
   });
   const service = new BulkFinancialService(db);
   if (!confirm) return service.preview(u, batch);
-  const key = str(d.key, 100),
-    previewToken = str(d.previewToken, 160);
+  const key = str(confirm.idempotencyKey, 100),
+    previewToken = str(confirm.previewToken, 160);
   if (!/^[A-Za-z0-9_-]{8,100}$/.test(key)) throw new BadRequestException();
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'ao:batch:' + u.id + ':' + key},0))`;
   return financeScope.run({ tenant: u.tenantId, actor: u.id, ids: batch.employeeIds }, () =>

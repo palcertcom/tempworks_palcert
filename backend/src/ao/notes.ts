@@ -28,7 +28,7 @@ const permission = (kind: string, action: string) =>
 const validate = (kind: NoteOwner, id: string) => {
   if (!NOTE_OWNERS.includes(kind) || !id) throw new BadRequestException();
 };
-async function event(tx: Tx, note: string, u: Actor, action: string) {
+export async function event(tx: Tx, note: string, u: Actor, action: string) {
   await parent(tx, u, 'private_profile_note_events.tenantId', u.tenantId);
   await parent(tx, u, 'private_profile_note_events.actorId', u.id);
   await tx.$executeRaw`INSERT INTO private_profile_note_events(id,"noteId","tenantId",action,"actorId","at")
@@ -42,6 +42,10 @@ export class AoNotes {
     return this.access.run(u, false, permission(kind, 'read'), async (tx) => {
       await owner(tx, kind, id, u.tenantId);
       const admin = (await noteAdminTenants(tx, u.id)).includes(u.tenantId);
+      const workflowOwner =
+        kind === 'EMPLOYEE'
+          ? Prisma.sql`EXISTS(SELECT 1 FROM applicants converted WHERE converted.id=a."candidateId" AND converted."convertedToEmployeeId"=${id} AND (converted."tenantId"=${u.tenantId} OR converted."tenantId" IS NULL))`
+          : Prisma.sql`a."candidateId"=${id}`;
       const privatePart =
         this.access.lease.kind === 'CRB'
           ? Prisma.empty
@@ -51,16 +55,13 @@ export class AoNotes {
       AND "deletedAt" IS NULL AND ("authorId"=${u.id} OR (${admin} AND visibility='AUTHOR_AND_TENANT_ADMINS'))
       AND ("sourceType"='PROFILE' OR EXISTS(SELECT 1 FROM candidate_stage_progress p
        JOIN candidate_workflow_assignments a ON p."assignmentId"=a.id
-       WHERE p.id="workflowProgressId" AND a."candidateId"=${id}
+       WHERE p.id="workflowProgressId" AND ${workflowOwner}
        AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}))`;
-      const historical =
-        kind === 'EMPLOYEE'
-          ? Prisma.empty
-          : Prisma.sql`
+      const historical = Prisma.sql`
       UNION ALL SELECT sn.id,sn.content,sn."authorId",sn."isPrivate",sn."createdAt",'WORKFLOW_STAGE','GENERAL','MEDIUM','OPEN'
       FROM candidate_stage_notes sn JOIN candidate_stage_progress p ON p.id=sn."progressId"
       JOIN candidate_workflow_assignments a ON a.id=p."assignmentId"
-      WHERE a."candidateId"=${id} AND sn."deletedAt" IS NULL AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}
+      WHERE ${workflowOwner} AND sn."deletedAt" IS NULL AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}
       AND (sn."isPrivate"=false OR sn."authorId"=${u.id} OR ${admin})
       AND NOT EXISTS(SELECT 1 FROM profile_notes n WHERE n."sourceStageNoteId"=sn.id)`;
       // This read projection never exposes file handles or enables edits.
@@ -71,11 +72,42 @@ export class AoNotes {
         FROM profile_notes pn WHERE pn."ownerType"::text=${kind} AND pn."ownerId"=${id} AND pn."deletedAt" IS NULL
         AND ${attributedToSql(profileNoteAttributionValues(), u.tenantId)}
         ${privatePart} ${historical} ORDER BY "createdAt" DESC,id DESC`);
+      // Keep public and private attachments separate. A private or
+      // historical note can have the same id, never join it by id alone.
+      const eligible = rows
+        .filter((row) => !row.isPrivate && row.sourceType === 'PROFILE')
+        .map((r) => String(r.id));
+      const files = eligible.length
+        ? await tx.profileNoteAttachment.findMany({
+            where: { noteId: { in: eligible }, deletedAt: null },
+            select: {
+              id: true,
+              noteId: true,
+              fileName: true,
+              fileSize: true,
+              mimeType: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: 'asc' },
+          })
+        : [];
+      const privateIds = rows
+        .filter((r) => r.isPrivate && r.sourceType === 'PROFILE')
+        .map((r) => String(r.id));
+      const hidden =
+        privateIds.length && this.access.lease.kind !== 'CRB'
+          ? await tx.$queryRaw<any[]>(
+              Prisma.sql`SELECT id,"noteId","fileName",size AS "fileSize","mimeType","createdAt" FROM private_profile_note_attachments WHERE "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND "noteId" IN (${Prisma.join(privateIds)}) ORDER BY "createdAt"`,
+            )
+          : [];
       return rows.map((row) => ({
         ...row,
         legacyStageNote: row.sourceType === 'WORKFLOW_STAGE',
-        attachments: [],
-        attachmentsAvailable: false,
+        attachments:
+          row.sourceType === 'PROFILE'
+            ? (row.isPrivate ? hidden : files).filter((f) => f.noteId === row.id)
+            : [],
+        attachmentsAvailable: row.sourceType === 'PROFILE' && this.access.lease.kind !== 'CRB',
         editable: false,
       }));
     });

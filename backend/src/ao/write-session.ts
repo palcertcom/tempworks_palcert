@@ -26,7 +26,7 @@ export type SessionCommand =
   | { kind: 'verify'; challengeId: string; code: string }
   | { kind: 'resend'; challengeId: string };
 
-// Only one active home membership, resolved and rechecked under locks. Never
+// Login selects the home membership. Refresh locks the signed membership. Never
 // provision missing memberships or let an unverified token select a principal.
 export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: ModuleRef) {
   let expectedUser: string | null = null,
@@ -69,7 +69,7 @@ export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: Modu
     any[]
   >`SELECT u.id,u.email,u."twoFactorEnabled" AS second,u."agencyId" AS agency,m.id AS membership,t.id AS tenant
  FROM users u JOIN agencies a ON a.id=u."agencyId"
- JOIN tenant_memberships m ON m."userId"=u.id AND m."tenantId"=a."tenantId"
+ JOIN tenant_memberships m ON m."userId"=u.id AND ((${expectedMembership}::text IS NULL AND m."tenantId"=a."tenantId") OR (m.id=${expectedMembership} AND m."tenantId"=${expectedTenant}))
  JOIN tenants t ON t.id=m."tenantId" JOIN roles r ON r.id=u."roleId"
  WHERE (u.email=${email} OR u.id=${expectedUser}) AND u."deletedAt" IS NULL AND a."deletedAt" IS NULL
  AND u.status='ACTIVE' AND m.status='ACTIVE' AND t.status='ACTIVE'

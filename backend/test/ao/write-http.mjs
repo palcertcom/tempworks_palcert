@@ -55,7 +55,8 @@ export async function verifyR2Writes(c, http, ids, capture, tokens, mailbox) {
   await http('admin', 'PATCH', manager, 404, { userId: 'other' });
   await http('admin', 'POST', mute, 400, { reason: '' });
   await http('other', 'POST', mute, 404, { reason: 'test' });
-  await http('admin', 'DELETE', '/employees/' + ids.A, 503);
+  // No employee edit grant exists yet. The live handler must deny the mutation.
+  await http('admin', 'DELETE', '/employees/' + ids.A, 403);
   await http('admin', 'POST', '/recycle-bin/cleanup', 503, {});
   await revokeDuringAssignment(c, http, assign, 'bob', 404);
   await revokeDuringAssignment(c, http, assign, 'admin', 403);

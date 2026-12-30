@@ -1,3 +1,5 @@
+import { SessionTokensService } from '../auth/session-tokens.service';
+import { audit } from './options';
 import { Prisma } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import { OwnAccount } from '../auth/decorators/own-account.decorator';
@@ -45,6 +47,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { Recovery, recover } from './recovery';
+import { ForgotPasswordDto } from '../auth/dto/forgot-password.dto';
+import { ActivateAccountDto, ResetPasswordDto } from '../auth/dto/reset-password.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { credentialPrefix } from '../auth/session-tokens.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -98,6 +103,37 @@ export class R2Writes {
       }
     }
     throw new ConflictException();
+  }
+  // A roleless entry membership must still allow its authenticated user to leave.
+  switchTenant(u: Actor, d: { tenantId: string }, tokens: SessionTokensService) {
+    return this.transaction(async (tx) => {
+      if (!u?.sessionId || !u.id) throw new UnauthorizedException();
+      const [m] = await tx.$queryRaw<
+        any[]
+      >`SELECT m.id,x.email,r.name AS role FROM tenant_memberships m JOIN tenants t ON m."tenantId"=t.id JOIN users x ON m."userId"=x.id JOIN roles r ON r.id=x."roleId" WHERE m."userId"=${u.id} AND x.status='ACTIVE' AND x."deletedAt" IS NULL AND starts_with(x."refreshToken",${credentialPrefix(u.sessionId)}) AND t.id=${d.tenantId} AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF m,t,r`;
+      if (!m) throw new UnauthorizedException('AUTH.TENANT_MEMBERSHIP_REQUIRED');
+      const subject = {
+        userId: u.id,
+        tenantId: d.tenantId,
+        membershipId: m.id,
+        email: m.email,
+        role: m.role,
+      };
+      const session = await tokens.issue(subject);
+      const count = await namedWrite(
+        'users',
+        () =>
+          tx.$executeRaw`UPDATE users SET "refreshToken"=${session.storedCredential},"updatedAt"=now() WHERE id=${u.id} AND starts_with("refreshToken",${credentialPrefix(u.sessionId)}) AND status='ACTIVE' AND "deletedAt" IS NULL`,
+      );
+      if (count !== 1) throw new UnauthorizedException();
+      await audit(tx, { ...u, tenantId: d.tenantId }, 'TENANT_SWITCH', u.id);
+      return {
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        tenantId: d.tenantId,
+        membershipId: m.id,
+      };
+    });
   }
   private async lockPerson(tx: Tx, u: Actor, kind: Kind, id: string, write: boolean) {
     const hint = requireOne(
@@ -376,6 +412,18 @@ export class R2Writes {
       );
     });
   }
+  async recovery(cmd: Recovery, modules: ModuleRef) {
+    const out = await this.transaction((tx) => recover(tx, modules, cmd), false);
+    if (out.deliver) {
+      try {
+        await out.deliver();
+      } catch {
+        if (cmd.kind === 'admin' || cmd.kind === 'resend')
+          throw new ServiceUnavailableException('Delivery unavailable');
+      }
+    }
+    return out.result;
+  }
   async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));
     if (!outcome) throw new UnauthorizedException('Invalid credentials');
@@ -408,6 +456,38 @@ export class R2Writes {
 
 @Controller()
 export class R2WriteRoutes {
+  @Public()
+  @Post('auth/activate')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  activate(@Body() d: ActivateAccountDto) {
+    return this.writes.recovery({ kind: 'activate', token: d.token, password: d.password }, this.modules);
+  }
+  @Public()
+  @Post('auth/reset-password')
+  @HttpCode(200)
+  reset(@Body() d: ResetPasswordDto) {
+    return this.writes.recovery({ kind: 'reset', token: d.token, password: d.newPassword }, this.modules);
+  }
+  @Public()
+  @Post('auth/forgot-password')
+  @HttpCode(200)
+  forgot(@Body() d: ForgotPasswordDto) {
+    return this.writes.recovery({ kind: 'forgot', email: d.email }, this.modules);
+  }
+  @Post('auth/admin/reset-password/:userId')
+  @Roles(...hr)
+  @HttpCode(200)
+  adminReset(@CurrentUser() u: Actor, @Param('userId') target: string) {
+    return this.writes.recovery({ kind: 'admin', u, target }, this.modules);
+  }
+  @Post('auth/resend-activation/:userId')
+  @Roles(...hr)
+  @HttpCode(200)
+  resendActivation(@CurrentUser() u: Actor, @Param('userId') target: string) {
+    return this.writes.recovery({ kind: 'resend', u, target }, this.modules);
+  }
+
   constructor(
     private readonly writes: R2Writes,
     private readonly modules: ModuleRef,
