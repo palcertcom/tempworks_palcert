@@ -110,14 +110,14 @@
 | `POST /auth/reset-password` | [`AuthController.resetPassword`](../../src/auth/auth.controller.ts#L237) | [`R2WriteRoutes.reset`](../../src/ao/write-routes.ts#L466) |
 | `POST /auth/admin/reset-password/:userId` | [`AuthController.adminResetPassword`](../../src/auth/auth.controller.ts#L251) | [`R2WriteRoutes.adminReset`](../../src/ao/write-routes.ts#L478) |
 | `POST /auth/resend-activation/:userId` | [`AuthController.resendActivation`](../../src/auth/auth.controller.ts#L268) | [`R2WriteRoutes.resendActivation`](../../src/ao/write-routes.ts#L484) |
-| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | [`BackupRoutes.create`](../../src/ao/backup-routes.ts#L98) |
-| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | [`BackupRoutes.direct`](../../src/ao/backup-routes.ts#L103) |
-| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | [`BackupRoutes.purge`](../../src/ao/backup-routes.ts#L137) |
-| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L114) |
-| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L119) |
-| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L125) |
+| `POST /backup` | [`BackupController.createBackup`](../../src/backup/backup.controller.ts#L43) | [`BackupRoutes.create`](../../src/ao/backup-routes.ts#L120) |
+| `POST /backup/direct-download` | [`BackupController.directDownload`](../../src/backup/backup.controller.ts#L50) | [`BackupRoutes.direct`](../../src/ao/backup-routes.ts#L125) |
+| `POST /backup/storage-purge` | [`BackupController.runStoragePurge`](../../src/backup/backup.controller.ts#L98) | [`BackupRoutes.purge`](../../src/ao/backup-routes.ts#L159) |
+| `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L136) |
+| `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L141) |
+| `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L147) |
 | `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | استعادة قاعدة البيانات تتطلب قاعدة جديدة معزولة وفق AO‑1 `9.8 |
-| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L131) |
+| `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L153) |
 | `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L61) |
 | `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
 | `DELETE /company-profiles/:id` | [`CompanyProfilesController.remove`](../../src/company-profiles/company-profiles.controller.ts#L60) | [`CompanyRoutes.remove`](../../src/ao/company-routes.ts#L71) |
@@ -161,13 +161,13 @@
 | `POST /finance/bulk/preview` | [`FinanceController.bulkPreview`](../../src/finance/finance.controller.ts#L136) | [`OperationsRoutes.preview`](../../src/ao/operations-routes.ts#L32) |
 | `POST /finance/bulk` | [`FinanceController.bulkConfirm`](../../src/finance/finance.controller.ts#L144) | [`OperationsRoutes.confirm`](../../src/ao/operations-routes.ts#L45) |
 | `POST /finance` | [`FinanceController.create`](../../src/finance/finance.controller.ts#L182) | [`MoneyRoutes.create`](../../src/ao/money-routes.ts#L168) |
-| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L213) |
-| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L246) |
-| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L270) |
-| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L285) |
-| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L337) |
-| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L382) |
-| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L418) |
+| `PATCH /finance/:id` | [`FinanceController.update`](../../src/finance/finance.controller.ts#L196) | [`MoneyRoutes.edit`](../../src/ao/money-routes.ts#L228) |
+| `PATCH /finance/:id/status` | [`FinanceController.updateStatus`](../../src/finance/finance.controller.ts#L211) | [`MoneyRoutes.status`](../../src/ao/money-routes.ts#L261) |
+| `DELETE /finance/:id` | [`FinanceController.remove`](../../src/finance/finance.controller.ts#L226) | [`MoneyRoutes.remove`](../../src/ao/money-routes.ts#L285) |
+| `POST /finance/:id/deductions` | [`FinanceController.addDeduction`](../../src/finance/finance.controller.ts#L238) | [`MoneyRoutes.add`](../../src/ao/money-routes.ts#L300) |
+| `DELETE /finance/deductions/:deductionId` | [`FinanceController.removeDeduction`](../../src/finance/finance.controller.ts#L251) | [`MoneyRoutes.undo`](../../src/ao/money-routes.ts#L352) |
+| `POST /finance/:id/attachments` | [`FinanceController.addAttachment`](../../src/finance/finance.controller.ts#L262) | [`MoneyRoutes.attach`](../../src/ao/money-routes.ts#L397) |
+| `DELETE /finance/:id/attachments/:attachmentId` | [`FinanceController.removeAttachment`](../../src/finance/finance.controller.ts#L304) | [`MoneyRoutes.detach`](../../src/ao/money-routes.ts#L433) |
 | `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
 | `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
@@ -225,8 +225,8 @@
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
 | `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L250) |
 | `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L298) |
-| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | [`RecycleRoutes.restore`](../../src/ao/recycle-routes.ts#L265) |
-| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | [`RecycleRoutes.remove`](../../src/ao/recycle-routes.ts#L276) |
+| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | [`RecycleRoutes.restore`](../../src/ao/recycle-routes.ts#L270) |
+| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | [`RecycleRoutes.remove`](../../src/ao/recycle-routes.ts#L281) |
 | `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | التنظيف الشامل لقاعدة البيانات محظور في AO‑1 `9.8 |
 | `POST /reports` | [`ReportsController.create`](../../src/reports/reports.controller.ts#L96) | [`ReportRoutes.create`](../../src/ao/report-routes.ts#L142) |
 | `POST /reports/preview` | [`ReportsController.preview`](../../src/reports/reports.controller.ts#L107) | [`ReportRoutes.preview`](../../src/ao/report-routes.ts#L191) |

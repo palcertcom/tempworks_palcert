@@ -37,7 +37,14 @@ export async function moneyWrites(c, http, ids, live, tokens) {
     await http('other', 'POST', path, 404, draft);
     await http('alice', 'POST', path, 404, { ...draft, paidById: 'other' });
     await http('alice', 'POST', path, 400, { ...draft, companyDisbursedAmount: 100.001 });
+    await c.query(
+      `INSERT INTO applicants(id,tier,"firstName","lastName",email,phone,"updatedAt","agencyId","tenantId","deletedAt","convertedToEmployeeId") VALUES ('money-source','CANDIDATE','Finance','Test','source@example.invalid','000',now(),'agB','B',now(),$1)`,
+      [ids.A],
+    );
+    await http('alice', 'POST', path, 404, draft);
+    await c.query(`UPDATE applicants SET "agencyId"='agA',"tenantId"='A' WHERE id='money-source'`);
     const r = await http('alice', 'POST', path, 201, draft);
+    assert.equal(r.applicantId, 'money-source');
     assert.equal(r.tenantId, 'A');
     const p = path + '/' + r.id;
     await http('other', 'PATCH', p, 404, { description: 'Foreign' });

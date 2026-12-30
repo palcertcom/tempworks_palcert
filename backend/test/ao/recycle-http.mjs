@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-export async function recycleWrites(c, http) {
+export async function recycleWrites(c, http, ids) {
   for (const [method, route] of [
     ['POST', '/agencies/bulk-assign-unassigned-tenant'],
     ['POST', '/workflows/assign-employee'],
@@ -12,7 +12,7 @@ export async function recycleWrites(c, http) {
   const restore = (id, status, who = 'admin') =>
     http(who, 'POST', path + id + '/restore', status, { reason: 'Synthetic test' });
   const remove = (id, status) => http('admin', 'DELETE', path + id, status, { reason: 'Test cleanup' });
-  const perms = ['recycle-bin:restore', 'recycle-bin:delete'];
+  const perms = ['recycle-bin:restore', 'recycle-bin:delete', 'documents:delete'];
   await restore('bin-a', 403);
   for (const p of perms) {
     await c.query(
@@ -25,6 +25,22 @@ export async function recycleWrites(c, http) {
     );
   }
   try {
+    await c.query(
+      `INSERT INTO documents(id,name,"documentTypeId","entityType","entityId","fileUrl","mimeType","fileSize","uploadedById","updatedAt","deletedAt") VALUES ('legacy-bin-a','A','term','EMPLOYEE',$1,'old','text/plain',1,'admin',now(),now()),('legacy-bin-b','B','term','EMPLOYEE',$2,'old','text/plain',1,'other',now(),now())`,
+      [ids.A, ids.B],
+    );
+    await http('admin', 'POST', '/recycle-bin/DOCUMENT/legacy-bin-b/restore', 404, {});
+    await http('admin', 'POST', '/recycle-bin/DOCUMENT/legacy-bin-a/restore', 201, {});
+    assert.deepEqual(
+      (
+        await c.query(
+          `SELECT id FROM documents WHERE id IN ('legacy-bin-a','legacy-bin-b') AND "tenantId" IS NULL AND "deletedAt" IS NULL`,
+        )
+      ).rows,
+      [{ id: 'legacy-bin-a' }],
+    );
+    await c.query(`DELETE FROM documents WHERE id IN ('legacy-bin-a','legacy-bin-b')`);
+
     await c.query(
       `INSERT INTO reports(id,name,"tenantId","createdById","dataSource","updatedAt","deletedAt") VALUES ('bin-a','A','A','admin','EMPLOYEE',now(),now()),('bin-b','B','B','other','EMPLOYEE',now(),now()),('bin-c','C','A','admin','EMPLOYEE',now(),now())`,
     );

@@ -59,10 +59,31 @@ export class BackupRoutes {
       await audit(tx, u, 'REQUEST_BACKUP_' + action, u.id);
       return email;
     });
-    const write = (op: 'create' | 'update' | 'delete') => (args: any) =>
-      this.run(u, (tx) => backupCommand(tx, op, args, u.id));
-    const log = (d: any) =>
-      this.run(u, async (tx, mail) => {
+    let job: string | undefined;
+    const write = (op: 'create' | 'update' | 'delete') => async (args: any) => {
+      if (action === 'CREATE' && op === 'update' && args.data.status) {
+        if (!job || job !== args.where.id) throw new ForbiddenException();
+        return this.access.finishBackup(u.id, job, args.data);
+      }
+      const result = await this.run(u, (tx) => backupCommand(tx, op, args, u.id));
+      if (
+        action === 'CREATE' &&
+        op === 'create' &&
+        result.createdById === u.id &&
+        result.status === 'RUNNING'
+      )
+        job = result.id;
+      return result;
+    };
+    const log = async (d: any) => {
+      // The terminal status and its audit row already committed together.
+      if (
+        job &&
+        d.entityId === job &&
+        ['BACKUP_CREATED', 'BACKUP_DEGRADED', 'BACKUP_INCOMPLETE', 'BACKUP_FAILED'].includes(d.action)
+      )
+        return;
+      return this.run(u, async (tx, mail) => {
         if (!/^BACKUP_[A-Z_]+$/.test(d.action) || !['DirectBackupExport', 'SystemBackup'].includes(d.entity))
           throw new ForbiddenException();
         await namedWrite(
@@ -71,6 +92,7 @@ export class BackupRoutes {
             tx.$executeRaw`INSERT INTO audit_logs(id,"userId","userEmail",action,entity,"entityId",changes) VALUES(${randomUUID()},${u.id},${mail},${d.action},${d.entity},${d.entityId},${JSON.stringify(d.changes ?? null)}::jsonb)`,
         );
       });
+    };
     const db = {
       systemBackup: {
         create: write('create'),

@@ -186,11 +186,26 @@ export class MoneyRoutes {
         applicantId = entityId;
         stageAtCreation = p.tier === 'LEAD' ? 'LEAD' : 'CANDIDATE';
       } else if (entityType === 'EMPLOYEE') {
-        const [p] = await tx.$queryRaw<
+        // Conversion archives the source applicant. Lock its identity and
+        // attribution without treating it as a live applicant or rewriting it.
+        const origins = await tx.$queryRaw<
           any[]
-        >`SELECT id FROM applicants WHERE "convertedToEmployeeId"=${entityId} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL ORDER BY id LIMIT 1 FOR SHARE`;
+        >`SELECT id,"tenantId","agencyId" FROM applicants WHERE "convertedToEmployeeId"=${entityId} ORDER BY id LIMIT 2 FOR SHARE`;
+        if (origins.length > 1) throw new ConflictException('Ambiguous employee origin');
+        const p = origins[0];
         if (p) {
-          await owner(tx, 'APPLICANT', p.id, u.tenantId);
+          if (p.tenantId && p.tenantId !== u.tenantId) throw new NotFoundException();
+          if (p.agencyId) {
+            const a = requireOne(
+              await tx.$queryRaw<any[]>`SELECT "tenantId" FROM agencies WHERE id=${p.agencyId} FOR SHARE`,
+            );
+            if (
+              (a.tenantId && a.tenantId !== u.tenantId) ||
+              (p.tenantId ?? a.tenantId) !== u.tenantId ||
+              (!u.agencyIsSystem && u.agencyId !== p.agencyId)
+            )
+              throw new NotFoundException();
+          } else if (p.tenantId !== u.tenantId || !u.agencyIsSystem) throw new NotFoundException();
           applicantId = p.id;
         }
       }

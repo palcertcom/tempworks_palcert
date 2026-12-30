@@ -86,7 +86,12 @@ async function scope(tx: Tx, u: Actor, k: Kind, id: string, hard: boolean) {
       throw new ForbiddenException();
   }
   const table = Prisma.raw(tables[k]);
-  const tenant = global || k === 'USER' ? Prisma.empty : Prisma.sql`AND "tenantId"=${u.tenantId}`;
+  const tenant =
+    global || k === 'USER'
+      ? Prisma.empty
+      : k === 'DOCUMENT' && !hard
+        ? Prisma.sql`AND ("tenantId"=${u.tenantId} OR ("tenantId" IS NULL AND "deletedAt" IS NOT NULL))`
+        : Prisma.sql`AND "tenantId"=${u.tenantId}`;
   const r = requireOne(
     await tx.$queryRaw<any[]>(Prisma.sql`SELECT * FROM ${table} WHERE id=${id} ${tenant} FOR UPDATE`),
   );
@@ -200,7 +205,7 @@ async function children(tx: Tx, u: Actor, k: Kind, id: string, counts: Record<st
   if (k === 'EMPLOYEE' || k === 'APPLICANT') {
     await apply(
       'DOCUMENT',
-      await tx.$queryRaw`SELECT id FROM documents WHERE "entityId"=${id} AND "entityType"::text=${k} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NOT NULL ORDER BY id FOR UPDATE`,
+      await tx.$queryRaw`SELECT id FROM documents WHERE "entityId"=${id} AND "entityType"::text=${k} AND ("tenantId"=${u.tenantId} OR "tenantId" IS NULL) AND "deletedAt" IS NOT NULL ORDER BY id FOR UPDATE`,
     );
     await apply(
       'FINANCIAL_RECORD',

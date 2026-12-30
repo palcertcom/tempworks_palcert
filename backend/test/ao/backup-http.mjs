@@ -30,7 +30,10 @@ export async function backupWrites(c, http, live, tokens) {
     patch('acquireLock', async () => null);
     patch('releaseLock', async () => {});
     patch('engine', () => 'stream');
-    patch('runBackupJob', async () => {});
+    let pending;
+    patch('runBackupJob', async function () {
+      pending = this.prisma.systemBackup;
+    });
     patch('runScript', async (name, args) => {
       assert.ok(['verify', 'legacy-inventory', 'delete'].includes(args[0]));
       return { status: 0, stdout: '{}', stderr: '' };
@@ -65,10 +68,21 @@ export async function backupWrites(c, http, live, tokens) {
     key = r.id;
     assert.ok(key);
     await call('DELETE', '/' + key, 400);
-    await c.query(
-      `UPDATE system_backups SET status='COMPLETED', metadata='{"engine":"stream","package":"lab"}'::jsonb WHERE id=$1`,
-      [key],
-    );
+    const prior = (await c.query(`SELECT "refreshToken" FROM users WHERE id='admin'`)).rows[0].refreshToken;
+    await c.query(`UPDATE users SET "refreshToken"=NULL WHERE id='admin'`);
+    try {
+      const data = { status: 'COMPLETED', metadata: { engine: 'stream', package: 'lab' } };
+      await assert.rejects(pending.update({ where: { id: 'not-this-job' }, data }));
+      await pending.update({ where: { id: key }, data });
+      await assert.rejects(pending.update({ where: { id: key }, data }));
+      assert.equal(
+        (await c.query(`SELECT id FROM audit_logs WHERE action='BACKUP_CREATED' AND "entityId"=$1`, [key]))
+          .rowCount,
+        1,
+      );
+    } finally {
+      await c.query(`UPDATE users SET "refreshToken"=$1 WHERE id='admin'`, [prior]);
+    }
     await call('POST', '/' + key + '/verify', 200);
     await call('POST', '/reconcile', 200);
     const check = (
