@@ -9,6 +9,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'archive-log'
+  | 'delete-legacy-lock'
+  | 'insert-legacy-lock'
   | 'release-digest'
   | 'lock-digest'
   | 'role-defaults'
@@ -88,6 +91,9 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'archive-log': 'UPDATE audit_logs',
+      'delete-legacy-lock': 'DELETE FROM attendance_locked_periods',
+      'insert-legacy-lock': 'INSERT INTO attendance_locked_periods',
       'release-digest': 'DELETE FROM system_settings',
       'lock-digest': 'INSERT INTO system_settings',
       'role-defaults': 'UPDATE roles',

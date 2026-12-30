@@ -73,7 +73,7 @@ async function fixture(c, config) {
     'documents:revert-verification',
     'documents:create',
     'documents:read',
-    'attendance:create',
+    'attendance:create', 'attendance:lock', 'logs:delete',
     'attendance:update',
     'workflow:create',
     'workflow:delete',
@@ -389,6 +389,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./permit-http.mjs')).permitWrites(c, http, ids));
+      Object.assign(results.guardedWrites, await (await import('./locks-http.mjs')).lockWrites(c,http,ids));
       Object.assign(results.guardedWrites, await (await import('./broadcast-http.mjs')).broadcastWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./directory-http.mjs')).directoryWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./recovery-http.mjs')).recoveryWrites(c,http,live));

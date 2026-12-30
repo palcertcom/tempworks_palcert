@@ -12,7 +12,7 @@
 | `applicants` | 18 | 18 | 0 |
 | `application-drafts` | 7 | 7 | 0 |
 | `appointments` | 4 | 4 | 0 |
-| `attendance` | 10 | 8 | 2 |
+| `attendance` | 10 | 10 | 0 |
 | `auth` | 15 | 15 | 0 |
 | `backup` | 8 | 0 | 8 |
 | `company-profiles` | 3 | 3 | 0 |
@@ -25,7 +25,7 @@
 | `employees` | 9 | 9 | 0 |
 | `finance` | 10 | 10 | 0 |
 | `job-ads` | 3 | 3 | 0 |
-| `logs` | 2 | 0 | 2 |
+| `logs` | 2 | 2 | 0 |
 | `notifications/admin` | 8 | 8 | 0 |
 | `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 23 | 2 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 15 | 0 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **249** | **18** |
+| **المجموع** | **267** | **253** | **14** |
 
 ## التفاصيل
 
@@ -86,8 +86,8 @@
 | `POST /attendance` | [`AttendanceController.upsert`](../../src/attendance/attendance.controller.ts#L91) | [`PayrollRoutes.upsert`](../../src/ao/attendance.ts#L151) |
 | `POST /attendance/bulk` | [`AttendanceController.bulkUpsert`](../../src/attendance/attendance.controller.ts#L100) | [`PayrollRoutes.bulk`](../../src/ao/attendance.ts#L158) |
 | `POST /attendance/bulk-apply` | [`AttendanceController.bulkApply`](../../src/attendance/attendance.controller.ts#L110) | [`PayrollRoutes.apply`](../../src/ao/attendance.ts#L165) |
-| `POST /attendance/locked-periods` | [`AttendanceController.lockPeriod`](../../src/attendance/attendance.controller.ts#L129) | للمراجعة |
-| `DELETE /attendance/locked-periods/:id` | [`AttendanceController.unlockPeriod`](../../src/attendance/attendance.controller.ts#L139) | للمراجعة |
+| `POST /attendance/locked-periods` | [`AttendanceController.lockPeriod`](../../src/attendance/attendance.controller.ts#L129) | [`LocksRoutes.lock`](../../src/ao/locks-routes.ts#L63) |
+| `DELETE /attendance/locked-periods/:id` | [`AttendanceController.unlockPeriod`](../../src/attendance/attendance.controller.ts#L139) | [`LocksRoutes.unlock`](../../src/ao/locks-routes.ts#L101) |
 | `PATCH /attendance/:id` | [`AttendanceController.update`](../../src/attendance/attendance.controller.ts#L149) | [`PayrollRoutes.update`](../../src/ao/attendance.ts#L172) |
 | `DELETE /attendance/:id/attachments/:documentId` | [`AttendanceController.removeAttachment`](../../src/attendance/attendance.controller.ts#L158) | [`PayrollRoutes.attachment`](../../src/ao/attendance.ts#L194) |
 | `DELETE /attendance/:id` | [`AttendanceController.remove`](../../src/attendance/attendance.controller.ts#L172) | [`PayrollRoutes.remove`](../../src/ao/attendance.ts#L187) |
@@ -169,8 +169,8 @@
 | `POST /job-ads` | [`JobAdsController.create`](../../src/job-ads/job-ads.controller.ts#L118) | [`RequirementRoutes.createJobAd`](../../src/ao/requirement-routes.ts#L288) |
 | `PATCH /job-ads/:id` | [`JobAdsController.update`](../../src/job-ads/job-ads.controller.ts#L129) | [`RequirementRoutes.updateJobAd`](../../src/ao/requirement-routes.ts#L294) |
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
-| `DELETE /logs` | [`LogsController.clearLogs`](../../src/logs/logs.controller.ts#L59) | للمراجعة |
-| `DELETE /logs/:id` | [`LogsController.deleteOne`](../../src/logs/logs.controller.ts#L78) | للمراجعة |
+| `DELETE /logs` | [`LogsController.clearLogs`](../../src/logs/logs.controller.ts#L59) | [`LocksRoutes.clear`](../../src/ao/locks-routes.ts#L163) |
+| `DELETE /logs/:id` | [`LogsController.deleteOne`](../../src/logs/logs.controller.ts#L78) | [`LocksRoutes.one`](../../src/ao/locks-routes.ts#L142) |
 | `POST /notifications/admin/document-digest/send-me` | [`NotificationsAdminController.digestSendMe`](../../src/notifications/notifications-admin.controller.ts#L74) | [`BroadcastRoutes.mine`](../../src/ao/broadcast-routes.ts#L205) |
 | `POST /notifications/admin/document-digest/send-all` | [`NotificationsAdminController.digestSendAll`](../../src/notifications/notifications-admin.controller.ts#L88) | [`BroadcastRoutes.all`](../../src/ao/broadcast-routes.ts#L213) |
 | `PUT /notifications/admin/document-digest/schedule` | [`NotificationsAdminController.setDigestSchedule`](../../src/notifications/notifications-admin.controller.ts#L123) | [`BroadcastRoutes.schedule`](../../src/ao/broadcast-routes.ts#L130) |
