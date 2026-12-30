@@ -16,7 +16,7 @@ export class EmailService {
     this.frontendUrl = this.config.get<string>('FRONTEND_URL', 'http://localhost:5173') || process.env.FRONTEND_URL || 'http://localhost:5173';
 
     if (this.apiKey) {
-      this.logger.log(`Email service ready (Resend API). Key: ${this.apiKey.substring(0, 8)}... FROM: ${this.from}`);
+      this.logger.log('Email service ready (Resend API)');
     } else {
       this.logger.error(
         'RESEND_API_KEY not found in environment! ' +
@@ -30,16 +30,26 @@ export class EmailService {
   // Public send methods
   // ---------------------------------------------------------------------------
 
-  async sendActivationEmail(to: string, name: string, token: string, frontendUrl?: string, locale?: EmailLocale): Promise<void> {
+  // Activation and reset links resolve true only when the provider accepted
+  // the message (acceptance, not mailbox delivery). Without a provider key
+  // nothing is sent and the result is false: a link is never only logged.
+  async sendActivationEmail(to: string, name: string, token: string, frontendUrl?: string, locale?: EmailLocale): Promise<boolean> {
+    if (!this.apiKey) return this.notConfigured();
     const url = `${frontendUrl ?? this.frontendUrl}/activate?token=${token}`;
     const t = tEmail(locale, 'activation');
-    await this.sendMail(to, interpolate(t.subject, { name }), this.buildActivationTemplate(name, url, locale));
+    return this.sendMail(to, interpolate(t.subject, { name }), this.buildActivationTemplate(name, url, locale));
   }
 
-  async sendPasswordResetEmail(to: string, name: string, token: string, frontendUrl?: string, isAdminInitiated = false, locale?: EmailLocale): Promise<void> {
+  async sendPasswordResetEmail(to: string, name: string, token: string, frontendUrl?: string, isAdminInitiated = false, locale?: EmailLocale): Promise<boolean> {
+    if (!this.apiKey) return this.notConfigured();
     const url = `${frontendUrl ?? this.frontendUrl}/reset-password?token=${token}`;
     const t = tEmail(locale, isAdminInitiated ? 'passwordResetAdmin' : 'passwordReset');
-    await this.sendMail(to, interpolate(t.subject, { name }), this.buildPasswordResetTemplate(name, url, isAdminInitiated, locale));
+    return this.sendMail(to, interpolate(t.subject, { name }), this.buildPasswordResetTemplate(name, url, isAdminInitiated, locale));
+  }
+
+  private notConfigured(): boolean {
+    this.logger.warn('Email not sent: no provider key configured');
+    return false;
   }
 
   async sendTwoFactorCode(
@@ -210,8 +220,8 @@ export class EmailService {
 
   private sendMail(to: string, subject: string, html: string): Promise<boolean> {
     if (!this.apiKey) {
-      const preview = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 500);
-      this.logger.log(`[EMAIL FALLBACK] To: ${to} | Subject: ${subject}\nPreview: ${preview}`);
+      // No recipient, subject or body in logs: they can hold names and links.
+      this.logger.log('[EMAIL FALLBACK] no provider key configured; message not sent');
       return Promise.resolve(true);
     }
 
@@ -237,12 +247,13 @@ export class EmailService {
             if (accepted) {
               try {
                 const parsed = JSON.parse(body);
-                this.logger.log(`Email sent to ${to} | id: ${parsed?.id ?? 'n/a'}`);
+                this.logger.log(`Email accepted by provider | id: ${parsed?.id ?? 'n/a'}`);
               } catch {
-                this.logger.log(`Email sent to ${to}`);
+                this.logger.log('Email accepted by provider');
               }
             } else {
-              this.logger.error(`Resend API error ${res.statusCode} for ${to}: ${body}`);
+              // Status only: the provider's answer can echo the recipient.
+              this.logger.error(`Email provider refused the message (status ${res.statusCode})`);
             }
             resolve(accepted);
           });
@@ -250,7 +261,7 @@ export class EmailService {
       );
 
       req.on('error', (err) => {
-        this.logger.error(`Failed to send email to ${to}: ${err.message}`);
+        this.logger.error(`Email provider request failed: ${err.message}`);
         resolve(false); // Graceful — never let email failure break main flow
       });
       // Phase 6 (R-4): a provider that does not answer is a failed attempt

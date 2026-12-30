@@ -14,6 +14,7 @@ export async function recoveryWrites(c, http, live) {
     originals[method] = mail[method];
     mail[method] = async (...args) => {
       box[method] = args;
+      return true; // the provider accepted the message
     };
   }
   const network = globalThis.fetch;

@@ -512,7 +512,11 @@ export async function apiFetch<T = any>(
     // validation fields; a non-JSON or malformed body (proxy page, crash)
     // yields the status's generic code. The message is localized.
     const bodyText = await response.text().catch(() => '');
-    throw parseErrorResponse(response.status, response.statusText, bodyText, path);
+    const error = parseErrorResponse(response.status, response.statusText, bodyText, path);
+    // An expired password limits the session to changing it: every other
+    // request answers 403 AUTH.PASSWORD_EXPIRED, so go to that page.
+    if (response.status === 403 && error.code === 'AUTH.PASSWORD_EXPIRED') showPasswordChange();
+    throw error;
   }
 
   // Phase 1.1-C (REV-026): authorised file bytes (see protectedFiles.ts).
@@ -527,6 +531,12 @@ export async function apiFetch<T = any>(
   const text = await response.text();
   if (!text.trim()) return undefined as T;
   return JSON.parse(text) as T;
+}
+
+const PASSWORD_CHANGE_PATH = '/dashboard/change-password';
+function showPasswordChange(): void {
+  if (typeof window === 'undefined' || window.location.pathname === PASSWORD_CHANGE_PATH) return;
+  window.location.assign(PASSWORD_CHANGE_PATH);
 }
 
 // ─── Auth API ────────────────────────────────────────────────────────────────

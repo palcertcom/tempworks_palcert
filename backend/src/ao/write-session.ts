@@ -26,6 +26,8 @@ export type SessionCommand =
   | { kind: 'verify'; challengeId: string; code: string }
   | { kind: 'resend'; challengeId: string };
 
+// An expired password, once verified, opens a session restricted to changing
+// it (JwtStrategy, password-expiry.ts); the expiry itself is never moved here.
 // Company login locks the membership of the uniquely resolved tenant. Only
 // company-less login uses the home agency. Refresh and 2FA pin the membership
 // from verified claims or the stored challenge. Never provision a membership.
@@ -79,7 +81,6 @@ export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: Modu
  JOIN tenants t ON t.id=m."tenantId" JOIN roles r ON r.id=u."roleId"
  WHERE (u.email=${email} OR u.id=${expectedUser}) AND u."deletedAt" IS NULL AND a."deletedAt" IS NULL
  AND u.status='ACTIVE' AND m.status='ACTIVE' AND t.status='ACTIVE'
- AND (u."passwordExpiresAt" IS NULL OR u."passwordExpiresAt">clock_timestamp())
  FOR SHARE OF a,m,t,r FOR UPDATE OF u`;
   if (rows.length !== 1) return null;
   const { id, membership, tenant, agency, second } = rows[0];
@@ -243,8 +244,7 @@ export async function loginUnderLocks(tx: Tx, cmd: SessionCommand, modules: Modu
         issued &&
           !deliver &&
           (logged || cmd.kind === 'refresh') &&
-          'accessToken' in result &&
-          !('passwordExpired' in result && result.passwordExpired),
+          'accessToken' in result,
       );
     return { result, deliver };
   } catch (e) {

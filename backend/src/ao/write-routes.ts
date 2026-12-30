@@ -30,7 +30,8 @@ import { ForbiddenException, UnauthorizedException, Header } from '@nestjs/commo
 import { LoginDto } from '../auth/dto/login.dto';
 import { RefreshTokenDto } from '../auth/dto/refresh-token.dto';
 import { TwoFactorVerifyDto, TwoFactorResendDto } from '../auth/dto/session.dto';
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException, Logger } from '@nestjs/common';
+const recoveryLog = new Logger('R2Recovery');
 import { loginUnderLocks, type SessionCommand } from './write-session';
 // The lab admits specific operations, never a writable general-purpose client.
 import {
@@ -415,15 +416,33 @@ export class R2Writes {
   }
   async recovery(cmd: Recovery, modules: ModuleRef) {
     const out = await this.transaction((tx) => recover(tx, modules, cmd), false);
-    if (out.deliver) {
-      try {
-        await out.deliver();
-      } catch {
-        if (cmd.kind === 'admin' || cmd.kind === 'resend')
-          throw new ServiceUnavailableException('Delivery unavailable');
-      }
-    }
+    if (!out.deliver) return out.result;
+    const delivered = this.deliverRecovery(out.deliver, out.record);
+    // The public answer never waits for the provider: its latency would tell
+    // an existing account from an unknown address.
+    if (cmd.kind === 'forgot') return out.result;
+    if (!(await delivered) && (cmd.kind === 'admin' || cmd.kind === 'resend'))
+      throw new ServiceUnavailableException('Delivery unavailable');
     return out.result;
+  }
+  // Sends after commit, then records whether the provider accepted the link
+  // (acceptance only: mailbox delivery is not observable here). Never rejects.
+  private async deliverRecovery(
+    deliver: () => Promise<boolean>,
+    r?: { operation: string; actor: string; tenantId: string; subject: string } | null,
+  ) {
+    const accepted = await deliver().catch(() => false);
+    if (r)
+      await this.transaction((tx) =>
+        audit(
+          tx,
+          { id: r.actor, tenantId: r.tenantId } as Actor,
+          r.operation + (accepted ? '_EMAIL_ACCEPTED' : '_EMAIL_NOT_ACCEPTED'),
+          r.subject,
+        ),
+      ).catch(() => recoveryLog.error('Recovery delivery outcome not recorded'));
+    if (!accepted) recoveryLog.warn('Recovery email not accepted by the provider');
+    return accepted;
   }
   async login(dto: SessionCommand, modules: ModuleRef) {
     const outcome = await this.transaction((tx) => loginUnderLocks(tx, dto, modules));

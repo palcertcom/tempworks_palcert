@@ -37,9 +37,16 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
     id = found.userId;
     tokenId = found.id;
   }
+  // Self-service password recovery (forgot, reset by token) needs one ACTIVE
+  // membership in an ACTIVE tenant, home or not: the password belongs to the
+  // account, and each tenant still decides at its own login. It changes the
+  // password only: never a user, membership or tenant status. Activation and
+  // admin-initiated requests keep the home tenant. The record is stamped with
+  // the home tenant when its membership is active, else the first active one.
+  const anyMembership = cmd.kind === 'forgot' || cmd.kind === 'reset';
   const [target] = await tx.$queryRaw<
     any[]
-  >`SELECT x.status::text,x.email,x."twoFactorEnabled",x."approvalStatus"::text,a."tenantId" FROM users x JOIN agencies a ON x."agencyId"=a.id JOIN tenant_memberships m ON m."userId"=x.id AND m."tenantId"=a."tenantId" JOIN tenants t ON m."tenantId"=t.id JOIN roles r ON r.id=x."roleId" WHERE x.id=${id} AND x."deletedAt" IS NULL AND a."deletedAt" IS NULL AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF a,m,t,r`;
+  >`SELECT x.status::text,x.email,x."twoFactorEnabled",x."approvalStatus"::text,m."tenantId" FROM users x JOIN agencies a ON x."agencyId"=a.id JOIN tenant_memberships m ON m."userId"=x.id AND (${anyMembership} OR m."tenantId"=a."tenantId") JOIN tenants t ON m."tenantId"=t.id JOIN roles r ON r.id=x."roleId" WHERE x.id=${id} AND x."deletedAt" IS NULL AND a."deletedAt" IS NULL AND m.status='ACTIVE' AND t.status='ACTIVE' AND r."deletedAt" IS NULL ORDER BY m."tenantId"=a."tenantId" DESC,m."tenantId" LIMIT 1 FOR UPDATE OF x FOR SHARE OF a,m,t,r`;
   if (
     cmd.kind === 'forgot' &&
     (!target || target.email !== cmd.email.trim().toLowerCase() || target.status !== 'ACTIVE')
@@ -55,12 +62,15 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
   )
     throw new BadRequestException('Invalid account status');
   const db = recoveryCommands(tx, id, cmd.kind, tokenId);
-  const mails: Array<() => Promise<unknown>> = [];
+  const mails: Array<{ link: boolean; send: () => Promise<unknown> }> = [];
   const enqueue =
     (method: string) =>
     async (...args: any[]) => {
       if (args[0] !== target.email) throw new ForbiddenException();
-      mails.push(() => modules.get(EmailService, { strict: false })[method](...args));
+      mails.push({
+        link: method === 'sendPasswordResetEmail' || method === 'sendActivationEmail',
+        send: () => modules.get(EmailService, { strict: false })[method](...args),
+      });
     };
   const mail = {
     sendPasswordResetEmail: enqueue('sendPasswordResetEmail'),
@@ -103,10 +113,20 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
       result = { message: 'Activation email requested' };
       break;
   }
+  // A reset or activation link counts as sent only when the provider
+  // accepted it (true). The outcome is recorded by the caller after commit,
+  // without address or token: the record names the account id only.
+  const link = mails.some((m) => m.link) ? (activation ? 'ACTIVATION' : 'PASSWORD_RESET') : null;
   return {
     result,
+    record: link && { operation: link, actor: 'u' in cmd ? cmd.u.id : id, tenantId: target.tenantId, subject: id },
     deliver: async () => {
-      for (const send of mails) await send();
+      let accepted = true;
+      for (const m of mails) {
+        const sent = await m.send().catch(() => false);
+        if (m.link && sent !== true) accepted = false;
+      }
+      return accepted;
     },
   };
 }

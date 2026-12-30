@@ -1,5 +1,5 @@
 import {
-  Inject, Injectable, UnauthorizedException, ServiceUnavailableException, Logger,
+  Inject, Injectable, UnauthorizedException, ForbiddenException, ServiceUnavailableException, Logger,
 } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -10,6 +10,7 @@ import {
 } from '../auth-config';
 import { checkTokenClaims, sessionIdOf } from '../session-tokens.service';
 import { checkSessionScope } from '../session-scope';
+import { allowedWhileExpired, isPasswordExpired } from '../password-expiry';
 import {
   PlatformLevel, isPlatformLevel, platformLevelAtLeast, requiredPlatformLevelFor, resolveTenantRole,
 } from '../tenant-authority';
@@ -92,6 +93,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           role: { select: { id: true, name: true } },
           // Phase 1.1-A (REV-019): current session id (never returned).
           refreshToken: true,
+          // Expired password: the session may only change it (password-expiry.ts).
+          passwordExpiresAt: true,
           // Phase 3.18 — pull the user's primary tenantId via their agency
           // so dashboard tenant-scope filters work for legacy tokens that
           // never went through /auth/login-v2.
@@ -130,6 +133,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // reset, deactivation and a newer login replace or clear it.
     if (sessionIdOf(user.refreshToken) !== payload.sid) {
       throw new UnauthorizedException({ code: 'AUTH.SESSION_ENDED', message: 'Session has ended' });
+    }
+    if (isPasswordExpired(user.passwordExpiresAt) && !allowedWhileExpired(req)) {
+      throw new ForbiddenException({
+        code: 'AUTH.PASSWORD_EXPIRED',
+        message: 'Your password has expired. Change it to continue.',
+      });
     }
     // Phase 1.1-A (REV-019, SEC-12): re-validate the session tenant and
     // membership on every request. A removed/suspended membership or a
