@@ -62,15 +62,23 @@ export async function syncDocument(tx: Tx, u: Actor, row: any, type: any, fields
   const configured = ids.length
     ? ids.includes(type.id)
     : ['employment contract', 'work contract'].some((label) => name.includes(label));
+  const extension = await tx.$queryRaw<
+    any[]
+  >`SELECT contract::text AS id,tenant,kind FROM ao_contract_files WHERE document=${row.id} FOR SHARE`;
+  if (extension.length > 1 || extension.some((x) => x.tenant !== u.tenantId)) throw new ConflictException();
+  const link = extension[0];
   const links = await tx.$queryRaw<
     any[]
   >`SELECT id,"employeeId" FROM employment_contracts WHERE "documentId"=${row.id} AND "deletedAt" IS NULL FOR UPDATE`;
-  if (!configured && !links.length) return;
+  if (link && links.length) throw new ConflictException('Ambiguous contract document');
+  if (link?.kind === 'TERMINATION') return;
+  if (!configured && !links.length && !link) return;
   if (links.length > 1 || links.some((x) => x.employeeId !== e)) throw new ConflictException();
   await actor(tx, u, 'employees:update', ['System Admin', 'HR Manager', 'Recruiter']);
   await person(tx, u, 'EMPLOYEE', e, 'update');
   const contracts = await contractScope(tx, u, e);
-  const old = contracts.find((x) => x.documentId === row.id);
+  const old = contracts.find((x) => (link ? x.id === link.id : x.documentId === row.id));
+  if (link && (!old || old.documentId || old.tenantId !== u.tenantId)) throw new ConflictException();
   if (links.length && !old) throw new ConflictException();
   const id = old?.id ?? randomUUID(),
     start = row.issueDate ?? old?.startDate ?? contractToday(),
@@ -89,7 +97,7 @@ export async function syncDocument(tx: Tx, u: Actor, row: any, type: any, fields
     ? await namedWrite(
         'history-contract',
         () =>
-          tx.$executeRaw`UPDATE employment_contracts SET "startDate"=${start},"endDate"=${end},status=${status},"updatedAt"=now() WHERE id=${id}::uuid AND "employeeId"=${e} AND "documentId"=${row.id} AND ("tenantId"=${u.tenantId} OR "tenantId" IS NULL) AND "deletedAt" IS NULL`,
+          tx.$executeRaw`UPDATE employment_contracts SET "startDate"=${start},"endDate"=${end},status=${status},"updatedAt"=now() WHERE id=${id}::uuid AND "employeeId"=${e} AND ("documentId"=${row.id} OR ("documentId" IS NULL AND EXISTS(SELECT 1 FROM ao_contract_files WHERE tenant=${u.tenantId} AND contract=${id}::uuid AND kind='CONTRACT' AND document=${row.id}))) AND ("tenantId"=${u.tenantId} OR "tenantId" IS NULL) AND "deletedAt" IS NULL`,
       )
     : await namedWrite(
         'contract-create',

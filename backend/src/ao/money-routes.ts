@@ -57,11 +57,11 @@ async function months(tx: Tx, u: Actor, r: any, extra: (Date | string)[] = []) {
   ]);
   if (!own || own.tenantId !== u.tenantId) throw new NotFoundException();
 }
-async function locked(tx: Tx, u: Actor, id: string) {
+export async function locked(tx: Tx, u: Actor, id: string, deleted = false) {
   const row = requireOne(
     await tx.$queryRaw<
       any[]
-    >`SELECT * FROM financial_records WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
+    >`SELECT * FROM financial_records WHERE id=${id} AND "tenantId"=${u.tenantId} AND ("deletedAt" IS NOT NULL)=${deleted} FOR UPDATE`,
   );
   await checkedOwner(tx, u, row.entityType, row.entityId);
   if (row.applicantId && row.entityType === 'EMPLOYEE') {

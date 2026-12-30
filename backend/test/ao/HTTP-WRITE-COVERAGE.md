@@ -4,9 +4,11 @@
 
 يقارن الفحص نوع الطلب ومساره بين تعريفات POST وPATCH وPUT وDELETE في ملفات المتحكمات المعتادة ومعالجات AO‑1 المباشرة. يتجاهل أسماء معاملات المسار.
 
-وجود معالج في الكود لا يثبت نجاح الاختبار أو إتاحة العملية للمستخدم. وقد يشمل غير المطابق التقارير وعمليات غير مفعلة أو متاحة عبر أوامر أخرى مثل company-tools. لا يشمل الفحص مهام الخلفية أو استعادة الإصدار السابق.
+يقيس الجدول وجود معالج مباشر في الكود فقط. تشمل المسارات التصدير وطلبات الإدارة، ويبقى التنفيذ مشروطًا بصلاحيات المستخدم والمؤسسة وحالة السجل. لا يثبت العدّ النشر أو نجاح الاختبارات. لا يشمل مهام الخلفية أو إصدار التراجع.
 
-| المجموعة | الإجمالي | معالج مباشر | للمراجعة |
+يتحقق [اختبار الحدود](./recycle-http.mjs) من رفض العمليات الخمس أدناه برمز 503. تظل الاستعادة الفردية مقيدة بصلاحية السجل الأصلي، ويُرفض الحذف الذي يتسبب في فقد سجلات مرتبطة. يستخدم [اختبار النسخ](./backup-http.mjs) بدائل محلية لعمليات التخزين والنسخ الخارجية.
+
+| المجموعة | الإجمالي | معالج مباشر | محظور |
 | --- | ---: | ---: | ---: |
 | `agencies` | 8 | 7 | 1 |
 | `applicants` | 18 | 18 | 0 |
@@ -30,7 +32,7 @@
 | `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 23 | 2 |
 | `profile-notes` | 9 | 9 | 0 |
-| `recycle-bin` | 3 | 0 | 3 |
+| `recycle-bin` | 3 | 2 | 1 |
 | `reports` | 9 | 9 | 0 |
 | `roles` | 3 | 3 | 0 |
 | `_platform/admin/grants` | 2 | 2 | 0 |
@@ -40,7 +42,7 @@
 | `users` | 15 | 15 | 0 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **260** | **7** |
+| **المجموع** | **267** | **262** | **5** |
 
 ## التفاصيل
 
@@ -48,7 +50,7 @@
 | --- | --- | --- |
 | `POST /agencies` | [`AgenciesController.create`](../../src/agencies/agencies.controller.ts#L79) | [`AgencyRoutes.create`](../../src/ao/agency-routes.ts#L86) |
 | `PATCH /agencies/:id` | [`AgenciesController.update`](../../src/agencies/agencies.controller.ts#L92) | [`AgencyRoutes.edit`](../../src/ao/agency-routes.ts#L104) |
-| `POST /agencies/bulk-assign-unassigned-tenant` | [`AgenciesController.bulkAssignUnassignedTenant`](../../src/agencies/agencies.controller.ts#L104) | للمراجعة |
+| `POST /agencies/bulk-assign-unassigned-tenant` | [`AgenciesController.bulkAssignUnassignedTenant`](../../src/agencies/agencies.controller.ts#L104) | إسناد جماعي يغيّر ملكية السجلات التاريخية، محظور بموجب [تعليمات المشروع](../../../AGENTS.md) |
 | `POST /agencies/:id/permission-overrides` | [`AgenciesController.setPermissionOverride`](../../src/agencies/agencies.controller.ts#L132) | [`AgencyRoutes.grant`](../../src/ao/agency-routes.ts#L212) |
 | `DELETE /agencies/:id/permission-overrides/:permission` | [`AgenciesController.removePermissionOverride`](../../src/agencies/agencies.controller.ts#L145) | [`AgencyRoutes.clear`](../../src/ao/agency-routes.ts#L218) |
 | `PATCH /agencies/:id/logo` | [`AgenciesController.uploadLogo`](../../src/agencies/agencies.controller.ts#L158) | [`AgencyRoutes.logo`](../../src/ao/agency-routes.ts#L120) |
@@ -114,7 +116,7 @@
 | `POST /backup/legacy-inventory` | [`BackupController.legacyInventory`](../../src/backup/backup.controller.ts#L124) | [`BackupRoutes.inventory`](../../src/ao/backup-routes.ts#L111) |
 | `POST /backup/reconcile` | [`BackupController.reconcile`](../../src/backup/backup.controller.ts#L130) | [`BackupRoutes.reconcile`](../../src/ao/backup-routes.ts#L116) |
 | `POST /backup/:id/verify` | [`BackupController.verify`](../../src/backup/backup.controller.ts#L155) | [`BackupRoutes.verify`](../../src/ao/backup-routes.ts#L122) |
-| `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | للمراجعة |
+| `POST /backup/:id/restore` | [`BackupController.restore`](../../src/backup/backup.controller.ts#L192) | استعادة قاعدة البيانات تتطلب قاعدة جديدة معزولة وفق AO‑1 `9.8 |
 | `DELETE /backup/:id` | [`BackupController.deleteBackup`](../../src/backup/backup.controller.ts#L205) | [`BackupRoutes.remove`](../../src/ao/backup-routes.ts#L128) |
 | `POST /company-profiles` | [`CompanyProfilesController.create`](../../src/company-profiles/company-profiles.controller.ts#L46) | [`CompanyRoutes.create`](../../src/ao/company-routes.ts#L61) |
 | `PATCH /company-profiles/:id` | [`CompanyProfilesController.update`](../../src/company-profiles/company-profiles.controller.ts#L53) | [`CompanyRoutes.update`](../../src/ao/company-routes.ts#L66) |
@@ -203,8 +205,8 @@
 | `POST /workflows/assign` | [`WorkflowController.assignCandidate`](../../src/pipeline/pipeline.controller.ts#L210) | [`R2WriteRoutes.workflow`](../../src/ao/write-routes.ts#L560) |
 | `POST /workflows/assign-bulk` | [`WorkflowController.assignCandidatesBulk`](../../src/pipeline/pipeline.controller.ts#L222) | [`MoveRoutes.bulk`](../../src/ao/move-routes.ts#L43) |
 | `DELETE /workflows/candidate/:candidateId/assignments/:assignmentId` | [`WorkflowController.removeCandidateAssignment`](../../src/pipeline/pipeline.controller.ts#L254) | [`MoveRoutes.withdraw`](../../src/ao/move-routes.ts#L88) |
-| `POST /workflows/assign-employee` | [`WorkflowController.assignEmployee`](../../src/pipeline/pipeline.controller.ts#L264) | للمراجعة |
-| `PATCH /workflows/employee/:employeeId/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/pipeline/pipeline.controller.ts#L280) | للمراجعة |
+| `POST /workflows/assign-employee` | [`WorkflowController.assignEmployee`](../../src/pipeline/pipeline.controller.ts#L264) | مسار التوظيف مخصص للمرشحين وفق [سياسة الخدمة](../../src/pipeline/pipeline.service.ts#L1494) |
+| `PATCH /workflows/employee/:employeeId/current-stage` | [`WorkflowController.setEmployeeCurrentStage`](../../src/pipeline/pipeline.controller.ts#L280) | مسار التوظيف مخصص للمرشحين وفق [سياسة الخدمة](../../src/pipeline/pipeline.service.ts#L1610) |
 | `POST /workflows/employee/:employeeId/stages/:stageId/approve` | [`WorkflowController.approveEmployeeStage`](../../src/pipeline/pipeline.controller.ts#L289) | [`MoveRoutes.sign`](../../src/ao/move-routes.ts#L242) |
 | `DELETE /workflows/employee/:employeeId/assignments/:workflowId` | [`WorkflowController.removeEmployeeWorkflow`](../../src/pipeline/pipeline.controller.ts#L298) | [`MoveRoutes.detach`](../../src/ao/move-routes.ts#L271) |
 | `POST /workflows/assignments/:assignmentId/advance` | [`WorkflowController.advanceToStage`](../../src/pipeline/pipeline.controller.ts#L308) | [`MoveRoutes.advance`](../../src/ao/move-routes.ts#L104) |
@@ -223,9 +225,9 @@
 | `DELETE /profile-notes/:id` | [`ProfileNotesController.remove`](../../src/profile-notes/profile-notes.controller.ts#L50) | [`CompatibleRoutes.remove`](../../src/ao/application.ts#L70) |
 | `POST /profile-notes/:id/attachments` | [`ProfileNotesController.attach`](../../src/profile-notes/profile-notes.controller.ts#L56) | [`HistoryRoutes.attach`](../../src/ao/history-routes.ts#L250) |
 | `DELETE /profile-notes/attachments/:attachmentId` | [`ProfileNotesController.removeAttachment`](../../src/profile-notes/profile-notes.controller.ts#L81) | [`HistoryRoutes.detach`](../../src/ao/history-routes.ts#L298) |
-| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | للمراجعة |
-| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | للمراجعة |
-| `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | للمراجعة |
+| `POST /recycle-bin/:entityType/:id/restore` | [`RecycleBinController.restoreRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L73) | [`RecycleRoutes.restore`](../../src/ao/recycle-routes.ts#L265) |
+| `DELETE /recycle-bin/:entityType/:id` | [`RecycleBinController.hardDeleteRecord`](../../src/recycle-bin/recycle-bin.controller.ts#L93) | [`RecycleRoutes.remove`](../../src/ao/recycle-routes.ts#L276) |
+| `POST /recycle-bin/cleanup/execute` | [`RecycleBinController.cleanupExecute`](../../src/recycle-bin/recycle-bin.controller.ts#L119) | التنظيف الشامل لقاعدة البيانات محظور في AO‑1 `9.8 |
 | `POST /reports` | [`ReportsController.create`](../../src/reports/reports.controller.ts#L96) | [`ReportRoutes.create`](../../src/ao/report-routes.ts#L142) |
 | `POST /reports/preview` | [`ReportsController.preview`](../../src/reports/reports.controller.ts#L107) | [`ReportRoutes.preview`](../../src/ao/report-routes.ts#L191) |
 | `PUT /reports/:id` | [`ReportsController.update`](../../src/reports/reports.controller.ts#L125) | [`ReportRoutes.update`](../../src/ao/report-routes.ts#L149) |

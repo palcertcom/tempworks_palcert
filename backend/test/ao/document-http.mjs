@@ -78,7 +78,27 @@ export async function documentWrites(c, http, ids, live, tokens) {
     assert.equal(originalDoc.tenantId, 'A');
     await http('other', 'PATCH', p, 404, { name: 'Bad' });
     await http('alice', 'PATCH', p, 400, { tenantId: 'B' });
+    const countContracts = async () =>
+      (await c.query('SELECT id FROM employment_contracts WHERE "employeeId"=$1', [ids.A])).rowCount;
+    const count = await countContracts();
+    await c.query(
+      `INSERT INTO ao_contract_files(tenant,contract,document,kind) VALUES ('A',$1,$2,'CONTRACT')`,
+      [ids.contract, originalDoc.id],
+    );
     await http('alice', 'PATCH', p, 200, { name: 'Changed', issueDate: '2026-01-01' });
+    assert.equal(await countContracts(), count);
+    assert.equal(
+      (
+        await c.query(`SELECT "startDate"::date::text AS d FROM employment_contracts WHERE id=$1`, [
+          ids.contract,
+        ])
+      ).rows[0].d,
+      '2026-01-01',
+    );
+    await c.query(`DELETE FROM ao_contract_files WHERE contract=$1 AND document=$2`, [
+      ids.contract,
+      originalDoc.id,
+    ]);
     await http('other', 'POST', p + '/verify', 404, { action: 'VERIFY' });
     await c.query(
       `INSERT INTO stage_templates(id,name,"order","requirementsDocuments","updatedAt") VALUES ('auto-check','Verify',901,ARRAY['Doc example'],now()),('auto-next','Next',902,ARRAY[]::text[],now())`,

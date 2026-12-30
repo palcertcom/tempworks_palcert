@@ -53,11 +53,20 @@ function scan(path, out) {
 }
 for (const f of readdirSync('src', { recursive: true }).sort())
   if (f.endsWith('.controller.ts') && !f.startsWith('ao/')) scan('src/' + f, conventional);
-for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'operations-routes', 'settings-routes', 'requirement-routes', 'fleet-routes', 'report-routes', 'history-routes', 'contract-routes', 'document-routes', 'money-routes', 'staff-routes', 'permit-routes', 'agency-routes', 'pipeline-routes', 'move-routes', 'applicant-routes', 'conversion-routes', 'draft-routes', 'account-routes', 'tenant-routes', 'role-routes', 'directory-routes', 'broadcast-routes', 'locks-routes', 'backup-routes', 'company-routes'])
+for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'operations-routes', 'settings-routes', 'requirement-routes', 'fleet-routes', 'report-routes', 'history-routes', 'contract-routes', 'document-routes', 'money-routes', 'staff-routes', 'permit-routes', 'agency-routes', 'pipeline-routes', 'move-routes', 'applicant-routes', 'conversion-routes', 'draft-routes', 'account-routes', 'tenant-routes', 'role-routes', 'directory-routes', 'broadcast-routes', 'locks-routes', 'backup-routes', 'recycle-routes', 'company-routes'])
   scan('src/ao/' + f + '.ts', qualified);
 const map = new Map(qualified.map((item) => [item.key, item]));
 assert.equal(map.size, qualified.length);
-const routes = conventional.map((route) => ({ ...route, ao: map.get(route.key)?.handler ?? null }));
+const restricted = new Map([
+  ['POST /agencies/bulk-assign-unassigned-tenant','إسناد جماعي يغيّر ملكية السجلات التاريخية، محظور بموجب [تعليمات المشروع](../../../AGENTS.md)'],
+  ['POST /backup/:id/restore','استعادة قاعدة البيانات تتطلب قاعدة جديدة معزولة وفق AO‑1 `9.8'],
+  ['POST /recycle-bin/cleanup/execute','التنظيف الشامل لقاعدة البيانات محظور في AO‑1 `9.8'],
+  ['POST /workflows/assign-employee','مسار التوظيف مخصص للمرشحين وفق [سياسة الخدمة](../../src/pipeline/pipeline.service.ts#L1494)'],
+  ['PATCH /workflows/employee/:id/current-stage','مسار التوظيف مخصص للمرشحين وفق [سياسة الخدمة](../../src/pipeline/pipeline.service.ts#L1610)'],
+]);
+const routes = conventional.map((route) => ({ ...route, ao: map.get(route.key)?.handler ?? null, reason: restricted.get(route.key) ?? null }));
+assert.deepEqual(routes.filter(r=>!r.ao).map(r=>r.key).sort(),[...restricted.keys()].sort(),'Review every change to the write boundary');
+
 const summary = {};
 for (const r of routes) {
   const group = (summary[r.group] ??= { total: 0, matched: 0, unmatched: 0 });
@@ -73,9 +82,11 @@ if (process.argv.includes('--markdown')) {
     '',
     'يقارن الفحص نوع الطلب ومساره بين تعريفات POST وPATCH وPUT وDELETE في ملفات المتحكمات المعتادة ومعالجات AO‑1 المباشرة. يتجاهل أسماء معاملات المسار.',
     '',
-    'وجود معالج في الكود لا يثبت نجاح الاختبار أو إتاحة العملية للمستخدم. وقد يشمل غير المطابق التقارير وعمليات غير مفعلة أو متاحة عبر أوامر أخرى مثل company-tools. لا يشمل الفحص مهام الخلفية أو استعادة الإصدار السابق.',
+    'يقيس الجدول وجود معالج مباشر في الكود فقط. تشمل المسارات التصدير وطلبات الإدارة، ويبقى التنفيذ مشروطًا بصلاحيات المستخدم والمؤسسة وحالة السجل. لا يثبت العدّ النشر أو نجاح الاختبارات. لا يشمل مهام الخلفية أو إصدار التراجع.',
     '',
-    '| المجموعة | الإجمالي | معالج مباشر | للمراجعة |',
+    'يتحقق [اختبار الحدود](./recycle-http.mjs) من رفض العمليات الخمس أدناه برمز 503. تظل الاستعادة الفردية مقيدة بصلاحية السجل الأصلي، ويُرفض الحذف الذي يتسبب في فقد سجلات مرتبطة. يستخدم [اختبار النسخ](./backup-http.mjs) بدائل محلية لعمليات التخزين والنسخ الخارجية.',
+    '',
+    '| المجموعة | الإجمالي | معالج مباشر | محظور |',
     '| --- | ---: | ---: | ---: |',
     ...Object.entries(summary).map(
       ([key, v]) => `| \`${key}\` | ${v.total} | ${v.matched} | ${v.unmatched} |`,
@@ -89,7 +100,7 @@ if (process.argv.includes('--markdown')) {
   ];
   const link = (r) => `[\`${r.handler}\`](../../${r.file}#L${r.line})`;
   for (const r of routes) {
-    rows.push(`| \`${r.verb} ${r.path}\` | ${link(r)} | ${r.ao ? link(map.get(r.key)) : 'للمراجعة'} |`);
+    rows.push(`| \`${r.verb} ${r.path}\` | ${link(r)} | ${r.ao ? link(map.get(r.key)) : r.reason} |`);
   }
   console.log(rows.join('\n'));
 } else

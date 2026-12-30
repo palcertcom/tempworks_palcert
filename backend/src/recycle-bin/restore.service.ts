@@ -21,7 +21,7 @@ import { platformOnlyDenied, resolveEffectivePermissions } from '../auth/tenant-
  * entity-specific gates below (tenant ownership, document policy, payroll
  * locks, unique-conflict handling) are unchanged; nothing is destroyed.
  */
-const RESTORE_ORIGINAL_PERMISSION: Readonly<Record<string, string>> = Object.freeze({
+export const RESTORE_ORIGINAL_PERMISSION: Readonly<Record<string, string>> = Object.freeze({
   APPLICANT: 'applicants:delete', EMPLOYEE: 'employees:delete', USER: 'users:delete',
   AGENCY: 'agencies:delete', DOCUMENT: 'documents:delete', FINANCIAL_RECORD: 'finance:delete',
   JOB_AD: 'job-ads:delete', REPORT: 'reports:delete', NOTIFICATION: 'notifications:delete',

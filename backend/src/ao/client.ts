@@ -9,6 +9,41 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'destroy-workshops'
+  | 'restore-workshops'
+  | 'destroy-maintenance_types'
+  | 'restore-maintenance_types'
+  | 'destroy-maintenance_records'
+  | 'restore-maintenance_records'
+  | 'destroy-vehicle_documents'
+  | 'restore-vehicle_documents'
+  | 'destroy-vehicles'
+  | 'restore-vehicles'
+  | 'destroy-roles'
+  | 'restore-roles'
+  | 'destroy-job_types'
+  | 'restore-job_types'
+  | 'destroy-document_types'
+  | 'restore-document_types'
+  | 'destroy-job_ads'
+  | 'restore-job_ads'
+  | 'restore-financial_record_attachments'
+  | 'destroy-financial_records'
+  | 'restore-financial_records'
+  | 'destroy-documents'
+  | 'restore-documents'
+  | 'destroy-agencies'
+  | 'restore-agencies'
+  | 'destroy-users'
+  | 'restore-users'
+  | 'destroy-notifications'
+  | 'restore-notifications'
+  | 'destroy-reports'
+  | 'restore-reports'
+  | 'destroy-applicants'
+  | 'restore-applicants'
+  | 'destroy-employees'
+  | 'restore-employees'
   | 'finish-storage-purge'
   | 'archive-log'
   | 'delete-legacy-lock'
@@ -92,6 +127,41 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'destroy-workshops': 'DELETE FROM workshops',
+      'restore-workshops': 'UPDATE workshops',
+      'destroy-maintenance_types': 'DELETE FROM maintenance_types',
+      'restore-maintenance_types': 'UPDATE maintenance_types',
+      'destroy-maintenance_records': 'DELETE FROM maintenance_records',
+      'restore-maintenance_records': 'UPDATE maintenance_records',
+      'destroy-vehicle_documents': 'DELETE FROM vehicle_documents',
+      'restore-vehicle_documents': 'UPDATE vehicle_documents',
+      'destroy-vehicles': 'DELETE FROM vehicles',
+      'restore-vehicles': 'UPDATE vehicles',
+      'destroy-roles': 'DELETE FROM roles',
+      'restore-roles': 'UPDATE roles',
+      'destroy-job_types': 'DELETE FROM job_types',
+      'restore-job_types': 'UPDATE job_types',
+      'destroy-document_types': 'DELETE FROM document_types',
+      'restore-document_types': 'UPDATE document_types',
+      'destroy-job_ads': 'DELETE FROM job_ads',
+      'restore-job_ads': 'UPDATE job_ads',
+      'restore-financial_record_attachments': 'UPDATE financial_record_attachments',
+      'destroy-financial_records': 'DELETE FROM financial_records',
+      'restore-financial_records': 'UPDATE financial_records',
+      'destroy-documents': 'DELETE FROM documents',
+      'restore-documents': 'UPDATE documents',
+      'destroy-agencies': 'DELETE FROM agencies',
+      'restore-agencies': 'UPDATE agencies',
+      'destroy-users': 'DELETE FROM users',
+      'restore-users': 'UPDATE users',
+      'destroy-notifications': 'DELETE FROM notifications',
+      'restore-notifications': 'UPDATE notifications',
+      'destroy-reports': 'DELETE FROM reports',
+      'restore-reports': 'UPDATE reports',
+      'destroy-applicants': 'DELETE FROM applicants',
+      'restore-applicants': 'UPDATE applicants',
+      'destroy-employees': 'DELETE FROM employees',
+      'restore-employees': 'UPDATE employees',
       'finish-storage-purge': 'DELETE FROM storage_purge_queue',
       'archive-log': 'UPDATE audit_logs',
       'delete-legacy-lock': 'DELETE FROM attendance_locked_periods',
