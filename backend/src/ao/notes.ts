@@ -42,6 +42,10 @@ export class AoNotes {
     return this.access.run(u, false, permission(kind, 'read'), async (tx) => {
       await owner(tx, kind, id, u.tenantId);
       const admin = (await noteAdminTenants(tx, u.id)).includes(u.tenantId);
+      const workflowOwner =
+        kind === 'EMPLOYEE'
+          ? Prisma.sql`EXISTS(SELECT 1 FROM applicants converted WHERE converted.id=a."candidateId" AND converted."convertedToEmployeeId"=${id} AND (converted."tenantId"=${u.tenantId} OR converted."tenantId" IS NULL))`
+          : Prisma.sql`a."candidateId"=${id}`;
       const privatePart =
         this.access.lease.kind === 'CRB'
           ? Prisma.empty
@@ -51,18 +55,13 @@ export class AoNotes {
       AND "deletedAt" IS NULL AND ("authorId"=${u.id} OR (${admin} AND visibility='AUTHOR_AND_TENANT_ADMINS'))
       AND ("sourceType"='PROFILE' OR EXISTS(SELECT 1 FROM candidate_stage_progress p
        JOIN candidate_workflow_assignments a ON p."assignmentId"=a.id
-       WHERE p.id="workflowProgressId" AND ${kind==='EMPLOYEE'
- ? Prisma.sql`EXISTS(SELECT 1 FROM applicants converted WHERE converted.id=a."candidateId" AND converted."convertedToEmployeeId"=${id} AND (converted."tenantId"=${u.tenantId} OR converted."tenantId" IS NULL))`
- : Prisma.sql`a."candidateId"=${id}`}
+       WHERE p.id="workflowProgressId" AND ${workflowOwner}
        AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}))`;
-      const historical =
-        kind === 'EMPLOYEE'
-          ? Prisma.empty
-          : Prisma.sql`
+      const historical = Prisma.sql`
       UNION ALL SELECT sn.id,sn.content,sn."authorId",sn."isPrivate",sn."createdAt",'WORKFLOW_STAGE','GENERAL','MEDIUM','OPEN'
       FROM candidate_stage_notes sn JOIN candidate_stage_progress p ON p.id=sn."progressId"
       JOIN candidate_workflow_assignments a ON a.id=p."assignmentId"
-      WHERE a."candidateId"=${id} AND sn."deletedAt" IS NULL AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}
+      WHERE ${workflowOwner} AND sn."deletedAt" IS NULL AND ${attributedToSql(stageNoteAttributionValues(), u.tenantId)}
       AND (sn."isPrivate"=false OR sn."authorId"=${u.id} OR ${admin})
       AND NOT EXISTS(SELECT 1 FROM profile_notes n WHERE n."sourceStageNoteId"=sn.id)`;
       // This read projection never exposes file handles or enables edits.

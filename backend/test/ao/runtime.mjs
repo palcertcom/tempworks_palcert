@@ -53,7 +53,7 @@ async function fixture(c, config) {
   };
   const ids = { A: randomUUID(), B: randomUUID(), contract: randomUUID() };
   const perms = [
-    'roles:create','roles:update','roles:delete','users:delete','tenants:manage-members','users:create', 'compliance:update',
+    'users:update','roles:create','roles:update','roles:delete','users:delete','tenants:manage-members','users:create', 'compliance:update',
     'job-ads:create',
     'job-ads:update',
     'job-ads:delete',
@@ -389,6 +389,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./requirements-http.mjs')).requirementWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./permit-http.mjs')).permitWrites(c, http, ids));
+      Object.assign(results.guardedWrites, await (await import('./directory-http.mjs')).directoryWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./recovery-http.mjs')).recoveryWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./role-http.mjs')).roleWrites(c,http));
       Object.assign(results.guardedWrites, await (await import('./tenant-http.mjs')).tenantWrites(c,http));

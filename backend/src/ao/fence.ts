@@ -924,3 +924,35 @@ export function recoveryCommands(tx: Tx, id: string, action: string, tokenId?: s
   };
   return client;
 }
+
+export function directoryCommand(
+  tx: Tx,
+  id: string,
+  actor: string,
+  tenant: string,
+  model: 'user' | 'tenantMembership' | 'activationToken',
+  op: 'create' | 'update',
+  data: any,
+) {
+  if (!rawScope.getStore() || !id || !actor || !tenant) reject();
+  if (model === 'user') {
+    if (
+      op === 'create'
+        ? data.id !== id || data.createdById !== actor
+        : ['id', 'createdById', 'userNumber', 'passwordHash'].some((k) => k in data)
+    )
+      reject();
+    if (data.refreshToken != null) reject();
+  } else if (
+    op !== 'create' ||
+    data.userId !== id ||
+    (model === 'tenantMembership' && (data.tenantId !== tenant || data.invitedBy !== actor))
+  )
+    reject();
+  if (Object.values(data).some((v) => v != null && typeof v === 'object' && !(v instanceof Date))) reject();
+  const args = op === 'create' ? { data } : { where: { id, deletedAt: null }, data };
+  return modelTicket.run(
+    { model: model[0].toUpperCase() + model.slice(1), op, args: structuredClone(args), used: false },
+    async () => await (tx as any)[model][op](args),
+  );
+}

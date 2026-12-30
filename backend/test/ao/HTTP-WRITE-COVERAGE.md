@@ -37,10 +37,10 @@
 | `settings` | 24 | 24 | 0 |
 | `tenants/:id/memberships` | 3 | 3 | 0 |
 | `tenants` | 6 | 6 | 0 |
-| `users` | 15 | 11 | 4 |
+| `users` | 15 | 15 | 0 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **237** | **30** |
+| **المجموع** | **267** | **241** | **26** |
 
 ## التفاصيل
 
@@ -273,14 +273,14 @@
 | `POST /tenants/:id/activate` | [`TenantsController.activate`](../../src/tenants/tenants.controller.ts#L81) | [`TenantRoutes.activate`](../../src/ao/tenant-routes.ts#L133) |
 | `POST /tenants/:id/restore` | [`TenantsController.restore`](../../src/tenants/tenants.controller.ts#L88) | [`TenantRoutes.restore`](../../src/ao/tenant-routes.ts#L144) |
 | `DELETE /tenants/:id` | [`TenantsController.remove`](../../src/tenants/tenants.controller.ts#L95) | [`TenantRoutes.drop`](../../src/ao/tenant-routes.ts#L138) |
-| `POST /users/bulk-import` | [`UsersController.bulkImport`](../../src/users/users.controller.ts#L44) | للمراجعة |
+| `POST /users/bulk-import` | [`UsersController.bulkImport`](../../src/users/users.controller.ts#L44) | [`DirectoryRoutes.bulk`](../../src/ao/directory-routes.ts#L196) |
 | `PATCH /users/profile` | [`UsersController.updateProfile`](../../src/users/users.controller.ts#L72) | [`R2WriteRoutes.account`](../../src/ao/write-routes.ts#L462) |
 | `PATCH /users/preferences` | [`UsersController.updatePreferences`](../../src/users/users.controller.ts#L79) | [`R2WriteRoutes.preferences`](../../src/ao/write-routes.ts#L468) |
 | `PATCH /users/me/profile` | [`UsersController.updateMeProfile`](../../src/users/users.controller.ts#L89) | [`R2WriteRoutes.account`](../../src/ao/write-routes.ts#L462) |
-| `POST /users` | [`UsersController.create`](../../src/users/users.controller.ts#L121) | للمراجعة |
-| `PATCH /users/:id` | [`UsersController.update`](../../src/users/users.controller.ts#L130) | للمراجعة |
+| `POST /users` | [`UsersController.create`](../../src/users/users.controller.ts#L121) | [`DirectoryRoutes.create`](../../src/ao/directory-routes.ts#L190) |
+| `PATCH /users/:id` | [`UsersController.update`](../../src/users/users.controller.ts#L130) | [`DirectoryRoutes.patch`](../../src/ao/directory-routes.ts#L311) |
 | `PUT /users/:id/platform-admin-level` | [`UsersController.setPlatformAdminLevel`](../../src/users/users.controller.ts#L146) | [`RoleRoutes.level`](../../src/ao/role-routes.ts#L222) |
-| `DELETE /users/:id` | [`UsersController.remove`](../../src/users/users.controller.ts#L156) | للمراجعة |
+| `DELETE /users/:id` | [`UsersController.remove`](../../src/users/users.controller.ts#L156) | [`DirectoryRoutes.delete`](../../src/ao/directory-routes.ts#L317) |
 | `POST /users/me/photo` | [`UsersController.uploadOwnPhoto`](../../src/users/users.controller.ts#L181) | [`AccountRoutes.own`](../../src/ao/account-routes.ts#L216) |
 | `POST /users/:id/photo` | [`UsersController.uploadPhoto`](../../src/users/users.controller.ts#L198) | [`AccountRoutes.other`](../../src/ao/account-routes.ts#L222) |
 | `POST /users/:id/unlock` | [`UsersController.unlockUser`](../../src/users/users.controller.ts#L218) | [`AccountRoutes.unlock`](../../src/ao/account-routes.ts#L229) |
