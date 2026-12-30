@@ -118,6 +118,7 @@ export function settingCommand(
       !(
         key === 'notifications.expiryReminderDays' ||
         key === 'contracts.documentTypeIds' ||
+        key === 'system.documentDigestSchedule' ||
         globalSetting(key) ||
         systemKey(key) ||
         /^vehicle\.[a-zA-Z]+$/.test(key)

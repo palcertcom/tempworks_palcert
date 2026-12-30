@@ -1,3 +1,4 @@
+import { BroadcastRoutes } from './broadcast-routes';
 import { DirectoryRoutes } from './directory-routes';
 import { RoleRoutes } from './role-routes';
 import { TenantRoutes } from './tenant-routes';
@@ -91,7 +92,7 @@ export async function prepareR2(
   const root: DynamicModule = {
     module: IsolatedR2,
     imports: [AppModule],
-    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes],
+    controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes],
     exports: [AO_LAB_READER],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
@@ -136,7 +137,7 @@ export async function prepareR2(
     app.useGlobalFilters(new I18nExceptionFilter());
     app.useGlobalInterceptors(new ConfidentialLocatorInterceptor());
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes]);
+    const qualified = new Set([...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes]);
     app.useGlobalGuards({
       canActivate(context) {
         const req = context.switchToHttp().getRequest<Request>();
@@ -160,6 +161,8 @@ export async function prepareR2(
         // Preflight continues only to the CORS policy. The controller guard
         // still denies unqualified operations independently of this check.
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        !(req.method==='POST' && /^\/api\/v1\/notifications\/admin\/(?:document-digest\/send-(?:me|all)|maintenance|audit-alert|bulk-job-result|version-updated)$/.test(req.path)) &&
+        !(req.method==='PUT' && /^\/api\/v1\/notifications\/admin\/(?:document-digest\/schedule|role-defaults\/[^/]+)$/.test(req.path)) &&
         !(req.method==='POST' && /^\/api\/v1\/users(?:\/bulk-import)?$/.test(req.path)) &&
         !(['DELETE','PATCH'].includes(req.method) && /^\/api\/v1\/users\/[^/]+$/.test(req.path)) &&
         !(req.method==='POST' && /^\/api\/v1\/auth\/(?:activate|reset-password|forgot-password|(?:admin\/reset-password|resend-activation)\/[^/]+)$/.test(req.path)) &&

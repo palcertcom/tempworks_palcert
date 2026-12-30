@@ -53,7 +53,7 @@ function scan(path, out) {
 }
 for (const f of readdirSync('src', { recursive: true }).sort())
   if (f.endsWith('.controller.ts') && !f.startsWith('ao/')) scan('src/' + f, conventional);
-for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'operations-routes', 'settings-routes', 'requirement-routes', 'fleet-routes', 'report-routes', 'history-routes', 'contract-routes', 'document-routes', 'money-routes', 'staff-routes', 'permit-routes', 'agency-routes', 'pipeline-routes', 'move-routes', 'applicant-routes', 'conversion-routes', 'draft-routes', 'account-routes', 'tenant-routes', 'role-routes', 'directory-routes', 'company-routes'])
+for (const f of ['application', 'attendance', 'workflow', 'write-routes', 'inbox-routes', 'calendar-routes', 'operations-routes', 'settings-routes', 'requirement-routes', 'fleet-routes', 'report-routes', 'history-routes', 'contract-routes', 'document-routes', 'money-routes', 'staff-routes', 'permit-routes', 'agency-routes', 'pipeline-routes', 'move-routes', 'applicant-routes', 'conversion-routes', 'draft-routes', 'account-routes', 'tenant-routes', 'role-routes', 'directory-routes', 'broadcast-routes', 'company-routes'])
   scan('src/ao/' + f + '.ts', qualified);
 const map = new Map(qualified.map((item) => [item.key, item]));
 assert.equal(map.size, qualified.length);

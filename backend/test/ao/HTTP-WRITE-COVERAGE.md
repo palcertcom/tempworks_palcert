@@ -26,7 +26,7 @@
 | `finance` | 10 | 10 | 0 |
 | `job-ads` | 3 | 3 | 0 |
 | `logs` | 2 | 0 | 2 |
-| `notifications/admin` | 8 | 0 | 8 |
+| `notifications/admin` | 8 | 8 | 0 |
 | `notifications` | 10 | 10 | 0 |
 | `workflows` | 25 | 23 | 2 |
 | `profile-notes` | 9 | 9 | 0 |
@@ -40,7 +40,7 @@
 | `users` | 15 | 15 | 0 |
 | `vehicles` | 19 | 19 | 0 |
 | `workflow` | 6 | 6 | 0 |
-| **المجموع** | **267** | **241** | **26** |
+| **المجموع** | **267** | **249** | **18** |
 
 ## التفاصيل
 
@@ -171,14 +171,14 @@
 | `DELETE /job-ads/:id` | [`JobAdsController.remove`](../../src/job-ads/job-ads.controller.ts#L144) | [`RequirementRoutes.deleteJobAd`](../../src/ao/requirement-routes.ts#L308) |
 | `DELETE /logs` | [`LogsController.clearLogs`](../../src/logs/logs.controller.ts#L59) | للمراجعة |
 | `DELETE /logs/:id` | [`LogsController.deleteOne`](../../src/logs/logs.controller.ts#L78) | للمراجعة |
-| `POST /notifications/admin/document-digest/send-me` | [`NotificationsAdminController.digestSendMe`](../../src/notifications/notifications-admin.controller.ts#L74) | للمراجعة |
-| `POST /notifications/admin/document-digest/send-all` | [`NotificationsAdminController.digestSendAll`](../../src/notifications/notifications-admin.controller.ts#L88) | للمراجعة |
-| `PUT /notifications/admin/document-digest/schedule` | [`NotificationsAdminController.setDigestSchedule`](../../src/notifications/notifications-admin.controller.ts#L123) | للمراجعة |
-| `PUT /notifications/admin/role-defaults/:roleId` | [`NotificationsAdminController.setRoleDefaults`](../../src/notifications/notifications-admin.controller.ts#L172) | للمراجعة |
-| `POST /notifications/admin/maintenance` | [`NotificationsAdminController.announceMaintenance`](../../src/notifications/notifications-admin.controller.ts#L178) | للمراجعة |
-| `POST /notifications/admin/audit-alert` | [`NotificationsAdminController.announceAuditAlert`](../../src/notifications/notifications-admin.controller.ts#L216) | للمراجعة |
-| `POST /notifications/admin/bulk-job-result` | [`NotificationsAdminController.announceBulkJobResult`](../../src/notifications/notifications-admin.controller.ts#L250) | للمراجعة |
-| `POST /notifications/admin/version-updated` | [`NotificationsAdminController.announceVersionUpdate`](../../src/notifications/notifications-admin.controller.ts#L293) | للمراجعة |
+| `POST /notifications/admin/document-digest/send-me` | [`NotificationsAdminController.digestSendMe`](../../src/notifications/notifications-admin.controller.ts#L74) | [`BroadcastRoutes.mine`](../../src/ao/broadcast-routes.ts#L205) |
+| `POST /notifications/admin/document-digest/send-all` | [`NotificationsAdminController.digestSendAll`](../../src/notifications/notifications-admin.controller.ts#L88) | [`BroadcastRoutes.all`](../../src/ao/broadcast-routes.ts#L213) |
+| `PUT /notifications/admin/document-digest/schedule` | [`NotificationsAdminController.setDigestSchedule`](../../src/notifications/notifications-admin.controller.ts#L123) | [`BroadcastRoutes.schedule`](../../src/ao/broadcast-routes.ts#L130) |
+| `PUT /notifications/admin/role-defaults/:roleId` | [`NotificationsAdminController.setRoleDefaults`](../../src/notifications/notifications-admin.controller.ts#L172) | [`BroadcastRoutes.defaults`](../../src/ao/broadcast-routes.ts#L114) |
+| `POST /notifications/admin/maintenance` | [`NotificationsAdminController.announceMaintenance`](../../src/notifications/notifications-admin.controller.ts#L178) | [`BroadcastRoutes.maintenance`](../../src/ao/broadcast-routes.ts#L189) |
+| `POST /notifications/admin/audit-alert` | [`NotificationsAdminController.announceAuditAlert`](../../src/notifications/notifications-admin.controller.ts#L216) | [`BroadcastRoutes.alert`](../../src/ao/broadcast-routes.ts#L193) |
+| `POST /notifications/admin/bulk-job-result` | [`NotificationsAdminController.announceBulkJobResult`](../../src/notifications/notifications-admin.controller.ts#L250) | [`BroadcastRoutes.bulk`](../../src/ao/broadcast-routes.ts#L197) |
+| `POST /notifications/admin/version-updated` | [`NotificationsAdminController.announceVersionUpdate`](../../src/notifications/notifications-admin.controller.ts#L293) | [`BroadcastRoutes.version`](../../src/ao/broadcast-routes.ts#L201) |
 | `PATCH /notifications/:notificationId/read` | [`NotificationsController.markAsRead`](../../src/notifications/notifications.controller.ts#L95) | [`InboxRoutes.read`](../../src/ao/inbox-routes.ts#L162) |
 | `PATCH /notifications/:notificationId/unread` | [`NotificationsController.markAsUnread`](../../src/notifications/notifications.controller.ts#L100) | [`InboxRoutes.unread`](../../src/ao/inbox-routes.ts#L166) |
 | `PATCH /notifications/read-all` | [`NotificationsController.markAllAsRead`](../../src/notifications/notifications.controller.ts#L108) | [`InboxRoutes.all`](../../src/ao/inbox-routes.ts#L174) |

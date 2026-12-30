@@ -9,6 +9,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Only the command implementation, inside its locked transaction, may use
 // the corresponding UPDATE. The general AO allowlist stays unchanged.
 type NamedWrite =
+  | 'release-digest'
+  | 'lock-digest'
+  | 'role-defaults'
+  | 'announce'
   | 'new-user-number'
   | 'expire-reset'
   | 'expire-activation'
@@ -84,6 +88,10 @@ class AuthorizedCommands extends Set<string> {
     const permit = ticket.getStore();
     if (!permit) return super.has(command);
     const expected: Record<NamedWrite, string> = {
+      'release-digest': 'DELETE FROM system_settings',
+      'lock-digest': 'INSERT INTO system_settings',
+      'role-defaults': 'UPDATE roles',
+      'announce': 'INSERT INTO notifications',
       'new-user-number': 'INSERT INTO user_number_sequences',
       'expire-reset': 'UPDATE password_reset_tokens',
       'expire-activation': 'UPDATE activation_tokens',
