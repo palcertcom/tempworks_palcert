@@ -8,11 +8,21 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
-import { tenantsApi, usersApi, rolesApi, getCurrentUser, type TenantRecord } from '../../services/api';
+import { tenantsApi, usersApi, rolesApi, getCurrentUser, type AuthUser, type TenantRecord } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { formatDate, formatDateTime } from '../../../i18n/formatters';
+
+// Mirror the server's capability checks for the UI. A validated home
+// session may predate membership rows. Never select the home tenant here.
+export function canManageTenantMembers(me: AuthUser | null, id?: string): boolean {
+  if (!id || me?.role !== 'System Admin' || !me.permissions?.includes('tenants:manage-members')) return false;
+  if (me.platformAdmin?.level === 'SUPER') return true;
+  if (me.activeTenantId !== id) return false;
+  const membership = me.memberships?.find(m => m.tenantId === id);
+  return membership ? membership.status === 'ACTIVE' : me.primaryTenantId === id;
+}
 
 // Phase 3.15 — Tenant Details page.
 // @tenant-reviewed: phase315-tenant-management-module
@@ -23,17 +33,7 @@ export function TenantDetails() {
   const level = me?.platformAdmin?.level ?? 'NONE';
   const isSuper = level === 'SUPER';
   const canWrite = level === 'SUPER' || level === 'OPERATOR';
-  // Phase 7A-RBAC (D-01): membership administration needs the System Admin
-  // role AND the tenants:manage-members permission (as listed by /auth/me for
-  // the selected tenant), and either this tenant selected with an ACTIVE
-  // membership, or platform level SUPER. The server re-checks all of it.
-  const holdsMembersCapability =
-    me?.role === 'System Admin' && (me?.permissions ?? []).includes('tenants:manage-members');
-  const isSystemAdminOfThis =
-    holdsMembersCapability &&
-    (me as any)?.activeTenantId === id &&
-    !!me?.memberships?.some((m) => m.tenantId === id && m.status === 'ACTIVE');
-  const canManageMembers = (isSuper && holdsMembersCapability) || isSystemAdminOfThis;
+  const canManageMembers = canManageTenantMembers(me, id);
 
   const [tenant, setTenant] = useState<TenantRecord | null>(null);
   const [stats, setStats] = useState<Record<string, any> | null>(null);
@@ -152,7 +152,7 @@ export function TenantDetails() {
         </TabsContent>
 
         <TabsContent value="members">
-          <MembersTab tenantId={tenant.id} canManage={canManageMembers} />
+          <MembersTab key={tenant.id} tenantId={tenant.id} canManage={canManageMembers} />
         </TabsContent>
 
         <TabsContent value="stats">
@@ -240,19 +240,31 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
     } catch (err) { toast.error(apiError(err)); }
   };
 
-  const load = () => {
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const load = () => setAttempt(n => n + 1);
+  useEffect(() => {
+    let current = true;
     setLoading(true);
+    setError('');
+    setRows([]);
+    setSearch('');
+    setCandidates([]);
+    if (!canManage) {
+      setLoading(false);
+      return;
+    }
     tenantsApi.listMemberships(tenantId)
-      .then((data) => setRows(data))
-      .catch((err) => toast.error(apiError(err)))
-      .finally(() => setLoading(false));
-  };
-  useEffect(load, [tenantId]);
+      .then((data) => { if (current) setRows(data); })
+      .catch((err) => { if (current) setError(apiError(err)); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [tenantId, canManage, attempt]);
 
   // Lazy user search — only fires when the input is non-empty.
   useEffect(() => {
     const q = search.trim();
-    if (q.length < 2) { setCandidates([]); return; }
+    if (!canManage || loading || error || q.length < 2) { setCandidates([]); return; }
     let cancelled = false;
     const handle = setTimeout(() => {
       usersApi.list?.({ search: q, page: 1, limit: 10 })
@@ -260,7 +272,7 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
         .catch(() => { if (!cancelled) setCandidates([]); });
     }, 250);
     return () => { cancelled = true; clearTimeout(handle); };
-  }, [search]);
+  }, [search, canManage, loading, error]);
 
   const memberUserIds = new Set(
     rows.filter(r => r.status === 'ACTIVE').map(r => r.userId),
@@ -291,6 +303,17 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
       load();
     } catch (err) { toast.error(apiError(err)); }
   };
+
+  if (!canManage || error) return (
+    <Card>
+      <CardContent className="py-6 space-y-3">
+        <h3 className="font-medium">{t('tenants.members.title', { defaultValue: 'Tenant Members' })}</h3>
+        <p role="alert">{!canManage ? t('errors:generic.FORBIDDEN') : error}</p>
+        {canManage && <Button variant="outline" onClick={load}>{t('errors:banner.retry')}</Button>}
+      </CardContent>
+    </Card>
+  );
+  if (loading) return <div role="status" className="p-6">{t('tenants.list.loading')}</div>;
 
   return (
     <Card>
@@ -358,13 +381,10 @@ export function MembersTab({ tenantId, canManage }: { tenantId: string; canManag
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading && (
-              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.list.loading')}</TableCell></TableRow>
-            )}
-            {!loading && rows.length === 0 && (
+            {rows.length === 0 && (
               <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">{t('tenants.members.empty', { defaultValue: 'No members yet.' })}</TableCell></TableRow>
             )}
-            {!loading && rows.map((r) => {
+            {rows.map((r) => {
               const targetIsSuper = r.platformAdminLevel === 'SUPER';
               const isSelf = r.userId === viewerId;
               const canRevokeRow  = canManage && !isSelf && r.status === 'ACTIVE' && (!targetIsSuper || viewerIsSuper);
