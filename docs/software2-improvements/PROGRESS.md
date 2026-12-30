@@ -644,3 +644,7 @@ Phase 2C accepted at `fb13d62` for engineering purposes. [110](110-DEPENDENCY-MA
 ### 2026-12-20 · Verification of review findings REV-01 … REV-07
 
 [112](112-VERIFICATION-REV-01-07.md) adds tests and documentation only, for REV-02, REV-04, REV-05, REV-06 and REV-07. REV-01 evidence is recorded in the verification report, not in the repository. REV-03 and the policy decisions (js-yaml override, error-code rename, request cancellation) stay open. No application, configuration, dependency, lock file, schema, migration or CI change. `TENANT_SAFE_REPORTS_ENABLED` stays off. Operational HOLD continues.
+
+### 2026-12-30 · Staff access and password recovery
+
+[121](121-STAFF-ACCESS-RECOVERY.md) records the policy (SP-1 … SP-4), six reproduced defects (H-1 … H-6) with failing-first tests and minimal fixes on `claude/kind-sagan-eq13k0` over PR 49: a restricted session for expired passwords, recovery with any active membership, checked and recorded provider acceptance, mail logs without personal data, a recovery answer that does not wait for the provider, and reset mail in the account language. No schema or data change. Not merged, not deployed.
