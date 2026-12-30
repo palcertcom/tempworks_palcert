@@ -229,6 +229,15 @@ export async function documentWrites(c, http, ids, live, tokens) {
     );
     const grant = await http('admin', 'POST', permissions, 201, { canView: false });
     assert.equal(grant.canView, false);
+    // Keep the subsequent inbox and rollback fixtures independent of these real side effects.
+    const documents = [expired.id, originalDoc.id, fresh.id, proof.id];
+    const bells = await c.query(
+      `DELETE FROM notifications WHERE params->>'documentId'=ANY($1::text[])
+       RETURNING "tenantId","userId","eventType"`, [documents],
+    );
+    assert.ok(bells.rowCount && bells.rows.every(r => r.tenantId === 'A' && r.userId !== 'other'));
+    await c.query('DELETE FROM notification_email_deferrals WHERE "documentId"=ANY($1::text[])', [documents]);
+    await c.query('DELETE FROM notification_email_outbox WHERE "documentId"=ANY($1::text[])', [documents]);
     return { documentRoutes: 10 };
   } finally {
     storage.uploadFile = original;

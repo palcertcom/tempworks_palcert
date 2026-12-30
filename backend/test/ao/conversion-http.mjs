@@ -62,5 +62,12 @@ export async function conversionWrites(c, http, ids) {
     SELECT "tenantId","userId" FROM notification_email_deferrals
     WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED'`, [employee.id]);
   assert.ok(rows.length > 0 && rows.every(r => r.tenantId === 'A' && r.userId !== 'other'));
+  const bells = await c.query(
+    `DELETE FROM notifications WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED'
+     RETURNING "tenantId","userId"`, [employee.id],
+  );
+  assert.ok(bells.rowCount && bells.rows.every(r => r.tenantId === 'A' && r.userId !== 'other'));
+  await c.query(`DELETE FROM notification_email_deferrals WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED'`, [employee.id]);
+  await c.query(`DELETE FROM notification_email_outbox WHERE "relatedEntityId"=$1 AND "eventType"='EMPLOYEE_ONBOARDED'`, [employee.id]);
   return { conversionRoutes: 2 };
 }
