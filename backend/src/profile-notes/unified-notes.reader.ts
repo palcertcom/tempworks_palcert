@@ -26,6 +26,7 @@
 import { Prisma } from '@prisma/client';
 import { mayModifyNote } from './note-access.policy';
 import { attributedToSql, authoritativeSql, profileNoteAttributionValues, stageNoteAttributionValues } from './note-attribution';
+import { isAoProjection } from '../ao/legacy-fields';
 
 export interface NoteReaderPrincipal {
   /** The caller's user id (privacy). */
@@ -89,15 +90,43 @@ export async function readCandidateNotes(
   const lim = limit === null ? Prisma.empty : Prisma.sql`WHERE x."rn" <= ${limit}`;
   const key = byCandidate ? Prisma.sql`n."candidateId"` : Prisma.sql`n."progressId"`;
 
+  // The AO production schema has no profile_notes."isPrivate": every row
+  // there is public, and private notes live in the additive table
+  // private_profile_notes (author, or tenant note administrators when the
+  // visibility allows it). The ordinary schema keeps its column.
+  const ao = isAoProjection(db);
+  const pnPrivate = ao ? Prisma.sql`false AS "isPrivate"` : Prisma.sql`pn."isPrivate"`;
+  const pnVisible = ao
+    ? Prisma.empty
+    : Prisma.sql`AND (pn."isPrivate" = false OR pn."createdById" = ${caller} OR pn."tenantId" = ANY(${admin}::text[]))`;
+  const ppScope = byCandidate
+    ? Prisma.sql`pp."ownerType" IN ('APPLICANT', 'CANDIDATE') AND pp."ownerId" = ANY(${ids}::text[])`
+    : Prisma.sql`pp."ownerType" IN ('APPLICANT', 'CANDIDATE') AND pp."workflowProgressId" = ANY(${ids}::text[])`;
+  const ppKinds = who.includeProfileNotes ? Prisma.empty : Prisma.sql`AND pp."sourceType" = 'WORKFLOW_STAGE'`;
+  const ppTenant = tenant === null ? Prisma.empty : Prisma.sql`AND pp."tenantId" = ${tenant}`;
+  const privateNotes = ao
+    ? Prisma.sql`
+      UNION ALL
+      SELECT pp."id", pp."ownerId", pp."workflowProgressId", pp."workflowStageId", pp."workflowStageName",
+             pp."text", true, pp."authorId", pp."createdAt", pp."updatedAt", pp."sourceType", false, pp."tenantId"
+        FROM "private_profile_notes" pp
+       WHERE pp."deletedAt" IS NULL AND ${ppScope} ${ppKinds} ${ppTenant}
+         AND (pp."authorId" = ${caller}
+              OR (pp."visibility" = 'AUTHOR_AND_TENANT_ADMINS' AND pp."tenantId" = ANY(${admin}::text[])))`
+    : Prisma.empty;
+  const privateCarried = ao
+    ? Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "private_profile_notes" c WHERE c."sourceStageNoteId" = sn."id")`
+    : Prisma.empty;
+
   const rows: any[] = await db.$queryRaw(Prisma.sql`
     WITH notes AS (
       SELECT pn."id", pn."ownerId" AS "candidateId", pn."workflowProgressId" AS "progressId",
              pn."workflowStageId" AS "stageId", pn."workflowStageName" AS "stageName",
-             pn."text" AS "content", pn."isPrivate", pn."createdById" AS "authorId",
-             pn."createdAt", pn."updatedAt", pn."sourceType", false AS "legacy", pn."tenantId"
+             pn."text" AS "content", ${pnPrivate}, pn."createdById" AS "authorId",
+             pn."createdAt", pn."updatedAt", coalesce(pn."sourceType"::text, 'PROFILE') AS "sourceType", false AS "legacy", pn."tenantId"
         FROM "profile_notes" pn
-       WHERE pn."deletedAt" IS NULL AND ${pnScope} ${kinds} ${pnTenant}
-         AND (pn."isPrivate" = false OR pn."createdById" = ${caller} OR pn."tenantId" = ANY(${admin}::text[]))
+       WHERE pn."deletedAt" IS NULL AND ${pnScope} ${kinds} ${pnTenant} ${pnVisible}
+      ${privateNotes}
       UNION ALL
       SELECT sn."id", a."candidateId", sn."progressId", p."stageId", s."name",
              sn."content", sn."isPrivate", sn."authorId",
@@ -110,7 +139,7 @@ export async function readCandidateNotes(
         LEFT JOIN "agencies" ag ON ag."id" = ap."agencyId"
         LEFT JOIN "workflow_stages" s ON s."id" = p."stageId"
        WHERE sn."deletedAt" IS NULL AND ${snScope} ${snTenant}
-         AND NOT EXISTS (SELECT 1 FROM "profile_notes" c WHERE c."sourceStageNoteId" = sn."id")
+         AND NOT EXISTS (SELECT 1 FROM "profile_notes" c WHERE c."sourceStageNoteId" = sn."id") ${privateCarried}
          AND (sn."isPrivate" = false OR sn."authorId" = ${caller}
               OR ${authoritativeSql(snAttr)} = ANY(${admin}::text[]))
     )

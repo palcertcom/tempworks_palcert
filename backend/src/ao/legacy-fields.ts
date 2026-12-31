@@ -2,7 +2,10 @@
 // Private content and termination links have their own authorized writers.
 import { ServiceUnavailableException } from '@nestjs/common';
 const projected = new WeakSet<object>();
-export const isAoProjection = (db: object) => projected.has(db);
+// A client that delegates per call to a projected client (the test fixture's
+// rollback reader does) answers this key with true from that client.
+const PROJECTED = Symbol.for('tempworks.ao.projected-fields');
+export const isAoProjection = (db: object) => projected.has(db) || (db as any)?.[PROJECTED] === true;
 function refuse(): never {
   throw new ServiceUnavailableException('AO_SIDE_TABLE_REQUIRED');
 }
@@ -96,6 +99,7 @@ export function projectFields(db: any) {
       get(_, key) {
         if (key === 'employmentContract') return contract;
         if (key === 'profileNote') return notes;
+        if (key === PROJECTED) return true;
         const fn = db[key];
         return typeof fn === 'function' ? fn.bind(db) : fn;
       },

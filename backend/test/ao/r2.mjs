@@ -44,7 +44,8 @@ export async function runR2(
       }
       evidence.client = { ...info, reads };
       const { prepareR2 } = load('ao/r2-application');
-      const integrated = await prepareR2(c, lease, reader, writer, conf);
+      // As release.ts does: the legacy application reads through the AO field projection.
+      const integrated = await prepareR2(c, lease, load('ao/legacy-fields').projectFields(reader), writer, conf);
       app = integrated.app;
       evidence.controllers = integrated.controllers;
       evidence.suspended = integrated.suspended;
