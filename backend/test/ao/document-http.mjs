@@ -26,10 +26,25 @@ export async function documentWrites(c, http, ids, live, tokens) {
   const original = storage.uploadFile,
     read = storage.readStoredFile,
     uploads = [];
+  const { documentDownloadName } = require('../../dist/src/documents/document-download-name');
+  const storedId = randomUUID();
+  const fallbackId = randomUUID();
+  const filename = (fileUrl, mimeType, data = []) =>
+    documentDownloadName({ id: fallbackId, fileUrl, mimeType }, Buffer.from(data));
   const bytes = Buffer.from('%PDF-1.4\n%%EOF');
+  // November's browser-selected filename survives the protected route.
+  assert.equal(filename(`https://storage.invalid/docs/${storedId}.pdf?x=other.exe#fragment`, null, bytes), storedId + '.pdf');
+  assert.equal(filename(`/uploads/${storedId}.jpeg`, 'image/jpeg', [255, 216, 255, 0]), storedId + '.jpeg');
+  assert.equal(filename(`docs/${storedId}.docx`, null, [80, 75, 3, 4]), storedId + '.docx');
+  assert.equal(filename('docs/private.pdf', null), fallbackId + '.pdf');
+  assert.equal(filename('docs/secret?name=other.exe', 'image/png'), fallbackId + '.png');
+  assert.equal(filename('docs/contract.doc', 'application/msword', bytes), fallbackId + '.pdf');
+  assert.equal(filename('docs/contract', null, bytes), fallbackId + '.pdf');
+  assert.equal(filename('docs/secret.html', 'text/html'), fallbackId + '.bin');
+  assert.equal(filename('docs/secret', null, [80, 75, 3, 4]), fallbackId + '.bin');
   storage.uploadFile = async (buffer, options) => {
     uploads.push(options.keyPrefix);
-    return { url: options.keyPrefix + '/private.pdf' };
+    return { url: options.keyPrefix + '/' + storedId + '.pdf' };
   };
   let reads = 0;
   storage.readStoredFile = async () => { reads++; return bytes; };
@@ -47,7 +62,7 @@ export async function documentWrites(c, http, ids, live, tokens) {
     });
     const result = await res.json();
     assert.equal(res.status, status, route + JSON.stringify(result).slice(0, 160));
-    assert.ok(!JSON.stringify(result).includes('private.pdf'));
+    assert.ok(!JSON.stringify(result).includes(storedId));
     return result;
   };
   await c.query(
@@ -62,7 +77,7 @@ export async function documentWrites(c, http, ids, live, tokens) {
       [type],
     );
     await c.query(`INSERT INTO roles(id,name,"updatedAt") VALUES ($1,'Doc example role',now())`, [role]);
-    const data = { name: 'Document', entityType: 'EMPLOYEE', entityId: ids.A, documentTypeId: type };
+    const data = { name: 'Employment Contract', entityType: 'EMPLOYEE', entityId: ids.A, documentTypeId: type };
     await post('other', '/upload', 404, data);
     await post('reader', '/upload', 403, data);
     await post('alice', '/upload', 400, data, 'text');
@@ -86,7 +101,9 @@ export async function documentWrites(c, http, ids, live, tokens) {
       assert.equal(res.status, status, 'document file for ' + who);
       assert.equal(reads - before, status === 200 ? 1 : 0);
       if (status !== 200) {
-        assert.doesNotMatch(await res.text(), /private\.pdf|%PDF/);
+        const error = await res.text();
+        assert.ok(!error.includes(storedId));
+        assert.doesNotMatch(error, /private\.pdf|%PDF/);
         return;
       }
       assert.match(res.headers.get('cache-control'), /private, no-store/);
@@ -94,7 +111,9 @@ export async function documentWrites(c, http, ids, live, tokens) {
       assert.match(res.headers.get('content-type'), /^application\/pdf/);
       const disposition = res.headers.get('content-disposition');
       assert.match(disposition, attachment ? /^attachment;/ : /^inline;/);
-      assert.doesNotMatch(disposition, /private\.pdf/);
+      assert.doesNotMatch(disposition, /private\.pdf|uploads|documents\//);
+      assert.ok(disposition.includes('filename="' + storedId + '.pdf"'));
+      assert.ok(disposition.endsWith("filename*=UTF-8''" + storedId + '.pdf'));
       assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
     };
     await file('alice', 200);
