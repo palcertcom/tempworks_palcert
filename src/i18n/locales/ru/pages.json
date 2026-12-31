@@ -2608,6 +2608,8 @@
       "totalDocuments_many": "всего {{count}} документов",
       "totalDocuments_other": "всего {{count}} документов",
       "downloading": "Подготовка…",
+      "archivePartial": "Добавлено документов {{included}} из {{total}}. Остальные недоступны.",
+      "archiveNext": "Скачать следующий ZIP (осталось {{remaining}})",
       "downloadSelected": "Скачать выбранные",
       "downloadAll": "Скачать все",
       "downloadFailed": "Не удалось скачать",

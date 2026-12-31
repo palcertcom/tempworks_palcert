@@ -2100,8 +2100,6 @@ export class DocumentsService {
     return { message: 'Document deleted' };
   }
 
-  // ── Bulk download as ZIP ───────────────────────────────────────────────────
-
   // ── Phase 1.1-C (REV-031): bulk ZIP resource limits ─────────────────────
   //
   // The archive is built in memory, so every
@@ -2149,7 +2147,7 @@ export class DocumentsService {
     return new HttpException({ statusCode: status, code, message, ...(params ? { params } : {}) }, status);
   }
 
-  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal): Promise<Buffer> {
+  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal, onCount?: (count: number) => void): Promise<Buffer> {
     const limits = DocumentsService.bulkLimits();
     const unique = [...new Set(ids)];
     if (unique.length > limits.maxFiles) {
@@ -2245,9 +2243,10 @@ export class DocumentsService {
         }
         const entityFolder = nameMap[doc.entityId] || 'Unknown';
         const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents') || 'Documents';
-        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(locator || '');
-        const ext          = extMatch ? `.${extMatch[1]}` : '';
-        const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
+        const fileName     = documentDownloadName({ id: doc.id, fileUrl: locator, mimeType: doc.mimeType }, content);
+        const ext          = fileName.slice(fileName.lastIndexOf('.'));
+        const title        = doc.name.toLowerCase().endsWith(ext) ? doc.name.slice(0, -ext.length) : doc.name;
+        const baseName     = this.sanitize(doc.docId || title) || 'document';
         let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
         if (usedPaths.has(entryPath)) {
           let counter = 2;
@@ -2261,6 +2260,7 @@ export class DocumentsService {
       // Keep the concurrency slot until compression finishes or fails.
       const archive = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
       checkpoint();
+      onCount?.(usedPaths.size);
       return archive;
     } finally {
       DocumentsService.bulkActive--;

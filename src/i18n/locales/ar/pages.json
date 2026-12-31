@@ -2642,6 +2642,8 @@
       "totalDocuments_many": "إجمالي {{count}} مستندًا",
       "totalDocuments_other": "إجمالي {{count}} مستند",
       "downloading": "جاري التحضير…",
+      "archivePartial": "أُضيفت {{included}} من أصل {{total}} وثيقة إلى الأرشيف. تعذّر تضمين الباقي.",
+      "archiveNext": "تنزيل الجزء التالي من ZIP (المتبقي {{remaining}})",
       "downloadSelected": "تنزيل المحدد",
       "downloadAll": "تنزيل الكل",
       "downloadFailed": "فشل التنزيل",

@@ -118,6 +118,32 @@ export async function documentWrites(c, http, ids, live, tokens) {
     };
     await file('alice', 200);
     await file('other', 404);
+    const archive = async (who, list, expected) => {
+      const before = reads;
+      const res = await fetch(live.origin + '/api/v1/documents/bulk-download', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tokens[who], 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: list }),
+      });
+      assert.equal(res.status, expected ? 200 : 404);
+      assert.equal(reads - before, expected);
+      if (!expected) {
+        assert.ok(!(await res.text()).includes(storedId));
+        return;
+      }
+      assert.match(res.headers.get('cache-control'), /private, no-store/);
+      assert.match(res.headers.get('content-type'), /^application\/zip/);
+      assert.ok(res.headers.get('content-disposition').endsWith('; count=' + expected));
+      const zip = await require('jszip').loadAsync(await res.arrayBuffer(), { checkCRC32: true });
+      const entries = Object.values(zip.files).filter(e => !e.dir);
+      assert.equal(entries.length, expected);
+      for (const entry of entries) {
+        assert.match(entry.name, /^[^/]+\/Doc_example\/[^/]+\.pdf$/);
+        assert.deepEqual(await entry.async('nodebuffer'), bytes);
+      }
+    };
+    await archive('alice', [originalDoc.id, originalDoc.id, randomUUID()], 1);
+    await archive('other', [originalDoc.id], 0);
     // A platform SUPER can read both tenants. A role name alone must not
     // keep that access after revocation, even with the same session token.
     await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('doc-super','admin','SUPER')`);
@@ -127,8 +153,24 @@ export async function documentWrites(c, http, ids, live, tokens) {
       await file('admin', 200);
       await file('admin', 200, true);
       await file('alice', 404, true);
+      await archive('admin', [originalDoc.id, randomUUID()], 1);
+      await archive('alice', [originalDoc.id], 0);
+      // Revoking platform authority during the storage read must prevent release.
+      storage.readStoredFile = async () => {
+        await c.query("DELETE FROM platform_admins WHERE id='doc-super'");
+        return bytes;
+      };
+      const revoked = await fetch(live.origin + '/api/v1/documents/bulk-download', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tokens.admin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [originalDoc.id] }),
+      });
+      assert.equal(revoked.status, 403);
+      assert.doesNotMatch(revoked.headers.get('content-type'), /zip/);
+      storage.readStoredFile = async () => { reads++; return bytes; };
       await c.query("DELETE FROM platform_admins WHERE id='doc-super'");
       await file('admin', 404);
+      await archive('admin', [originalDoc.id], 0);
     } finally {
       await c.query("DELETE FROM platform_admins WHERE id='doc-super'");
       await c.query(`UPDATE documents SET "tenantId"='A',"entityId"=$1 WHERE id=$2`, [ids.A, originalDoc.id]);

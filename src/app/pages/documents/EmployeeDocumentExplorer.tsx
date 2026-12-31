@@ -202,8 +202,10 @@ function triggerZipDownload(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function EmployeeDocumentExplorer() {
@@ -310,6 +312,51 @@ export function EmployeeDocumentExplorer() {
   // SPIKE-010 Phase F2/F3 — SUPER USER per-list tenant override + top-bar sync.
   const tenantVersion = useTenantSyncVersion();
   const tenant = useSuperUserTenantFilter();
+  const archiveGeneration = useRef(0);
+  const [nextZip, setNextZip] = useState<{ ids: string[]; prefix: string; part: number } | null>(null);
+  useEffect(() => {
+    setNextZip(null);
+    setDownloading(false);
+    return () => { archiveGeneration.current++; };
+  }, [tenantVersion, tenant.tenantFilter, activeTab]);
+
+  // Keep one ZIP whenever possible. If the server's size/time budget requires
+  // parts, let the user request each next ZIP with a separate browser gesture.
+  async function downloadArchive(values: string[], prefix: string, part = 1) {
+    const generation = archiveGeneration.current;
+    const ids = [...new Set(values)];
+    let take = Math.min(500, ids.length);
+    setDownloading(true);
+    if (part === 1) setNextZip(null);
+    try {
+      while (take && generation === archiveGeneration.current) {
+        try {
+          const { blob, included, isZip } = await documentsApi.bulkDownload(ids.slice(0, take));
+          if (generation !== archiveGeneration.current) return;
+          if (!isZip || !blob.size) throw new Error(tDX('downloadFailed'));
+          if (included !== 0) {
+            const suffix = part > 1 || ids.length > take ? '_part' + part : '';
+            triggerZipDownload(blob, `${prefix}_${Date.now()}${suffix}.zip`);
+          }
+          if (included !== null && included < take) toast.warning(tDX('archivePartial', { included, total: take }));
+        } catch (err: any) {
+          if (generation !== archiveGeneration.current) return;
+          if (take > 1 && (err?.statusCode === 413 || err?.code === 'DOCUMENT.BULK_TIMEOUT')) {
+            take = Math.ceil(take / 2);
+            continue;
+          }
+          if (err?.statusCode !== 404) throw err;
+          toast.warning(tDX('archivePartial', { included: 0, total: take }));
+        }
+        setNextZip(ids.length > take ? { ids: ids.slice(take), prefix, part: part + 1 } : null);
+        return;
+      }
+    } catch (err: any) {
+      toast.error(err?.message || tDX('downloadFailed'));
+    } finally {
+      if (generation === archiveGeneration.current) setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     let current = true;
@@ -632,6 +679,12 @@ export function EmployeeDocumentExplorer() {
     }
   };
 
+  const remainingZip = nextZip && (
+    <Button disabled={downloading} onClick={() => downloadArchive(nextZip.ids, nextZip.prefix, nextZip.part)}>
+      {tDX('archiveNext', { remaining: nextZip.ids.length })}
+    </Button>
+  );
+
   if (loading) return <div className="p-8 text-muted-foreground">{t('documents.explorer.loading')}</div>;
 
   return (
@@ -855,38 +908,18 @@ export function EmployeeDocumentExplorer() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline">{tDX('selectedSuffix', { count: selectedDocuments.length })}</Badge>
+                {remainingZip}
                 <Button
                   variant="outline"
                   disabled={selectedDocuments.length === 0 || downloading}
-                  onClick={async () => {
-                    setDownloading(true);
-                    try {
-                      const blob = await documentsApi.bulkDownload(selectedDocuments);
-                      triggerZipDownload(blob, `selected_documents_${Date.now()}.zip`);
-                    } catch (err: any) {
-                      toast.error(err?.message || tDX('downloadFailed'));
-                    } finally {
-                      setDownloading(false);
-                    }
-                  }}
+                  onClick={() => downloadArchive(selectedDocuments, 'selected_documents')}
                 >
                   <FileDown className="w-4 h-4 me-2" />
                   {downloading ? tDX('downloading') : tDX('downloadSelected')}
                 </Button>
                 <Button
                   disabled={allSelectedDocs.length === 0 || downloading}
-                  onClick={async () => {
-                    setDownloading(true);
-                    try {
-                      const ids = allSelectedDocs.map(d => d.id);
-                      const blob = await documentsApi.bulkDownload(ids);
-                      triggerZipDownload(blob, `all_documents_${Date.now()}.zip`);
-                    } catch (err: any) {
-                      toast.error(err?.message || tDX('downloadFailed'));
-                    } finally {
-                      setDownloading(false);
-                    }
-                  }}
+                  onClick={() => downloadArchive(allSelectedDocs.map(d => d.id), 'all_documents')}
                 >
                   <FileArchive className="w-4 h-4 me-2" />
                   {downloading ? tDX('downloading') : tDX('downloadAll')}
@@ -1206,38 +1239,18 @@ export function EmployeeDocumentExplorer() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{tDX('selectedSuffix', { count: selectedApplicantDocs.length })}</Badge>
+                  {remainingZip}
                   <Button
                     variant="outline"
                     disabled={selectedApplicantDocs.length === 0 || downloading}
-                    onClick={async () => {
-                      setDownloading(true);
-                      try {
-                        const blob = await documentsApi.bulkDownload(selectedApplicantDocs);
-                        triggerZipDownload(blob, `selected_applicant_documents_${Date.now()}.zip`);
-                      } catch (err: any) {
-                        toast.error(err?.message || tDX('downloadFailed'));
-                      } finally {
-                        setDownloading(false);
-                      }
-                    }}
+                    onClick={() => downloadArchive(selectedApplicantDocs, 'selected_applicant_documents')}
                   >
                     <FileDown className="w-4 h-4 me-2" />
                     {downloading ? tDX('downloading') : tDX('downloadSelected')}
                   </Button>
                   <Button
                     disabled={allSelectedAppDocs.length === 0 || downloading}
-                    onClick={async () => {
-                      setDownloading(true);
-                      try {
-                        const ids = allSelectedAppDocs.map(d => d.id);
-                        const blob = await documentsApi.bulkDownload(ids);
-                        triggerZipDownload(blob, `all_applicant_documents_${Date.now()}.zip`);
-                      } catch (err: any) {
-                        toast.error(err?.message || tDX('downloadFailed'));
-                      } finally {
-                        setDownloading(false);
-                      }
-                    }}
+                    onClick={() => downloadArchive(allSelectedAppDocs.map(d => d.id), 'all_applicant_documents')}
                   >
                     <FileArchive className="w-4 h-4 me-2" />
                     {downloading ? tDX('downloading') : tDX('downloadAll')}

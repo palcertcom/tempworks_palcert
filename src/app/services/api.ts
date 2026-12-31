@@ -1124,18 +1124,14 @@ export const documentsApi = {
     }),
 
   /** Download multiple documents as a structured ZIP file. Returns a Blob. */
-  bulkDownload: async (ids: string[]): Promise<Blob> => {
-    const token = getAccessToken();
-    const res = await fetch(`${API_URL}/documents/bulk-download`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ ids }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error((err as any)?.message || 'Bulk download failed');
-    }
-    return res.blob();
+  bulkDownload: async (ids: string[]) => {
+    const session = currentSessionContext();
+    const { blob, disposition, contentType } = await apiFetch<{ blob: Blob; disposition: string; contentType: string }>(
+      '/documents/bulk-download', { method: 'POST', body: JSON.stringify({ ids }) }, false, null, 'blob',
+    );
+    if (session && !sameContext(session, currentSessionContext())) throw sessionChanged();
+    const count = /;\s*count=(\d+)(?:;|$)/i.exec(disposition);
+    return { blob, included: count ? Number(count[1]) : null, isZip: /^application\/zip(?:;|$)/i.test(contentType) };
   },
 };
 

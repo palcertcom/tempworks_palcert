@@ -2608,6 +2608,8 @@
       "totalDocuments_many": "spolu {{count}} dokumentov",
       "totalDocuments_other": "spolu {{count}} dokumentov",
       "downloading": "Pripravuje sa…",
+      "archivePartial": "Zahrnuté dokumenty {{included}} z {{total}}. Ostatné neboli dostupné.",
+      "archiveNext": "Stiahnuť ďalší ZIP (zostáva {{remaining}})",
       "downloadSelected": "Stiahnuť vybrané",
       "downloadAll": "Stiahnuť všetky",
       "downloadFailed": "Sťahovanie zlyhalo",
