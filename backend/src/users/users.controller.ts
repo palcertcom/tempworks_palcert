@@ -1,5 +1,5 @@
 import { PlatformAction } from '../auth/tenant-authority';
-import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException, Res } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Put, Param, Delete, Query, UseGuards, UploadedFile, UseInterceptors, BadRequestException, Res, Optional } from '@nestjs/common';
 import type { Response } from 'express';
 import { StorageService } from '../common/storage/storage.service';
 import { sendPersonalImage } from '../common/storage/personal-image';
@@ -20,6 +20,15 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { OwnAccount } from '../auth/decorators/own-account.decorator';
 
+/**
+ * Issues a fresh activation link. The production (AO-1) application supplies
+ * one that writes through its qualified writer; the read-only legacy reader
+ * cannot store a token. Without a provider the legacy service issues it.
+ */
+export abstract class ActivationLinkIssuer {
+  abstract issue(caller: any, userId: string): Promise<{ url: string }>;
+}
+
 /** Phase 7A-RBAC (D-03): the request principal a user creation re-validates in its transaction. */
 function newUserCaller(u: any): NewUserCaller {
   return {
@@ -37,6 +46,7 @@ export class UsersController {
   constructor(
     private usersService: UsersService,
     private readonly storage: StorageService,
+    @Optional() private readonly activationLinks?: ActivationLinkIssuer,
   ) {}
 
   // ── Bulk operations (must be defined before :id routes) ─────────────────────
@@ -261,6 +271,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Generate a fresh activation link for a PENDING/INACTIVE user' })
   async getActivationLink(@Param('id') id: string, @CurrentUser() caller: any) {
     await this.usersService.assertUserReachable(caller, id);
+    if (this.activationLinks) return this.activationLinks.issue(caller, id);
     return this.usersService.getActivationLink(id);
   }
 

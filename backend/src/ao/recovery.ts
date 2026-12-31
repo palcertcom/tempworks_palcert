@@ -12,9 +12,9 @@ import { hr, audit } from './options';
 export type Recovery =
   | { kind: 'activate' | 'reset'; token: string; password: string }
   | { kind: 'forgot'; email: string }
-  | { kind: 'admin' | 'resend'; u: Actor; target: string };
+  | { kind: 'admin' | 'resend' | 'link'; u: Actor; target: string };
 export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
-  const activation = cmd.kind === 'activate' || cmd.kind === 'resend';
+  const activation = cmd.kind === 'activate' || cmd.kind === 'resend' || cmd.kind === 'link';
   let id: string, tokenId: string | undefined;
   const neutral = { message: 'If an active account exists, a password reset email has been requested' };
   const elevated = cmd.kind === 'admin' ? superOperator(cmd.u) : null;
@@ -23,7 +23,7 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
       await actor(tx, elevated, 'users:update', hr);
       await verifyAccountOperator(tx, elevated, cmd.target);
     } else {
-      await actor(tx, cmd.u, undefined, hr);
+      await actor(tx, cmd.u, cmd.kind === 'link' ? 'users:read' : undefined, hr);
       await userTarget(tx, cmd.u, cmd.target);
     }
     id = cmd.target;
@@ -121,6 +121,15 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
       await svc.resendActivation(id, cmd.u.id);
       result = { message: 'Activation email requested' };
       break;
+    case 'link': {
+      // As UsersService.getActivationLink: retire unused tokens, issue one,
+      // hand the link to the operator. Nothing is sent.
+      await db.activationToken.updateMany({ where: { userId: id, usedAt: null }, data: { usedAt: new Date() } });
+      const token = await svc.generateUserActivationToken(id);
+      await audit(tx, { id: cmd.u.id, tenantId: target.tenantId } as Actor, 'ACTIVATION_LINK_ISSUED', id);
+      result = { url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/activate?token=${token}` };
+      break;
+    }
   }
   // A reset or activation link counts as sent only when the provider
   // accepted it (true). The outcome is recorded by the caller after commit,

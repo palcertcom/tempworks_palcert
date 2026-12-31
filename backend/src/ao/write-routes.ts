@@ -416,7 +416,7 @@ export class R2Writes {
   }
   async recovery(cmd: Recovery, modules: ModuleRef) {
     const out = await this.transaction((tx) => recover(tx, modules, cmd), false);
-    if (!out.deliver) return out.result;
+    if (!out.deliver || cmd.kind === 'link') return out.result;
     const delivered = this.deliverRecovery(out.deliver, out.record);
     // The public answer never waits for the provider: its latency would tell
     // an existing account from an unknown address.

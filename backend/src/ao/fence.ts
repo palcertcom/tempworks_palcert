@@ -835,8 +835,8 @@ export function roleCommands(tx: Tx, actor: string, id: string, creating: boolea
 
 export function recoveryCommands(tx: Tx, id: string, action: string, tokenId?: string) {
   if (!rawScope.getStore() || !id) reject();
-  const target = action === 'activate' || action === 'resend' ? 'activationToken' : 'passwordResetToken';
-  const issuing = action === 'resend' || action === 'admin' || action === 'forgot';
+  const target = action === 'activate' || action === 'resend' || action === 'link' ? 'activationToken' : 'passwordResetToken';
+  const issuing = action === 'resend' || action === 'admin' || action === 'forgot' || action === 'link';
   let consumed = false,
     changed = false;
   const execute = async (name: string, op: string, args: any) =>
