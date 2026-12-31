@@ -414,6 +414,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./move-http.mjs')).moveWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./workflow-notes-http.mjs')).workflowNotes(c, http, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./activation-link-http.mjs')).activationLink(c, http));
+      Object.assign(results.guardedWrites, await (await import('./attendance-scope-http.mjs')).attendanceScope(c, http));
       Object.assign(results.guardedWrites, await (await import('./pipeline-http.mjs')).pipelineWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./agency-http.mjs')).agencyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./staff-http.mjs')).staffWrites(c, http, ids, live, tokens));

@@ -440,24 +440,24 @@ export class AttendanceService {
     const where: any = { deletedAt: null, ...tenantWhere, ...this.callerTenantWhere(caller) }; // @tenant-reviewed: phase318-tenant-public-jobs
     if (superTenantPredicate) where.AND = [...(where.AND ?? []), superTenantPredicate];
 
-    // Phase 3.22 — external actors (Agency User/Manager + any custom
-    // role tied to a non-system agency) must see only employees they
-    // have an EmployeeAgencyAccess grant for, mirroring
-    // EmployeesService.findAll. Without this, Officer's Attendance
-    // Sheets page listed every employee in the tenant — including
-    // ones never granted to TempWorks — and the /employees list
-    // (with the grant filter) showed only 2.
+    // Phase 3.22 — a member of a non-platform agency sees the employees of
+    // its own agency plus the ones granted to it (EmployeeAgencyAccess,
+    // canView), as EmployeesService.findAll. AND-ed: filters only narrow it.
     if (caller && caller.agencyId && caller.agencyIsSystem !== true) {
       const grants = await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase322-attendance-agency-access (relation by employeeId; gated parents are tenant-scoped)
         where: { agencyId: caller.agencyId, canView: true },
         select: { employeeId: true },
       });
       const allowedIds = grants.map((g: any) => g.employeeId);
-      if (allowedIds.length === 0) {
-        return PaginatedResponse.create([], 0, page, limit);
-      }
-      where.id = { in: allowedIds };
+      where.AND = [...(where.AND ?? []), {
+        OR: [{ agencyId: caller.agencyId }, ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : [])],
+      }];
     }
+    // The session tenant(s) whatever the tenant pilot says, as the export and
+    // every attendance write. Platform principals keep the cross-tenant view.
+    const listTenant = attendanceReadTenant(caller);
+    if (listTenant === false) return PaginatedResponse.create([], 0, page, limit);
+    if (listTenant) where.AND = [...(where.AND ?? []), listTenant];
 
     if (agencyId) where.agencyId = agencyId;
 
@@ -596,21 +596,21 @@ export class AttendanceService {
 
   async getEmployeeAttendance(employeeId: string, dto: GetEmployeeAttendanceDto, caller?: any) {
     const tenantWhere = this.scope().tenantWhere();
-    // Phase 3.22 — external actors only see employees they hold an
-    // EmployeeAgencyAccess(canView=true) grant for. Mirrors the
-    // list endpoint above; without this an Officer could open the
-    // attendance tab on an employee they shouldn't see.
+    // Phase 3.22 — as the list above: own agency's employee or one granted for
+    // viewing, within the session tenant(s) whatever the tenant pilot says.
+    const notFound = () => new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
+    const readTenant = attendanceReadTenant(caller);
+    if (readTenant === false) throw notFound();
+    let visible: Record<string, any> | null = null;
     if (caller && caller.agencyId && caller.agencyIsSystem !== true) {
       const grant = await this.prisma.employeeAgencyAccess.findUnique({ // @tenant-reviewed: phase322-attendance-agency-access
         where: { employeeId_agencyId: { employeeId, agencyId: caller.agencyId } },
         select: { canView: true },
       });
-      if (!grant?.canView) {
-        throw new NotFoundException({ code: 'EMPLOYEE.NOT_FOUND', message: `Employee ${employeeId} not found`, params: { id: employeeId } });
-      }
+      if (!grant?.canView) visible = { agencyId: caller.agencyId };
     }
     const employee = await this.prisma.employee.findFirst({ // @tenant-reviewed: phase318-tenant-public-jobs
-      where: { id: employeeId, deletedAt: null, ...tenantWhere, ...this.callerTenantWhere(caller) },
+      where: { id: employeeId, deletedAt: null, ...tenantWhere, ...this.callerTenantWhere(caller), AND: [...(readTenant ? [readTenant] : []), ...(visible ? [visible] : [])] },
       select: {
         id:              true,
         employeeNumber:  true,
@@ -2332,6 +2332,16 @@ export class AttendanceService {
 
 // Match Attendance Sheets even with the tenant pilot off. A requested ID,
 // driver filter or an agency grant can narrow the session scope, never widen it.
+/**
+ * Tenant predicate of an attendance read: null for a platform principal (no
+ * restriction), false when a non-platform caller has no session tenant
+ * (nothing is visible), else the session tenant record predicate.
+ */
+function attendanceReadTenant(caller: any): Record<string, any> | null | false {
+  if (!caller || hasPlatformAuthority(caller)) return caller ? null : false;
+  return sessionTenantRecordWhere(caller) ?? false;
+}
+
 function attendanceExportScope(caller: any) {
   if (hasPlatformAuthority(caller)) return { employee: {}, records: {} };
   const tenant = sessionTenantRecordWhere(caller);
