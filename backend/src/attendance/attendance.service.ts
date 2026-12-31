@@ -2338,7 +2338,7 @@ export class AttendanceService {
  * (nothing is visible), else the session tenant record predicate.
  */
 function attendanceReadTenant(caller: any): Record<string, any> | null | false {
-  if (!caller || hasPlatformAuthority(caller)) return caller ? null : false;
+  if (!caller || hasPlatformAuthority(caller)) return null; // no caller: internal call, as before (HTTP always has one)
   return sessionTenantRecordWhere(caller) ?? false;
 }
 
