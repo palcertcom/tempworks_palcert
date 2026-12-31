@@ -384,10 +384,11 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       mailbox.push({ to, code });
     };
     try {
+      const manualChecks = await (await import('./manual-expiry-export.mjs')).manualExpiryExport(c,http,ids,live,tokens,writes);
       const reviewChecks = await (await import('./financial-review.mjs')).reviewChecks(c, http, ids, writes);
       const deliveryChecks = await (await import('./mail-delivery.mjs')).mailDelivery(c,live,writes,ids);
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
-      Object.assign(results.guardedWrites, reviewChecks, deliveryChecks);
+      Object.assign(results.guardedWrites, manualChecks, reviewChecks, deliveryChecks);
       Object.assign(results.guardedWrites, await (await import('./company-http.mjs')).companyWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http,live,tokens));
