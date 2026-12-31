@@ -32,6 +32,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { decodeUploadFilename, DOCUMENT_MIME, memoryUpload } from '../common/storage/multer.config';
 import { contentMatchesDeclared } from '../common/storage/content-sniff';
 import { DocumentIdService } from '../documents/document-id.service';
+import { archiveSelection } from './document-bulk';
 import { DocumentAction, DOCUMENT_ACTION_RULES } from '../documents/document-access.policy';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentsController } from '../documents/documents.controller';
@@ -90,21 +91,16 @@ export class DocumentRoutes {
   @RequirePermission('documents:read')
   @HttpCode(200)
   async bulk(@CurrentUser() u: Actor, @Body() dto: BulkDownloadDto, @Res() res: Response) {
-    await this.access.run(
-      u,
-      false,
-      'documents:read',
-      async (tx) => {
-        for (const id of [...new Set(dto.ids)].sort()) await lockDocument(tx, u, id, 'download');
-      },
-      [...readers],
-    );
-    return new DocumentsController(this.modules.get(DocumentsService, { strict: false })).bulkDownload(
-      dto,
+    const selection = await archiveSelection(this.access, u, dto.ids);
+    const service = this.modules.get(DocumentsService, { strict: false });
+    return new DocumentsController(service).sendArchive(
+      { ids: selection.ids },
       res,
-      { ...u, agencyIsSystem: false },
+      selection.caller,
+      selection.revalidate,
     );
   }
+
   private async insert(
     tx: Tx,
     u: Actor,

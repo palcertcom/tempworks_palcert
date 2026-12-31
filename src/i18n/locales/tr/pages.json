@@ -2574,6 +2574,8 @@
       "totalDocuments_one": "toplam {{count}} belge",
       "totalDocuments_other": "toplam {{count}} belge",
       "downloading": "Hazırlanıyor…",
+      "archivePartial": "{{total}} belgeden {{included}} tanesi eklendi. Diğerlerine erişilemedi.",
+      "archiveNext": "Sonraki ZIP dosyasını indir ({{remaining}} kaldı)",
       "downloadSelected": "Seçilenleri İndir",
       "downloadAll": "Tümünü İndir",
       "downloadFailed": "İndirme başarısız",

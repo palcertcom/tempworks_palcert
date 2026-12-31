@@ -2574,6 +2574,8 @@
       "totalDocuments_one": "insgesamt {{count}} Dokument",
       "totalDocuments_other": "insgesamt {{count}} Dokumente",
       "downloading": "Wird vorbereitet…",
+      "archivePartial": "{{included}} von {{total}} Dokumenten enthalten. Die übrigen waren nicht verfügbar.",
+      "archiveNext": "Nächste ZIP herunterladen ({{remaining}} verbleibend)",
       "downloadSelected": "Auswahl herunterladen",
       "downloadAll": "Alle herunterladen",
       "downloadFailed": "Download fehlgeschlagen",

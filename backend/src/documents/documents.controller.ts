@@ -180,6 +180,10 @@ export class DocumentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Download multiple documents as a structured ZIP archive' })
   async bulkDownload(@Body() dto: BulkDownloadDto, @Res() res: Response, @CurrentUser() user: any) {
+    return this.sendArchive(dto, res, user);
+  }
+
+  async sendArchive(dto: BulkDownloadDto, res: Response, user: any, revalidate?: () => Promise<void>) {
     // Phase 1.1-C (REV-031): a client that disconnects cancels the build
     // between files (bounded limits: DocumentsService.bulkLimits()).
     const ac = new AbortController();
@@ -188,11 +192,16 @@ export class DocumentsController {
     const onClose = () => { if (!res.writableEnded) ac.abort(); };
     res.on('close', onClose);
     try {
-      const buffer = await this.documentsService.createBulkDownloadArchive(dto.ids, documentPrincipal(user), ac.signal);
+      let included = 0;
+      const buffer = await this.documentsService.createBulkDownloadArchive(
+        dto.ids, documentPrincipal(user), ac.signal, count => { included = count; },
+      );
+      if (ac.signal.aborted) return;
+      await revalidate?.();
       if (ac.signal.aborted) return;
       applyPrivateFileHeaders(res);
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"`);
+      res.setHeader('Content-Disposition', `attachment; filename="documents_${Date.now()}.zip"; count=${included}`);
       res.setHeader('Content-Length', buffer.length);
       res.end(buffer);
     } finally {

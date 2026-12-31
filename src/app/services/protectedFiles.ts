@@ -48,6 +48,28 @@ function filenameFrom(disposition: string, fallback: string): string {
   return (plain?.[1] || fallback || 'file').trim();
 }
 
+// During a rolling update the API may still send a display title, or a
+// proxy may hide Content-Disposition. Never use a free-text title as a
+// document filename. The public document id is stable across retries.
+const DOCUMENT_EXTENSION = new Map([
+  ['application/pdf', 'pdf'], ['image/jpeg', 'jpg'], ['image/jpg', 'jpg'],
+  ['image/png', 'png'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['image/bmp', 'bmp'],
+  ['application/msword', 'doc'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
+  ['application/vnd.ms-excel', 'xls'],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'],
+  ['text/plain', 'txt'], ['text/csv', 'csv'],
+]);
+
+function documentFilename(id: string, disposition: string, mime: string): string {
+  const name = filenameFrom(disposition, '');
+  if (/^(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|document)\.(?:pdf|jpe?g|png|webp|gif|bmp|docx?|xlsx?|txt|csv|bin)$/i.test(name)) {
+    return name;
+  }
+  const base = /^[a-z0-9_-]{1,64}$/i.test(id) ? id : 'document';
+  return `${base}.${DOCUMENT_EXTENSION.get(mime.toLowerCase()) ?? 'bin'}`;
+}
+
 export interface ProtectedFile { blob: Blob; mime: string; filename: string }
 
 /** Fetch an authorised file. Throws the usual ApiError on 401/403/404. */
@@ -56,7 +78,10 @@ export async function fetchProtectedFile(ref: ProtectedFileRef, fallbackName = '
     protectedFilePath(ref), { method: 'GET' }, false, null, 'blob',
   );
   const mime = (res.contentType || '').split(';')[0].trim();
-  return { blob: res.blob, mime, filename: filenameFrom(res.disposition, fallbackName) };
+  const filename = ref.kind === 'document'
+    ? documentFilename(ref.id, res.disposition, mime)
+    : filenameFrom(res.disposition, fallbackName);
+  return { blob: res.blob, mime, filename };
 }
 
 /** An object URL that is safe to render: inert types keep their MIME, anything else becomes a download. */
@@ -87,7 +112,9 @@ export async function openProtectedFile(
   const win = !opts.download && typeof window !== 'undefined' ? window.open('', '_blank') : null;
   try {
     const file = await fetchProtectedFile(ref, opts.filename);
-    const name = opts.filename || file.filename;
+    // As with the November <a download>, use the file response name. A
+    // document title (e.g. "Employment Contract") is not a filename.
+    const name = ref.kind === 'document' ? file.filename : opts.filename || file.filename;
     const inline = !opts.download && isInlineSafe(file.mime);
     const url = objectUrl(file, inline);
     if (inline && win) {

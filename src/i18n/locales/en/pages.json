@@ -2568,6 +2568,8 @@
       "totalDocuments_one": "{{count}} total document",
       "totalDocuments_other": "{{count}} total documents",
       "downloading": "Preparing…",
+      "archivePartial": "{{included}} of {{total}} documents included. The others were unavailable.",
+      "archiveNext": "Download next ZIP ({{remaining}} remaining)",
       "downloadSelected": "Download Selected",
       "downloadAll": "Download All",
       "downloadFailed": "Download failed",

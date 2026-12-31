@@ -35,7 +35,7 @@ import {
   EMPLOYEE_NAME_FIELDS, APPLICANT_NAME_FIELDS, USER_NAME_FIELDS,
 } from '../common/search/name-search';
 import { Prisma } from '@prisma/client';
-
+import { documentDownloadName } from './document-download-name';
 /**
  * Phase 2 (BD-15): upper bound for the owners one search term may resolve
  * to (per owner kind). A broader term (e.g. one letter in a large tenant) is
@@ -625,12 +625,12 @@ export class DocumentsService {
     const doc = await this.access.withSharedDocument(caller, id, 'download', (tx) =>
       tx.document.findFirst({
         where: { id, deletedAt: null, ...t },
-        select: { id: true, name: true, fileUrl: true, mimeType: true },
+        select: { id: true, fileUrl: true, mimeType: true },
       }));
     if (!doc) throw DocumentAccessPolicy.notFound(id);
     if (!doc.fileUrl) throw new NotFoundException({ code: 'DOCUMENT.FILE_MISSING', message: 'Document has no file', params: { id } });
     const buffer = await this.readFile(doc);
-    return { buffer, mimeType: doc.mimeType ?? 'application/octet-stream', name: doc.name ?? 'document' };
+    return { buffer, mimeType: doc.mimeType ?? 'application/octet-stream', name: documentDownloadName(doc, buffer) };
   }
 
   /** Same active view as findByEntity, including employees' attendance proofs.
@@ -2100,8 +2100,6 @@ export class DocumentsService {
     return { message: 'Document deleted' };
   }
 
-  // ── Bulk download as ZIP ───────────────────────────────────────────────────
-
   // ── Phase 1.1-C (REV-031): bulk ZIP resource limits ─────────────────────
   //
   // The archive is built in memory, so every
@@ -2149,7 +2147,7 @@ export class DocumentsService {
     return new HttpException({ statusCode: status, code, message, ...(params ? { params } : {}) }, status);
   }
 
-  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal): Promise<Buffer> {
+  async createBulkDownloadArchive(ids: string[], caller: DocumentCaller, signal?: AbortSignal, onCount?: (count: number) => void): Promise<Buffer> {
     const limits = DocumentsService.bulkLimits();
     const unique = [...new Set(ids)];
     if (unique.length > limits.maxFiles) {
@@ -2245,9 +2243,10 @@ export class DocumentsService {
         }
         const entityFolder = nameMap[doc.entityId] || 'Unknown';
         const typeFolder   = this.sanitize((doc as any).documentType?.name || 'Documents') || 'Documents';
-        const extMatch     = /\.([A-Za-z0-9]{1,10})$/.exec(locator || '');
-        const ext          = extMatch ? `.${extMatch[1]}` : '';
-        const baseName     = ((doc as any).docId ? this.sanitize((doc as any).docId) : this.sanitize(doc.name)) || 'document';
+        const fileName     = documentDownloadName({ id: doc.id, fileUrl: locator, mimeType: doc.mimeType }, content);
+        const ext          = fileName.slice(fileName.lastIndexOf('.'));
+        const title        = doc.name.toLowerCase().endsWith(ext) ? doc.name.slice(0, -ext.length) : doc.name;
+        const baseName     = this.sanitize(doc.docId || title) || 'document';
         let entryPath      = `${entityFolder}/${typeFolder}/${baseName}${ext}`;
         if (usedPaths.has(entryPath)) {
           let counter = 2;
@@ -2261,6 +2260,7 @@ export class DocumentsService {
       // Keep the concurrency slot until compression finishes or fails.
       const archive = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
       checkpoint();
+      onCount?.(usedPaths.size);
       return archive;
     } finally {
       DocumentsService.bulkActive--;
