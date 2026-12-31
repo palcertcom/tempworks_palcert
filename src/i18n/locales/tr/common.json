@@ -1,4 +1,9 @@
 {
+  "accountSecurity": {
+    "unlock": "{{account}} hesabının kilidi açılsın mı? Başarısız giriş sayısı sıfırlanır. Parola ve hesap durumu değişmez.",
+    "reset": "{{account}} hesabının kayıtlı e-posta adresine sıfırlama bağlantısı gönderilsin mi? Bağlantı kullanılana kadar parola değişmez.",
+    "profile": "Profilimi aç"
+  },
   "actions": {
     "save": "Kaydet",
     "saveChanges": "Değişiklikleri kaydet",

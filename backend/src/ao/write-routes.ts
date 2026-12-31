@@ -419,7 +419,9 @@ export class R2Writes {
       try {
         await out.deliver();
       } catch {
-        if (cmd.kind === 'admin' || cmd.kind === 'resend')
+        if (cmd.kind === 'admin')
+          throw new ServiceUnavailableException({ code: 'AUTH.RESET_DELIVERY_FAILED', message: 'Password reset email delivery was not confirmed.' });
+        if (cmd.kind === 'resend')
           throw new ServiceUnavailableException('Delivery unavailable');
       }
     }

@@ -1,3 +1,4 @@
+import { recordAccountAction, superOperator, verifyAccountOperator, type SecurityActor } from './account-security';
 import { R2Writes } from './write-routes';
 import {
   Body,
@@ -207,14 +208,30 @@ export class AccountRoutes {
   @Post('users/:id/unlock')
   @Roles(...hr)
   @RequirePermission('users:create')
-  unlock(@CurrentUser() u: Actor, @Param('id') id: string) {
+  unlock(@CurrentUser() u: SecurityActor, @Param('id') id: string) {
+    const elevated = superOperator(u);
     return this.access.run(
-      u,
+      elevated ?? u,
       true,
       'users:create',
       async (tx) => {
-        await userTarget(tx, u, id);
         if (u.id === id) throw new ForbiddenException();
+        if (elevated) {
+          await verifyAccountOperator(tx, elevated, id);
+          const target = requireOne(await tx.$queryRaw<{ tenantId: string; lockedAt: Date | null; failedLoginAttempts: number }[]>`
+            SELECT a."tenantId", x."lockedAt", x."failedLoginAttempts" FROM users x
+            JOIN agencies a ON a.id=x."agencyId" AND a."deletedAt" IS NULL
+            JOIN tenants t ON t.id=a."tenantId"
+            WHERE x.id=${id} AND x."deletedAt" IS NULL FOR UPDATE OF x FOR SHARE OF a,t`);
+          if (target.lockedAt) {
+            await update(() => tx.$executeRaw`UPDATE users SET "failedLoginAttempts"=0,"lockedAt"=NULL,"updatedAt"=now()
+              WHERE id=${id} AND "deletedAt" IS NULL AND "lockedAt" IS NOT NULL`);
+            await recordAccountAction(tx, elevated, id, target.tenantId, 'USER_UNLOCKED');
+            await audit(tx, elevated, 'USER_UNLOCKED', id);
+          }
+          return { id, failedLoginAttempts: target.lockedAt ? 0 : target.failedLoginAttempts, lockedAt: null };
+        }
+        await userTarget(tx, u, id);
         await update(
           () =>
             tx.$executeRaw`UPDATE users SET "failedLoginAttempts"=0,"lockedAt"=NULL,"updatedAt"=now() WHERE id=${id} AND "deletedAt" IS NULL`,

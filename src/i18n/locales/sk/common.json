@@ -1,4 +1,9 @@
 {
+  "accountSecurity": {
+    "unlock": "Odomknúť účet {{account}}? Počítadlo neúspešných pokusov sa vynuluje. Heslo a stav účtu sa nezmenia.",
+    "reset": "Odoslať odkaz na obnovenie hesla na registrovanú e-mailovú adresu účtu {{account}}? Heslo sa nezmení, kým sa odkaz nepoužije.",
+    "profile": "Otvoriť môj profil"
+  },
   "actions": {
     "save": "Uložiť",
     "saveChanges": "Uložiť zmeny",

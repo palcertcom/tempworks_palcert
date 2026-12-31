@@ -25,6 +25,8 @@
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Permanent deletion and database cleanup are temporarily disabled by the system administrator."
   },
   "auth": {
+    "ACCOUNT_ACTION_MFA": "Enable two-factor authentication in your profile, then sign in again with a verification code. Try this action within 30 minutes of verification.",
+    "RESET_DELIVERY_FAILED": "The email service did not confirm the reset request. Check delivery before trying again.",
     "INVALID_CREDENTIALS": "Invalid email or password.",
     "INVALID_REFRESH_TOKEN": "Invalid refresh token.",
     "ACCOUNT_LOCKED": "Your account is temporarily locked. Please try again later.",

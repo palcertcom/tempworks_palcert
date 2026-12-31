@@ -6,6 +6,7 @@ import { expiredWhere, expiringSoonWhere, validWhere } from './document-expiry';
 import { resolveRequiredDocuments, subjectKey } from './required-documents.resolver';
 import JSZip = require('jszip');
 import { PrismaService } from '../prisma/prisma.service';
+import { AO_LAB_READER } from '../prisma/prisma.module';
 import { StorageService, StoredFileUnavailableError } from '../common/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NOTIF_EVENTS } from '../notifications/notification-events';
@@ -104,14 +105,13 @@ export class DocumentsService {
     private readonly storage: StorageService,
     private readonly pilot: PilotPrismaAccessor,
     private readonly tenantAuditLog: TenantAuditLogService,
-    // Optional so harness scripts that instantiate DocumentsService
-    // directly keep their existing arity; guarded with `?.` at the
-    // call site. forwardRef resolves the two-way Documents↔Contracts link.
+    // Optional for standalone harnesses. Resolve the two-way contracts dependency lazily.
     @Optional() @Inject(forwardRef(() => ContractsService)) private readonly contracts?: ContractsService,
+    @Optional() @Inject(AO_LAB_READER) readPool?: PrismaService,
   ) {
     // Phase 1.1-B — the central document access policy. Built from the
     // legacy (non-pilot) client so its decisions never depend on the pilot.
-    this.access = new DocumentAccessPolicy(legacyPrisma);
+    this.access = new DocumentAccessPolicy(legacyPrisma, readPool === legacyPrisma);
   }
 
   private readonly access: DocumentAccessPolicy;
@@ -616,7 +616,7 @@ export class DocumentsService {
   /** Reads a single document's bytes for the same-origin file proxy (preview / download). */
   async readDocumentBytes(id: string, caller: DocumentCaller): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
     // Phase 1.1-C (REV-032): the decision and the stored locator come from
-    // ONE consistent snapshot (document FOR SHARE, owner FOR SHARE), so a
+    // ONE consistent snapshot (AO reader) or shared row locks, so a
     // concurrent ownership / tenant change or file replacement cannot slip
     // between them. Reading the object afterwards cannot be transactional
     // with PostgreSQL: a revocation that commits after this point does not

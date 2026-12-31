@@ -1,4 +1,9 @@
 {
+  "accountSecurity": {
+    "unlock": "Konto von {{account}} entsperren? Fehlversuche werden zurückgesetzt. Passwort und Kontostatus bleiben unverändert.",
+    "reset": "Link zum Zurücksetzen an die hinterlegte E-Mail-Adresse von {{account}} senden? Das Passwort bleibt unverändert, bis der Link verwendet wird.",
+    "profile": "Mein Profil öffnen"
+  },
   "actions": {
     "save": "Speichern",
     "saveChanges": "Änderungen speichern",

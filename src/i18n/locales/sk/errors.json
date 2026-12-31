@@ -25,6 +25,8 @@
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Trvalé odstraňovanie a čistenie databázy sú dočasne vypnuté správcom systému."
   },
   "auth": {
+    "ACCOUNT_ACTION_MFA": "Zapnite si v profile dvojfaktorové overenie a znova sa prihláste pomocou overovacieho kódu. Zopakujte akciu do 30 minút od overenia.",
+    "RESET_DELIVERY_FAILED": "E-mailová služba nepotvrdila odoslanie odkazu na obnovenie hesla. Pred ďalším pokusom skontrolujte doručenie.",
     "INVALID_CREDENTIALS": "Neplatný e-mail alebo heslo.",
     "ACCOUNT_LOCKED": "Váš účet je dočasne zablokovaný. Skúste to prosím neskôr.",
     "ACCOUNT_INACTIVE": "Váš účet nie je aktívny.",

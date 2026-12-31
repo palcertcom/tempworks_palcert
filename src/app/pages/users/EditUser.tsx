@@ -95,6 +95,9 @@ export function EditUser() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [securityTarget, setSecurityTarget] = useState<{ id: string; label: string } | null>(null);
+  const [securityBusy, setSecurityBusy] = useState(false);
+  const [verifyAgain, setVerifyAgain] = useState(false);
   const [lockedAt, setLockedAt] = useState<string | null>(null);
   const [userStatus, setUserStatus] = useState('');
   const [userNumber, setUserNumber] = useState<string | null>(null);
@@ -150,6 +153,8 @@ export function EditUser() {
       rolesApi.list(),
       agenciesApi.list({ limit: 100 }),
     ]).then(([user, roleList, agencyPage]) => {
+      setSecurityTarget({ id: user.id, label: [user.userNumber, user.email].filter(Boolean).join(' · ') });
+      setVerifyAgain(false);
       setLockedAt(user.lockedAt ?? null);
       setUserStatus(user.status ?? 'ACTIVE');
       setUserNumber(user.userNumber ?? null);
@@ -274,27 +279,32 @@ export function EditUser() {
     }
   };
 
-  const handleUnlockAccount = async () => {
-    try {
-      await usersApi.unlockUser(id!);
-      setLockedAt(null);
-      toast.success(t('users.edit.unlockSuccess'));
-    } catch (err: any) {
-      toast.error(apiError(err, t('users.edit.unlockFailed')));
-    }
-  };
-
-  const handleResetPassword = async () => {
+  const canAct = !!securityTarget && securityTarget.id === id && id !== currentUser?.id && !securityBusy;
+  const runSecurityAction = async (action: 'unlock' | 'reset') => {
+    if (!canAct || !securityTarget) return;
+    const unlock = action === 'unlock';
+    const account = securityTarget.label;
     if (!(await confirm({
-      title: t('users.edit.resetTitle'),
-      description: t('users.edit.resetBody'),
-      confirmText: t('users.edit.resetConfirm'),
+      title: unlock ? t('users.edit.unlock') : t('users.edit.resetTitle'),
+      description: unlock ? tc('accountSecurity.unlock', { account }) : tc('accountSecurity.reset', { account }),
+      confirmText: unlock ? t('users.edit.unlock') : t('users.edit.resetConfirm'),
     }))) return;
+    setSecurityBusy(true);
+    setVerifyAgain(false);
     try {
-      await authApi.adminResetPassword(id!);
-      toast.success(t('users.edit.resetSuccess'));
+      if (unlock) {
+        await usersApi.unlockUser(securityTarget.id);
+        setLockedAt(null);
+        toast.success(t('users.edit.unlockSuccess'));
+      } else {
+        await authApi.adminResetPassword(securityTarget.id);
+        toast.success(t('users.edit.resetSuccess'));
+      }
     } catch (err: any) {
-      toast.error(apiError(err, t('users.edit.resetFailed')));
+      if (err?.code === 'AUTH.ACCOUNT_ACTION_MFA') setVerifyAgain(true);
+      else toast.error(apiError(err, unlock ? t('users.edit.unlockFailed') : t('users.edit.resetFailed')));
+    } finally {
+      setSecurityBusy(false);
     }
   };
 
@@ -365,6 +375,12 @@ export function EditUser() {
       })()}
 
       {/* Account Actions */}
+      {verifyAgain && (
+        <div role="alert" className="max-w-2xl rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          {t('auth.ACCOUNT_ACTION_MFA', { ns: 'errors' })}{' '}
+          <Link className="font-medium underline" to="/dashboard/profile">{tc('accountSecurity.profile')}</Link>
+        </div>
+      )}
       <div className="max-w-2xl flex flex-wrap gap-3">
         {lockedAt && (
           <div className="flex items-center gap-3 flex-1 p-3 rounded-lg border border-amber-300 bg-amber-50">
@@ -375,7 +391,8 @@ export function EditUser() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleUnlockAccount}
+              disabled={!canAct}
+              onClick={() => runSecurityAction('unlock')}
               className="border-amber-400 text-amber-700 hover:bg-amber-100 shrink-0"
             >
               <Unlock className="w-4 h-4 me-1" />
@@ -387,7 +404,8 @@ export function EditUser() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={handleResetPassword}
+          disabled={!canAct}
+          onClick={() => runSecurityAction('reset')}
         >
           <RefreshCw className="w-4 h-4 me-2" />
           {t('users.edit.resetPassword')}
