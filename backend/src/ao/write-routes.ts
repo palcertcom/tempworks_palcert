@@ -421,8 +421,11 @@ export class R2Writes {
     // The public answer never waits for the provider: its latency would tell
     // an existing account from an unknown address.
     if (cmd.kind === 'forgot') return out.result;
-    if (!(await delivered) && (cmd.kind === 'admin' || cmd.kind === 'resend'))
-      throw new ServiceUnavailableException('Delivery unavailable');
+    if (!(await delivered)) {
+      if (cmd.kind === 'admin')
+        throw new ServiceUnavailableException({ code: 'AUTH.RESET_DELIVERY_FAILED', message: 'Password reset email delivery was not confirmed.' });
+      if (cmd.kind === 'resend') throw new ServiceUnavailableException('Delivery unavailable');
+    }
     return out.result;
   }
   // Sends after commit, then records whether the provider accepted the link

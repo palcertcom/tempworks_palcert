@@ -1,3 +1,5 @@
+import { documentNotice } from './notification-writer';
+import { FeatureFlagsService } from '../saas/feature-flags/feature-flags.service';
 import { advanceTemplate } from './verify-stage';
 import { trackedUpload } from './upload-transaction';
 import { syncDocument } from './document-sync';
@@ -208,6 +210,8 @@ export class DocumentRoutes {
       entityType,
       renewedFromId: original?.id ?? null,
     });
+    await documentNotice(tx, tenantId, original ? { ...data, uploadedById: original.uploadedById } : data,
+      original ? 'RENEWED' : 'UPLOADED', this.modules.get(FeatureFlagsService, { strict: false }));
     result.hasFile = !!result.fileUrl;
     delete result.fileUrl;
     return result;
@@ -255,6 +259,8 @@ export class DocumentRoutes {
         reason: d.reason,
         resolvedAlerts,
       });
+      await documentNotice(tx, u.tenantId, doc, positive ? 'APPROVED' : 'REJECTED',
+        this.modules.get(FeatureFlagsService, { strict: false }));
       return row;
     });
   }

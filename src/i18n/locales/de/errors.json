@@ -25,6 +25,8 @@
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Endgültiges Löschen und Datenbankbereinigung sind vom Systemadministrator vorübergehend deaktiviert."
   },
   "auth": {
+    "ACCOUNT_ACTION_MFA": "Aktivieren Sie die Zwei-Faktor-Authentifizierung in Ihrem Profil und melden Sie sich erneut mit einem Bestätigungscode an. Wiederholen Sie die Aktion innerhalb von 30 Minuten.",
+    "RESET_DELIVERY_FAILED": "Der E-Mail-Dienst hat den Versand des Links nicht bestätigt. Prüfen Sie den Versand vor einem erneuten Versuch.",
     "INVALID_CREDENTIALS": "Ungültige E-Mail oder Passwort.",
     "ACCOUNT_LOCKED": "Ihr Konto ist vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
     "ACCOUNT_INACTIVE": "Ihr Konto ist nicht aktiv.",

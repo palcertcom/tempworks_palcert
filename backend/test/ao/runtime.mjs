@@ -328,7 +328,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
         status,
         [who, method, route.split('?')[0], res.status, content?.code ?? content?.error].join(' '),
       );
-      if (route === path && status === 200) assert.match(res.headers.get('cache-control'), /no-store/);
+      if ((route === path || route.startsWith('/platform/financial-review?')) && status === 200) assert.match(res.headers.get('cache-control'), /no-store/);
       results.http.push([
         who || 'anonymous',
         method,
@@ -384,7 +384,11 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       mailbox.push({ to, code });
     };
     try {
+      const manualChecks = await (await import('./manual-expiry-export.mjs')).manualExpiryExport(c,http,ids,live,tokens,writes);
+      const reviewChecks = await (await import('./financial-review.mjs')).reviewChecks(c, http, ids, writes);
+      const deliveryChecks = await (await import('./mail-delivery.mjs')).mailDelivery(c,live,writes,ids);
       results.guardedWrites = await verifyR2Writes(c, http, ids, capture, tokens, mailbox);
+      Object.assign(results.guardedWrites, manualChecks, reviewChecks, deliveryChecks);
       Object.assign(results.guardedWrites, await (await import('./company-http.mjs')).companyWrites(c, http));
       Object.assign(results.guardedWrites, await (await import('./operations-http.mjs')).operationWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./settings-http.mjs')).settingsWrites(c, http,live,tokens));
@@ -396,8 +400,8 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./broadcast-http.mjs')).broadcastWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./directory-http.mjs')).directoryWrites(c,http,live));
       Object.assign(results.guardedWrites, await (await import('./recovery-http.mjs')).recoveryWrites(c,http,live));
-      Object.assign(results.guardedWrites, await (await import('./access-recovery-http.mjs')).accessRecovery(c,http,live,tokens,mailbox));
-      Object.assign(results.guardedWrites, await (await import('./role-http.mjs')).roleWrites(c,http,tokens,mailbox));
+      Object.assign(results.guardedWrites, await (await import('./access-recovery-http.mjs')).accessRecovery(c,http,live,tokens,mailbox,mail));
+      Object.assign(results.guardedWrites, await (await import('./role-http.mjs')).roleWrites(c,http,tokens,mailbox,mail));
       Object.assign(results.guardedWrites, await (await import('./tenant-http.mjs')).tenantWrites(c,http));
       Object.assign(results.guardedWrites, await (await import('./account-http.mjs')).accountWrites(c,http,live,tokens));
       Object.assign(results.guardedWrites, await (await import('./draft-http.mjs')).draftWrites(c,http,live,tokens));

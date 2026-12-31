@@ -88,7 +88,7 @@ const DIGEST_EVENT_TYPES: string[] = [
 
 /** Roles that receive the scheduled / "Send All" digest. Mirrors the
  *  document-notify group the upload/expiry emitters already fan out to. */
-const DIGEST_NOTIFY_ROLES: string[] = ['System Admin', 'HR Manager', 'Compliance Officer'];
+export const DIGEST_NOTIFY_ROLES: string[] = ['System Admin', 'HR Manager', 'Compliance Officer'];
 
 /** The outbox eventType of a scheduled digest message. */
 export const DIGEST_OUTBOX_EVENT = 'DOCUMENT_DIGEST';
@@ -597,13 +597,17 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
    * (conditional on the worker's claim of the row). Throws on a transient
    * condition (unreadable preference, lookup error): the row is retried.
    */
-  async prepareDigestDelivery(row: { id: string; userId: string; email: string; locale: string | null }, claimToken: string, now: Date):
+  async prepareDigestDelivery(row: { id: string; userId: string; email: string; locale: string | null }, claimToken: string, now: Date,
+    scoped?: { tenantId: string; cancel: (items: Map<string, string>) => Promise<void> }):
     Promise<{ ok: true; rows: DigestRow[]; tenantLabel: string | null; name: string; locale: string } | { ok: false; reason: string }> {
     const db = this.prisma;
     const u = await db.user.findUnique({ where: { id: row.userId }, select: { status: true, deletedAt: true, email: true, firstName: true, lastName: true } });
-    const items = await db.$queryRawUnsafe<Array<{ id: string; tenantId: string; documentId: string; eventType: string; intervalDays: number; expiryLifecycle: string }>>(
-      `SELECT id, "tenantId", "documentId", "eventType", "intervalDays", "expiryLifecycle" FROM "notification_digest_items"
+    const items = await db.$queryRawUnsafe<Array<{ id: string; tenantId: string; recipientUserId: string; documentId: string; eventType: string; intervalDays: number; expiryLifecycle: string }>>(
+      `SELECT id, "tenantId", "recipientUserId", "documentId", "eventType", "intervalDays", "expiryLifecycle" FROM "notification_digest_items"
         WHERE "outboxId" = $1 AND "status" = 'QUEUED' ORDER BY id`, row.id);
+    if (scoped && items.some(i => i.tenantId !== scoped.tenantId || i.recipientUserId !== row.userId)) {
+      return { ok: false, reason: 'DIGEST_SCOPE_MISMATCH' };
+    }
     if (!u || u.deletedAt || u.status !== 'ACTIVE' || !u.email || u.email.toLowerCase() !== String(row.email ?? '').toLowerCase()) {
       return { ok: false, reason: 'RECIPIENT_INACTIVE' };
     }
@@ -642,7 +646,8 @@ export class DocumentDigestCron implements OnModuleInit, OnModuleDestroy {
       if (!cur.ok) { cancel.set(it.id, (cur as { reason: string }).reason); continue; }
       keep.push(it);
     }
-    if (cancel.size) {
+    if (cancel.size && scoped) await scoped.cancel(cancel);
+    else if (cancel.size) {
       await db.$transaction(async (tx: any) => {
         for (const [id, reason] of cancel) {
           await tx.$executeRawUnsafe(

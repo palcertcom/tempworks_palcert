@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { SessionTokensService } from '../auth/session-tokens.service';
 import { EmailService } from '../email/email.service';
 import { Actor, actor, Tx } from './access';
+import { recordAccountAction, superOperator, verifyAccountOperator } from './account-security';
 import { userTarget } from './account-routes';
 import { recoveryCommands } from './fence';
 import { hr, audit } from './options';
@@ -16,9 +17,15 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
   const activation = cmd.kind === 'activate' || cmd.kind === 'resend';
   let id: string, tokenId: string | undefined;
   const neutral = { message: 'If an active account exists, a password reset email has been requested' };
+  const elevated = cmd.kind === 'admin' ? superOperator(cmd.u) : null;
   if ('u' in cmd) {
-    await actor(tx, cmd.u, undefined, hr);
-    await userTarget(tx, cmd.u, cmd.target);
+    if (elevated) {
+      await actor(tx, elevated, 'users:update', hr);
+      await verifyAccountOperator(tx, elevated, cmd.target);
+    } else {
+      await actor(tx, cmd.u, undefined, hr);
+      await userTarget(tx, cmd.u, cmd.target);
+    }
     id = cmd.target;
   } else if ('email' in cmd) {
     const found = await tx.user.findFirst({
@@ -52,7 +59,7 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
     (!target || target.email !== cmd.email.trim().toLowerCase() || target.status !== 'ACTIVE')
   )
     return { result: neutral };
-  if (!target || ('u' in cmd && target.tenantId !== cmd.u.tenantId)) throw new NotFoundException();
+  if (!target || ('u' in cmd && !elevated && target.tenantId !== cmd.u.tenantId)) throw new NotFoundException();
   if (
     activation
       ? !['PENDING', 'INACTIVE'].includes(target.status) ||
@@ -106,6 +113,8 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
       break;
     case 'admin':
       await svc.adminResetPassword(id, cmd.u.id);
+      if (mails.length !== 1) throw new ForbiddenException();
+      if (elevated) await recordAccountAction(tx, elevated, id, target.tenantId, 'PASSWORD_RESET_TRIGGERED_BY_ADMIN');
       result = { message: 'Password reset email requested' };
       break;
     case 'resend':
@@ -123,8 +132,13 @@ export async function recover(tx: Tx, modules: ModuleRef, cmd: Recovery) {
     deliver: async () => {
       let accepted = true;
       for (const m of mails) {
-        const sent = await m.send().catch(() => false);
-        if (m.link && sent !== true) accepted = false;
+        // The email service resolves when the provider accepted the message
+        // and rejects otherwise (EMAIL_DELIVERY_UNAVAILABLE).
+        const sent = await m.send().then(
+          () => true,
+          () => false,
+        );
+        if (m.link && !sent) accepted = false;
       }
       return accepted;
     },

@@ -53,8 +53,8 @@
  * TOCTOU (3.6): withLockedDocument() re-reads the document FOR UPDATE and
  * its owner FOR SHARE inside one transaction, re-applies decide(), and
  * only then runs the mutation in the same transaction. withSharedDocument()
- * does the same with FOR SHARE for reads that must not interleave with a
- * concurrent reassignment (file bytes, contract links).
+ * uses shared locks for links and a fixed snapshot for AO file reads.
+ * A concurrent reassignment cannot mix two versions in one decision.
  */
 import { guardAttendanceRecordMutation } from '../attendance/payroll-lock.enforcement';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
@@ -290,7 +290,7 @@ export function decideAttach(caller: DocumentCaller, owner: OwnerFacts): boolean
 type Db = PrismaService | Prisma.TransactionClient;
 
 export class DocumentAccessPolicy {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly readOnlyPool = false) {}
 
   static notFound(id: string): NotFoundException {
     return new NotFoundException({ code: 'DOCUMENT.NOT_FOUND', message: `Document ${id} not found`, params: { id } });
@@ -307,16 +307,16 @@ export class DocumentAccessPolicy {
   async capabilitiesOf(caller: DocumentPrincipal): Promise<CallerCapabilities> {
     const cached = DocumentAccessPolicy.capsCache.get(caller);
     if (cached) return cached;
-    const p = (async (): Promise<CallerCapabilities> => {
-      // Same resolution as RolesGuard: the role held in the SELECTED tenant
-      // (BD-05) and, for the home role only, the home agency's overrides.
-      const perms = await resolveEffectivePermissions(this.prisma, {
-        id: caller.userId, roleId: caller.roleId, roleSource: caller.roleSource, agencyId: caller.agencyId,
-      });
-      return Object.freeze({ role: caller.role, permissions: perms });
-    })();
+    const p = this.resolveCapabilities(this.prisma, caller);
     DocumentAccessPolicy.capsCache.set(caller, p);
     return p;
+  }
+
+  private async resolveCapabilities(db: Db, caller: DocumentPrincipal): Promise<CallerCapabilities> {
+    const permissions = await resolveEffectivePermissions(db, {
+      id: caller.userId, roleId: caller.roleId, roleSource: caller.roleSource, agencyId: caller.agencyId,
+    });
+    return Object.freeze({ role: caller.role, permissions });
   }
 
   /** General (non-attendance-only) document read access. */
@@ -401,10 +401,12 @@ export class DocumentAccessPolicy {
     return { doc: doc!, owner };
   }
 
-  private async check(db: Db, caller: DocumentCaller, id: string, doc: DocumentFacts | null, action: DocumentAction, lock: boolean): Promise<OwnerFacts> {
+  private async check(db: Db, caller: DocumentCaller, id: string, doc: DocumentFacts | null, action: DocumentAction, lock: boolean, snapshot = false): Promise<OwnerFacts> {
     if (!doc) throw DocumentAccessPolicy.notFound(id);
     const owner = await this.ownerOf(db, doc.entityType, doc.entityId, lock);
-    const caps = caller.kind === 'user' ? await this.capabilitiesOf(caller) : null;
+    const caps = caller.kind === 'user'
+      ? await (snapshot ? this.resolveCapabilities(db, caller) : this.capabilitiesOf(caller))
+      : null;
     // Decide tenant/permission first with the lifecycle neutralised, so a
     // foreign document never answers with a lifecycle-specific error.
     const neutral = { ...doc, deletedAt: DELETED_ONLY.has(action) ? (doc.deletedAt ?? new Date(0)) : null };
@@ -462,6 +464,16 @@ export class DocumentAccessPolicy {
     fn: (tx: Prisma.TransactionClient, doc: DocumentFacts, owner: OwnerFacts) => Promise<T>,
     db?: Prisma.TransactionClient,
   ): Promise<T> {
+    // The AO reader rejects SELECT FOR SHARE (SQLSTATE 25006). Only standalone
+    // downloads use a read snapshot. Resolve rights, owner and locator through
+    // the same transaction, without reusing permissions from another snapshot.
+    if (this.readOnlyPool && !db && action === 'download') {
+      return this.prisma.$transaction(async (tx) => {
+        const doc = await this.factsOf(tx, id, false);
+        const owner = await this.check(tx, caller, id, doc, action, false, true);
+        return fn(tx, doc!, owner);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    }
     const run = async (tx: Prisma.TransactionClient) => {
       const rows: DocumentFacts[] = await tx.$queryRaw(Prisma.sql`SELECT "id", "entityType"::text AS "entityType", "entityId",
         "tenantId", "deletedAt" FROM "documents" WHERE "id" = ${id} FOR SHARE`);

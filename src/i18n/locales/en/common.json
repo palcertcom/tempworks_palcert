@@ -1,4 +1,9 @@
 {
+  "accountSecurity": {
+    "unlock": "Unlock the account for {{account}}? This clears failed sign-in attempts and keeps the password and account status unchanged.",
+    "reset": "Send a reset link to the registered email for {{account}}? The password stays unchanged until the link is used.",
+    "profile": "Open my profile"
+  },
   "actions": {
     "save": "Save",
     "saveChanges": "Save changes",

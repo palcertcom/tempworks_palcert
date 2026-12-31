@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
-async function platformWrites(c, http, tokens, mailbox) {
+async function platformWrites(c, http, tokens, mailbox, mail) {
   const { freshPlatformFactor } = require('../../dist/src/saas/platform-admin/platform-admin.guard');
   const now = Date.now();
   assert.equal(freshPlatformFactor(now - 1800000, now), true);
@@ -52,8 +52,11 @@ async function platformWrites(c, http, tokens, mailbox) {
       (await c.query(`SELECT 1 FROM platform_audit_logs WHERE "actorId"='platform-step'`)).rowCount,
       2,
     );
+    await (await import('./account-security.mjs')).checkAccountSecurity(c, http, mail);
     const rotated = await http(null, 'POST', '/auth/refresh', 200, { refreshToken: verified.refreshToken });
     tokens.step = rotated.accessToken;
+    for (const path of ['/users/bob/unlock', '/auth/admin/reset-password/bob'])
+      assert.equal((await http('step', 'POST', path, 403, {})).code, 'AUTH.ACCOUNT_ACTION_MFA');
     await http('step', 'POST', path, 403, grant);
   } finally {
     if (prior === undefined) delete process.env.PLATFORM_ADMIN_HTTP_ENABLED;
@@ -63,7 +66,7 @@ async function platformWrites(c, http, tokens, mailbox) {
    UPDATE users SET "refreshToken"=NULL, "deletedAt"=now() WHERE id='platform-step'`);
   }
 }
-export async function roleWrites(c, http, tokens, mailbox) {
+export async function roleWrites(c, http, tokens, mailbox, mail) {
   const call = (method, p, status, d) => http('admin', method, p, status, d);
   const p = '/users/agent/permissions',
     grant = { permission: 'employees:read', granted: false };
@@ -85,7 +88,7 @@ export async function roleWrites(c, http, tokens, mailbox) {
     );
     for (const level of ['SUPPORT', 'OPERATOR', 'NONE'])
       await call('PUT', '/users/admin-test/platform-admin-level', 200, { level });
-    await platformWrites(c, http, tokens, mailbox);
+    await platformWrites(c, http, tokens, mailbox, mail);
     await c.query("DELETE FROM users WHERE id='admin-test'");
     const r = await call('POST', '/roles', 201, dto);
     assert.equal(r.permissions.length, 1);

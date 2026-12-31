@@ -31,7 +31,8 @@ export async function documentWrites(c, http, ids, live, tokens) {
     uploads.push(options.keyPrefix);
     return { url: options.keyPrefix + '/private.pdf' };
   };
-  storage.readStoredFile = async () => bytes;
+  let reads = 0;
+  storage.readStoredFile = async () => { reads++; return bytes; };
   const path = '/documents',
     type = randomUUID(),
     role = randomUUID();
@@ -75,6 +76,44 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await http('admin', 'DELETE', path + '/' + expired.id, 200);
     const originalDoc = await post('alice', '/upload', 201, data);
     const p = path + '/' + originalDoc.id;
+    // Exercise the real AO GET on its read-only pool, including the URL
+    // shared by the mobile download button and inline document viewer.
+    const file = async (who, status, attachment = false) => {
+      const before = reads;
+      const res = await fetch(live.origin + '/api/v1' + p + '/file' + (attachment ? '?download=1' : ''), {
+        headers: { Authorization: 'Bearer ' + tokens[who] },
+      });
+      assert.equal(res.status, status, 'document file for ' + who);
+      assert.equal(reads - before, status === 200 ? 1 : 0);
+      if (status !== 200) {
+        assert.doesNotMatch(await res.text(), /private\.pdf|%PDF/);
+        return;
+      }
+      assert.match(res.headers.get('cache-control'), /private, no-store/);
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+      assert.match(res.headers.get('content-type'), /^application\/pdf/);
+      const disposition = res.headers.get('content-disposition');
+      assert.match(disposition, attachment ? /^attachment;/ : /^inline;/);
+      assert.doesNotMatch(disposition, /private\.pdf/);
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
+    };
+    await file('alice', 200);
+    await file('other', 404);
+    // A platform SUPER can read both tenants. A role name alone must not
+    // keep that access after revocation, even with the same session token.
+    await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('doc-super','admin','SUPER')`);
+    try {
+      await file('admin', 200, true);
+      await c.query(`UPDATE documents SET "tenantId"='B',"entityId"=$1 WHERE id=$2`, [ids.B, originalDoc.id]);
+      await file('admin', 200);
+      await file('admin', 200, true);
+      await file('alice', 404, true);
+      await c.query("DELETE FROM platform_admins WHERE id='doc-super'");
+      await file('admin', 404);
+    } finally {
+      await c.query("DELETE FROM platform_admins WHERE id='doc-super'");
+      await c.query(`UPDATE documents SET "tenantId"='A',"entityId"=$1 WHERE id=$2`, [ids.A, originalDoc.id]);
+    }
     const endpoint = path + '/entity-counts?entityType=EMPLOYEE&ids=';
     const counts = (who, status = 200) => http(who, 'GET', endpoint + ids.A + ',' + ids.B, status);
     const checkCount = async (who, id) => {
@@ -175,6 +214,8 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await c.query('UPDATE document_types SET "isActive"=false WHERE id=$1', [type]);
     await post('alice', '/upload', 404, data);
     await http('other', 'PATCH', p, 404, { name: 'Foreign' });
+    await file('alice', 200, true);
+    await file('other', 404);
     const retained = await http('alice', 'PATCH', p, 200, { name: 'Archived type', documentTypeId: type });
     assert.equal(retained.tenantId, null);
     const zip = await fetch(live.origin + '/api/v1/documents/bulk-download', {
@@ -194,12 +235,20 @@ export async function documentWrites(c, http, ids, live, tokens) {
     await post('other', renew, 404, {});
     const fresh = await post('alice', renew, 201, { expiryDate: '2030-01-01' });
     assert.equal(fresh.renewedFromId, originalDoc.id);
+    for (const [doc, event] of [[originalDoc.id,'DOCUMENT_UPLOADED'],[originalDoc.id,'DOCUMENT_APPROVED'],[fresh.id,'DOCUMENT_RENEWED']]) {
+      const {rows} = await c.query(`SELECT "tenantId","userId" FROM notification_email_outbox
+        WHERE "documentId"=$1 AND "eventType"=$2 UNION ALL SELECT "tenantId","userId" FROM notification_email_deferrals
+        WHERE "documentId"=$1 AND "eventType"=$2`,[doc,event]);
+      assert.ok(rows.length > 0 && rows.every(r => r.tenantId === 'A' && r.userId !== 'other'),event);
+      assert.equal(new Set(rows.map(r=>r.userId)).size,rows.length);
+    }
     await post('alice', renew, 409, {});
     assert.equal(uploads.length, 3);
     await http('alice', 'POST', p + '/unarchive', 409, {});
     await http('other', 'DELETE', path + '/' + fresh.id, 403);
     await http('admin', 'DELETE', path + '/' + fresh.id, 200);
     await http('admin', 'DELETE', p, 200);
+    await file('alice', 404);
     const beforeProof = await checkCount('alice', ids.A);
     const attendance = randomUUID();
     await c.query(
@@ -222,7 +271,16 @@ export async function documentWrites(c, http, ids, live, tokens) {
     );
     const grant = await http('admin', 'POST', permissions, 201, { canView: false });
     assert.equal(grant.canView, false);
-    return { documentRoutes: 10 };
+    // Keep the subsequent inbox and rollback fixtures independent of these real side effects.
+    const documents = [expired.id, originalDoc.id, fresh.id, proof.id];
+    const bells = await c.query(
+      `DELETE FROM notifications WHERE params->>'documentId'=ANY($1::text[])
+       RETURNING "tenantId","userId","eventType"`, [documents],
+    );
+    assert.ok(bells.rowCount && bells.rows.every(r => r.tenantId === 'A' && r.userId !== 'other'));
+    await c.query('DELETE FROM notification_email_deferrals WHERE "documentId"=ANY($1::text[])', [documents]);
+    await c.query('DELETE FROM notification_email_outbox WHERE "documentId"=ANY($1::text[])', [documents]);
+    return { documentRoutes: 10, documentFileChecks: 10 };
   } finally {
     storage.uploadFile = original;
     await c.query(

@@ -204,7 +204,7 @@ secTest('REV07-03-EXTENDED-QUERY-PARSER', { area: 'tenancy', sec: ['REV-07', 'BD
   ctx.note(`${QUERY_CASES.length} query cases + __proto__`);
 });
 
-secTest('REV07-04-SWAGGER-YAML-ROUNDTRIP', { area: 'tenancy', sec: ['REV-07', 'REV-02'], title: 'the public API description is served as JSON and YAML by the running application; the YAML (dumped by js-yaml 4.3.2 under @nestjs/swagger 11.4.8, which declares 5.5.0) parses back to exactly the JSON document, without anchors' }, async () => {
+secTest('REV07-04-SWAGGER-YAML-ROUNDTRIP', { area: 'tenancy', sec: ['REV-07', 'REV-02'], title: 'the public API description is served as JSON and YAML by the running application; the YAML (dumped by js-yaml 4.3.3 under @nestjs/swagger 11.4.8, which declares 5.5.0) parses back to exactly the JSON document, without anchors' }, async () => {
   ready();
   const j = await send('GET', '/api/docs-json', { auth: false });
   const y = await send('GET', '/api/docs-yaml', { auth: false });

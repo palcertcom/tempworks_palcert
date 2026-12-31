@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -9,11 +10,11 @@ import {
   Post,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { randomUUID } from 'node:crypto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PlatformOnly, PlatformAction } from '../auth/tenant-authority';
-import { NotificationsService, parseRoleDefaultsPayload } from '../notifications/notifications.service';
+import { notificationContext } from './notification-writer';
+import { parseRoleDefaultsPayload } from '../notifications/notifications.service';
 import { NotificationsAdminController } from '../notifications/notifications-admin.controller';
 import { DocumentDigestCron } from '../notifications/document-digest.cron';
 import { VersionWatcherService } from '../notifications/version-watcher.service';
@@ -30,56 +31,8 @@ const events = [
   'SYSTEM_BULK_JOB_RESULT',
   'SYSTEM_VERSION_UPDATED',
 ];
-// Preserve the canonical audience, preference, delivery and dedup policy.
-// Translate the service's fixed SQL statements to bound commands only.
 function fanout(tx: Tx, scope: string | null, event: string, flags: FeatureFlagsService) {
-  const db = new Proxy(tx as any, {
-    get(client, key: string) {
-      if (key === 'notification')
-        return {
-          findFirst: (args: any) => tx.notification.findFirst(args),
-          create: async ({ data: d }: any) => {
-            if ((d.tenantId ?? null) !== scope || !events.includes(event) || !d.userId)
-              throw new ForbiddenException();
-            const n = await namedWrite(
-              'announce',
-              () =>
-                tx.$executeRaw`INSERT INTO notifications(id,"tenantId","userId",title,message,"titleKey","messageKey",params,type,"eventType","relatedEntity","relatedEntityId",priority) VALUES(${randomUUID()},${scope},${d.userId},${d.title},${d.message},${d.titleKey ?? null},${d.messageKey ?? null},${JSON.stringify(d.params ?? null)}::jsonb,${d.type}::"NotificationType",${event},${d.relatedEntity ?? null},${d.relatedEntityId ?? null},${d.priority ?? 3})`,
-            );
-            if (n !== 1) throw new ConflictException();
-          },
-        };
-      if (key === '$queryRawUnsafe')
-        return async (sql: string, id: string) => {
-          if (sql.includes('FROM "notification_preferences"'))
-            return tx.$queryRaw`SELECT preferences FROM notification_preferences WHERE "userId"=${id} FOR SHARE`;
-          if (sql.includes('r."notificationDefaults" AS defaults'))
-            return tx.$queryRaw`SELECT r."notificationDefaults" AS defaults FROM users x JOIN roles r ON x."roleId"=r.id WHERE x.id=${id} FOR SHARE OF x,r`;
-          throw new ForbiddenException();
-        };
-      if (key === '$executeRawUnsafe')
-        return async (sql: string, ...v: any[]) => {
-          if (
-            !sql.startsWith('INSERT INTO "notification_email_outbox"') ||
-            v.length !== 15 ||
-            v[0] !== scope ||
-            !events.includes(v[4])
-          )
-            throw new ForbiddenException();
-          requireOne(
-            await tx.$queryRaw<
-              any[]
-            >`SELECT id FROM users WHERE id=${v[1]} AND email=${v[2]} AND status='ACTIVE' AND "deletedAt" IS NULL FOR SHARE`,
-          );
-          if (v[12])
-            return tx.$executeRaw`INSERT INTO notification_email_deferrals("tenantId","userId",email,name,"eventType",title,message,locale,"relatedEntity","relatedEntityId",params,"eventClass","notBefore",reason,"documentId","createdAt") VALUES(${v[0]},${v[1]},${v[2]},${v[3]},${v[4]},${v[5]},${v[6]},${v[7]},${v[8]},${v[9]},${v[10]}::jsonb,${v[11]},${v[12]},${v[13]},${v[14]},now())`;
-          return tx.$executeRaw`INSERT INTO notification_email_outbox("tenantId","userId",email,name,"eventType",title,message,locale,"relatedEntity","relatedEntityId",params,status,"eventClass","documentId") VALUES(${v[0]},${v[1]},${v[2]},${v[3]},${v[4]},${v[5]},${v[6]},${v[7]},${v[8]},${v[9]},${v[10]}::jsonb,'PENDING',${v[11]},${v[14]})`;
-        };
-      const v = client[key];
-      return typeof v === 'function' ? v.bind(client) : v;
-    },
-  });
-  const notifications = new NotificationsService(db, { client: () => db } as any, flags);
+  const { db, notifications } = notificationContext(tx, scope, event, flags);
   return new NotificationsAdminController(
     notifications,
     db,

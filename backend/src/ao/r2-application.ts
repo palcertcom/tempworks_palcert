@@ -33,6 +33,10 @@ import { Global, Module, ValidationPipe, DynamicModule, ServiceUnavailableExcept
 import { NestFactory, ModulesContainer } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import { AO_LAB_READER } from '../prisma/prisma.module';
+import { ManualExpiryScan } from '../compliance/compliance.controller';
+import { AoExpiryScan } from './expiry-scan';
+import { PlatformReviewAudit } from '../finance/platform-financial-review.controller';
+import { AoReviewAudit } from './review-audit';
 import { AoAccess } from './access';
 import { AoAdmission } from './admission';
 import { AoApplication } from './application';
@@ -96,12 +100,14 @@ export async function prepareR2(
     module: IsolatedR2,
     imports: [AppModule],
     controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes, LocksRoutes, BackupRoutes, RecycleRoutes],
-    exports: [AO_LAB_READER],
+    exports: [AO_LAB_READER, PlatformReviewAudit, ManualExpiryScan],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
       { provide: AoAdmission, useValue: lease },
       { provide: R2Writes, useValue: new R2Writes(writer, lease) },
       { provide: AoAccess, useValue: new AoAccess(writer, lease) },
+      { provide: PlatformReviewAudit, useClass: AoReviewAudit },
+      { provide: ManualExpiryScan, useClass: AoExpiryScan },
       { provide: BackupCompletion, useValue: new BackupCompletion(writer, lease) },
       AoNotes,
       AoSideTables,

@@ -25,6 +25,8 @@
     "DESTRUCTIVE_OPERATIONS_FROZEN": "Kalıcı silme ve veritabanı temizliği sistem yöneticisi tarafından geçici olarak devre dışı bırakıldı."
   },
   "auth": {
+    "ACCOUNT_ACTION_MFA": "Profilinizden iki faktörlü doğrulamayı etkinleştirip doğrulama koduyla tekrar oturum açın. İşlemi doğrulamadan sonraki 30 dakika içinde tekrarlayın.",
+    "RESET_DELIVERY_FAILED": "E-posta hizmeti sıfırlama bağlantısının gönderildiğini onaylamadı. Tekrar denemeden önce teslimatı kontrol edin.",
     "INVALID_CREDENTIALS": "Geçersiz e-posta veya şifre.",
     "ACCOUNT_LOCKED": "Hesabınız geçici olarak kilitlendi. Lütfen daha sonra tekrar deneyin.",
     "ACCOUNT_INACTIVE": "Hesabınız aktif değil.",

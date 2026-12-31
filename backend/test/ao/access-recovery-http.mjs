@@ -10,14 +10,15 @@ const require = createRequire(import.meta.url);
 // generated here, and the mail provider is a local fake at the transport
 // boundary (no network). Each case is reported by name; any failure fails
 // the run after all cases were tried.
-export async function accessRecovery(c, http, live, tokens, mailbox) {
-  const mail = live.app.get(require('../../dist/src/email/email.service').EmailService);
+export async function accessRecovery(c, http, live, tokens, mailbox, mail) {
+  mail ??= live.app.get(require('../../dist/src/email/email.service').EmailService);
   const https = require('https');
   const saved = {
     request: https.request,
     apiKey: mail.apiKey,
     fetch: globalThis.fetch,
     logger: { log: mail.logger.log, warn: mail.logger.warn, error: mail.logger.error },
+    console: { log: console.log, warn: console.warn, error: console.error },
   };
   const env = {
     RECAPTCHA_SECRET_KEY: 'test-only',
@@ -91,7 +92,7 @@ export async function accessRecovery(c, http, live, tokens, mailbox) {
     Object.assign(process.env, env);
     mail.apiKey = env.RESEND_API_KEY;
     for (const level of ['log', 'warn', 'error'])
-      mail.logger[level] = (...args) => logs.push(args.map(String).join(' '));
+      mail.logger[level] = console[level] = (...args) => logs.push(args.map(String).join(' '));
     https.request = (opts, callback) => {
       assert.equal(opts.hostname, 'api.resend.com');
       const req = new EventEmitter();
@@ -99,13 +100,15 @@ export async function accessRecovery(c, http, live, tokens, mailbox) {
       req.write = (chunk) => (body += chunk);
       req.setTimeout = () => req;
       req.destroy = (err) => req.emit('error', err);
-      req.end = () => {
+      req.end = (chunk) => {
+        if (chunk) body += chunk;
         const msg = JSON.parse(body);
         const { status, delay } = provider;
         setTimeout(() => {
           if (status < 300) provider.sent.push({ to: msg.to, subject: msg.subject, html: msg.html });
           const res = new EventEmitter();
           res.statusCode = status;
+          res.resume = () => res;
           callback(res);
           res.emit('data', JSON.stringify(status < 300 ? { id: 'synthetic' } : { message: 'refused ' + msg.to }));
           res.emit('end');
@@ -407,6 +410,7 @@ export async function accessRecovery(c, http, live, tokens, mailbox) {
     mail.apiKey = saved.apiKey;
     globalThis.fetch = saved.fetch;
     Object.assign(mail.logger, saved.logger);
+    Object.assign(console, saved.console);
     for (const [k, v] of Object.entries(before)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;

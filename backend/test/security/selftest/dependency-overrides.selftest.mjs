@@ -17,11 +17,11 @@ const semver = req('semver');
 
 // The relation, the reason it exists and the test below that covers it.
 export const OUT_OF_RANGE = [
-  { parent: '@nestjs/cli', parentVersion: '11.0.24', dep: 'glob', range: '13.0.6', resolved: '14.0.9', test: 'nest build assets', scope: 'build' },
-  { parent: '@nestjs/swagger', parentVersion: '11.4.8', dep: 'js-yaml', range: '5.5.0', resolved: '4.3.2', test: 'OpenAPI YAML' },
+  { parent: '@nestjs/cli', parentVersion: '11.0.24', dep: 'glob', range: '13.0.6', resolved: '15.0.14', test: 'nest build assets', scope: 'build' },
+  { parent: '@nestjs/swagger', parentVersion: '11.4.8', dep: 'js-yaml', range: '5.5.0', resolved: '4.3.3', test: 'OpenAPI YAML' },
   { parent: '@prisma/config', parentVersion: '7.10.1', dep: 'effect', range: '3.20.0', resolved: '3.22.6', test: 'Prisma config' },
-  { parent: 'archiver-utils', parentVersion: '2.1.0', dep: 'glob', range: '^7.1.4', resolved: '14.0.9', test: 'archive helpers' },
-  { parent: 'archiver-utils', parentVersion: '3.0.4', dep: 'glob', range: '^7.2.3', resolved: '14.0.9', test: 'archive helpers' },
+  { parent: 'archiver-utils', parentVersion: '2.1.0', dep: 'glob', range: '^7.1.4', resolved: '15.0.14', test: 'archive helpers' },
+  { parent: 'archiver-utils', parentVersion: '3.0.4', dep: 'glob', range: '^7.2.3', resolved: '15.0.14', test: 'archive helpers' },
   { parent: 'exceljs', parentVersion: '4.4.0', dep: 'unzipper', range: '^0.10.11', resolved: '0.12.5', test: 'XLSX round trip' },
   { parent: 'exceljs', parentVersion: '4.4.0', dep: 'uuid', range: '^8.3.0', resolved: '11.1.1', test: 'XLSX round trip' },
   { parent: 'prisma', parentVersion: '7.10.1', dep: 'mysql2', range: '3.24.4', resolved: '3.25.0', test: 'MySQL driver loading, offline formatting' },
@@ -93,7 +93,7 @@ function fixtureTree() {
   return dir;
 }
 
-test('REV-02: archive helpers 2.1.0 and 3.0.4 expand patterns with glob 14 as the archive code expects', (t) => {
+test('REV-02: archive helpers 2.1.0 and 3.0.4 expand patterns with glob 15 as the archive code expects', (t) => {
   const excel = createRequire(req.resolve('exceljs'));
   const archiver = createRequire(excel.resolve('archiver'));
   const stream = createRequire(archiver.resolve('zip-stream'));
@@ -102,7 +102,7 @@ test('REV-02: archive helpers 2.1.0 and 3.0.4 expand patterns with glob 14 as th
   const sorted = (list) => [...list].sort();
   for (const [label, parent, version] of [['archiver', archiver, '2.1.0'], ['zip-stream', stream, '3.0.4']]) {
     const utils = parent('archiver-utils');
-    assert.equal(createRequire(parent.resolve('archiver-utils'))('glob/package.json').version, '14.0.9', label);
+    assert.equal(createRequire(parent.resolve('archiver-utils'))('glob/package.json').version, '15.0.14', label);
     assert.equal(parent('archiver-utils/package.json').version, version, label);
     const { file } = utils;
     assert.deepEqual(sorted(file.expand({ cwd: dir }, '**/*.txt')), ['a.txt', 'nested/deep/c.txt', 'ملف عربي.txt'], `${label}: nested and non-ASCII names`);
@@ -173,9 +173,9 @@ test('REV-02: XLSX round trip keeps Arabic text, amounts, formulas, RTL view and
   assert.deepEqual(rows.slice(1, 4), amounts);
 });
 
-test('REV-02: nest build copied the 12 locale catalogs through glob 14 unchanged', () => {
+test('REV-02: nest build copied the 12 locale catalogs through glob 15 unchanged', () => {
   const fromCli = createRequire(req.resolve('@nestjs/cli/package.json'));
-  assert.equal(fromCli('glob/package.json').version, '14.0.9');
+  assert.equal(fromCli('glob/package.json').version, '15.0.14');
   const src = join(BACKEND_DIR, 'src', 'common', 'i18n', 'locales');
   const matched = fromCli('glob').sync('common/i18n/locales/**/*.json', { cwd: join(BACKEND_DIR, 'src') }).map(p => p.split(sep).join('/')).sort();
   assert.equal(matched.length, 12);
@@ -191,9 +191,9 @@ test('REV-02: nest build copied the 12 locale catalogs through glob 14 unchanged
   }
 });
 
-test('REV-02: the OpenAPI YAML writer used by @nestjs/swagger round-trips a document through js-yaml 4.3.2', () => {
+test('REV-02: the OpenAPI YAML writer used by @nestjs/swagger round-trips a document through js-yaml 4.3.3', () => {
   const fromSwagger = createRequire(req.resolve('@nestjs/swagger'));
-  assert.equal(fromSwagger('js-yaml/package.json').version, '4.3.2');
+  assert.equal(fromSwagger('js-yaml/package.json').version, '4.3.3');
   const jsyaml = fromSwagger('js-yaml');
   const shared = { type: 'string', description: 'وصف عربي: "quoted" & <tag>' };
   const doc = {
