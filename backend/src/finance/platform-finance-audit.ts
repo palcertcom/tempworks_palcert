@@ -45,6 +45,18 @@ export interface PlatformFinanceAuditEvent {
   userAgent?: string | null;
 }
 
+export interface PlatformFinanceAuditRow {
+  actorId: string;
+  tenantId: string | null;
+  action: PlatformFinanceAction;
+  reason: string;
+  target: Record<string, string | number | boolean | null>;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export type AppendFinanceAudit = (row: PlatformFinanceAuditRow) => Promise<void>;
+
 const logger = new Logger('PlatformFinanceAudit');
 
 /** The correlation id of the current request (ALS frame), or a fresh one. */
@@ -64,21 +76,25 @@ export function platformAuditUnavailable(): ServiceUnavailableException {
 export async function recordPlatformFinanceRead(
   prisma: PrismaService,
   event: PlatformFinanceAuditEvent,
+  append?: AppendFinanceAudit,
 ): Promise<void> {
   const requestId = requestCorrelationId();
   try {
-    // @tenant-reviewed: phase2b-platform-finance-audit (append-only platform audit row)
-    await (prisma as any).platformAuditLog.create({
-      data: {
-        actorId: event.actorId,
-        tenantId: event.tenantId ?? null,
-        action: event.action,
-        reason: PLATFORM_FINANCE_AUDIT_REASON,
-        target: { outcome: event.outcome, requestId, ...(event.metadata ?? {}) },
-        ip: event.ip ?? null,
-        userAgent: event.userAgent ? String(event.userAgent).slice(0, 256) : null,
-      },
-    });
+    const data: PlatformFinanceAuditRow = {
+      actorId: event.actorId,
+      tenantId: event.tenantId ?? null,
+      action: event.action,
+      reason: PLATFORM_FINANCE_AUDIT_REASON,
+      target: { outcome: event.outcome, requestId, ...(event.metadata ?? {}) },
+      ip: event.ip ?? null,
+      userAgent: event.userAgent ? String(event.userAgent).slice(0, 256) : null,
+    };
+    if (append) {
+      await append(data);
+    } else {
+      // @tenant-reviewed: phase2b-platform-finance-audit (append-only platform audit row)
+      await (prisma as any).platformAuditLog.create({ data });
+    }
   } catch (err: any) {
     // The error class only: the message may echo values of the statement.
     logger.error(`platform finance audit not recorded (${err?.code ?? err?.name ?? 'error'}); request ${requestId} refused`);

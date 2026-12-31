@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Optional, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -6,7 +6,15 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PlatformOnly } from '../auth/tenant-authority';
+import type { PlatformFinanceAuditRow } from './platform-finance-audit';
+import type { RevalidationCaller } from '../auth/actor-revalidation';
 import { PlatformFinancialReviewService } from './platform-financial-review.service';
+
+// Separate deployments can supply a narrow audit writer without exposing
+// their write connection to the service that reads financial records.
+export abstract class PlatformReviewAudit {
+  abstract append(user: RevalidationCaller, row: PlatformFinanceAuditRow): Promise<void>;
+}
 
 /**
  * Phase 2B (PHASE2A-PD-1, approved 2026-12-19; doc 107 §5) — the independent,
@@ -36,7 +44,10 @@ import { PlatformFinancialReviewService } from './platform-financial-review.serv
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('platform/financial-review')
 export class PlatformFinancialReviewController {
-  constructor(private readonly review: PlatformFinancialReviewService) {}
+  constructor(
+    private readonly review: PlatformFinancialReviewService,
+    @Optional() private readonly audit?: PlatformReviewAudit,
+  ) {}
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
@@ -55,9 +66,11 @@ export class PlatformFinancialReviewController {
     @Query('classification') classification?: string,
     @Query('tenantId') tenantId?: string,
   ) {
+    const audit = this.audit;
     return this.review.review(
       { page, pageSize, classification, tenantId },
       { id: String(user?.id ?? ''), ip: req.ip ?? null, userAgent: (req.headers['user-agent'] as string | undefined) ?? null },
+      audit ? (row) => audit.append(user, row) : undefined,
     );
   }
 }
