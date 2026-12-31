@@ -105,9 +105,7 @@ export class DocumentsService {
     private readonly storage: StorageService,
     private readonly pilot: PilotPrismaAccessor,
     private readonly tenantAuditLog: TenantAuditLogService,
-    // Optional so harness scripts that instantiate DocumentsService
-    // directly keep their existing arity; guarded with `?.` at the
-    // call site. forwardRef resolves the two-way Documents↔Contracts link.
+    // Optional for standalone harnesses. Resolve the two-way contracts dependency lazily.
     @Optional() @Inject(forwardRef(() => ContractsService)) private readonly contracts?: ContractsService,
     @Optional() @Inject(AO_LAB_READER) readPool?: PrismaService,
   ) {
