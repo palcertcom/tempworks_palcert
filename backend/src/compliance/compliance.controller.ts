@@ -1,6 +1,6 @@
 import { PlatformAction } from '../auth/tenant-authority';
 import {
-  Controller, Get, Patch, Param, Body, Query, UseGuards,
+  Controller, Get, Header, Optional, Patch, Param, Body, Query, UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { ComplianceService } from './compliance.service';
@@ -13,12 +13,21 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { documentPrincipal } from '../documents/document-access.policy';
 
+// The AO application provides a narrowly scoped writer. The ordinary
+// application keeps its existing ComplianceService implementation.
+export abstract class ManualExpiryScan {
+  abstract generate(user: any): Promise<{ message: string; total: number }>;
+}
+
 @ApiTags('Compliance')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('compliance')
 export class ComplianceController {
-  constructor(private readonly complianceService: ComplianceService) {}
+  constructor(
+    private readonly complianceService: ComplianceService,
+    @Optional() private readonly expiryScan?: ManualExpiryScan,
+  ) {}
 
   @Get('dashboard')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only')
@@ -64,10 +73,12 @@ export class ComplianceController {
   // Phase 1.3 (REV-039): generating alerts writes rows although it is a GET; platform scope needs OPERATOR, not the GET default (SUPPORT).
   @PlatformAction('OPERATOR')
   @Get('generate-alerts')
+  @Header('Cache-Control', 'private, no-store')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer')
   @RequirePermission('compliance:read')
   @ApiOperation({ summary: 'Scan and generate new compliance alerts (admin)' })
   generateAlerts(@CurrentUser() user: any) {
+    if (this.expiryScan) return this.expiryScan.generate(user);
     return this.complianceService.generateAlerts(documentPrincipal(user));
   }
 

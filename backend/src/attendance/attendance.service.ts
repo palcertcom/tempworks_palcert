@@ -20,8 +20,8 @@ import {
   ATTENDANCE_STATUSES,
 } from './dto/attendance.dto';
 import { randomUUID } from 'node:crypto';
-import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere } from '../auth/tenant-authority';
-import { authorizedTenantRoles } from '../auth/tenant-authority';
+import { hasPlatformAuthority, recordTenantOf, sessionTenantRecordWhere, authorizedTenantRoles } from '../auth/tenant-authority';
+import { attendanceSheetNames } from './worksheet-name';
 import {
   lockAttribution, lockScopeOf, tenantMayManage, employeeMonthLockKey, monthOf, distinctMonths,
   LockAttribution,
@@ -1074,13 +1074,13 @@ export class AttendanceService {
     employee: { firstName: string; lastName: string; employeeNumber?: string | null },
     month: number, year: number,
     dayMap: Map<number, any>,
-    companyProfile?: any,
+    sheetTitle: (name: string) => string, companyProfile?: any,
   ) {
     const MONTH_SK = ['Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'];
     const daysInMonth = new Date(year, month, 0).getDate();
     const fullName = [employee.firstName, employee.lastName].filter(Boolean).join(' ');
     const monthLabel = `${MONTH_SK[month - 1]} ${year}`;
-    const sheetName = (fullName || 'Timesheet').slice(0, 31);
+    const sheetName = sheetTitle(fullName);
 
     const sheet = workbook.addWorksheet(sheetName, {
       pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1 },
@@ -1422,9 +1422,9 @@ export class AttendanceService {
     }
 
     const exportTenantWhere = this.scope().tenantWhere(); // @tenant-reviewed: phase248-attendance-export-scope
-    const callerTenantWhere = this.callerTenantWhere(caller);
+    const visibility = attendanceExportScope(caller);
     const employees = await this.prisma.employee.findMany({ // @tenant-reviewed: phase318-tenant-public-jobs
-      where: { ...empWhere, ...exportTenantWhere, ...callerTenantWhere },
+      where: { ...empWhere, ...exportTenantWhere, ...visibility.employee },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
       select: {
         id:              true,
@@ -1445,7 +1445,7 @@ export class AttendanceService {
       where: {
         employeeId: { in: employeeIds },
         date:       { gte: from, lte: to },
-        ...exportTenantWhere,
+        ...exportTenantWhere, ...visibility.records,
       },
     });
 
@@ -1462,14 +1462,14 @@ export class AttendanceService {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'TempWorks Attendance Module';
     workbook.created = new Date();
-
+    const sheetTitle = attendanceSheetNames(tServer('attendance.summarySheetName', {}, locale, 'exports'));
     // ── Primary output: one Zeiterfassung sheet per employee,
     //    matching the reference payroll template. For multi-employee
     //    exports we still include the summary sheet below so HR can
     //    see every driver at a glance.
     for (const emp of employees) {
       const dayMap = recordMap.get(emp.id) ?? new Map<number, any>();
-      this.buildZeiterfassungSheet(workbook, emp, month, year, dayMap, companyProfile);
+      this.buildZeiterfassungSheet(workbook, emp, month, year, dayMap, sheetTitle, companyProfile);
     }
 
     // ── Secondary summary sheet — only when the caller asked for
@@ -2327,4 +2327,19 @@ export class AttendanceService {
       changes:  changes as any,
     });
   }
+}
+
+
+// Match Attendance Sheets even with the tenant pilot off. A requested ID,
+// driver filter or an agency grant can narrow the session scope, never widen it.
+function attendanceExportScope(caller: any) {
+  if (hasPlatformAuthority(caller)) return { employee: {}, records: {} };
+  const tenant = sessionTenantRecordWhere(caller);
+  if (!tenant || !caller?.agencyId) throw new ForbiddenException();
+  const employee = {
+    AND: [tenant, { agencyAccessGrants: { some: { agencyId: caller.agencyId, canView: true } } }],
+  };
+  const allowed = caller.readTenants?.map((t: { tenantId: string }) => t.tenantId) ?? [caller.tenantId];
+  const records = { employee, OR: [{ tenantId: null }, { tenantId: { in: allowed } }] };
+  return { employee, records };
 }

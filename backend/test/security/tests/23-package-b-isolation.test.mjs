@@ -117,7 +117,8 @@ secTest('ATT-EXPORT-PROFILE-CROSS-01', { area: 'attendance', sec: ['SEC-10'], ti
   const mk = async (tenant, name) => (await one(`INSERT INTO company_export_profiles (id, name, "legalName", "tenantId", "updatedAt") VALUES (gen_random_uuid()::text, $1, $1, $2, now()) RETURNING id`, [name, ids[`T_${tenant}`]])).id;
   const own = await mk('A', 'SECFIX PROFILE A EXPORT');
   const foreign = await mk('B', 'SECFIX PROFILE B SECRET');
-  const url = (p) => `/attendance/export/excel?month=11&year=2026&employeeId=${ids.E_A1}&companyProfileId=${p}`;
+  // Keep the company-profile comparison on an employee with an explicit canView grant.
+  const url = (p) => `/attendance/export/excel?month=11&year=2026&employeeId=${ids.E_A_V_MASS}&companyProfileId=${p}`;
   assertOk(await api('GET', url(own), { token: await A() }), 'attendance export with an own profile');
   const r = await api('GET', url(foreign), { token: await A() });
   const leaked = r.status < 300 && r.buffer.length > 0;
