@@ -1123,8 +1123,6 @@ export const documentsApi = {
     return apiFetch<PaginatedResponse<any>>(`/documents/entity/${entityType}/${entityId}${qs}`);
   },
 
-  getDashboard: () => apiFetch<any>('/documents/dashboard'),
-
   getDocTypePermissions: (documentTypeId: string) =>
     apiFetch<any[]>(`/documents/type-permissions/${documentTypeId}`),
 
@@ -1162,18 +1160,6 @@ export const employeeWorkflowApi = {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
     return apiFetch<any>(`/workflow/analytics${qs}`);
   },
-
-  updateEmployeeStage: (employeeId: string, data: any) =>
-    apiFetch<any>(`/workflow/employees/${employeeId}/stage`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }),
-
-  setEmployeeCurrentStage: (employeeId: string, stageId: string) =>
-    apiFetch<any>(`/workflow/employees/${employeeId}/current-stage`, {
-      method: 'PATCH',
-      body: JSON.stringify({ stageId }),
-    }),
 
   getTimeline: (employeeId: string) =>
     apiFetch<any[]>(`/workflow/timeline/${employeeId}`),
@@ -1237,8 +1223,6 @@ export const agenciesApi = {
   },
 
   getStats: (id: string) => apiFetch<any>(`/agencies/${id}/stats`),
-
-  listPublic: () => apiFetch<{ id: string; name: string }[]>('/agencies/public'),
 
   // Agency-wide permission overrides (admin-only)
   listPermissionOverrides: (id: string) =>
@@ -1408,8 +1392,6 @@ export const notificationsApi = {
       method: 'PUT',
       body: JSON.stringify({ preferences }),
     }),
-
-  getEventTypes: () => apiFetch<any[]>('/notifications/event-types'),
 };
 
 // ─── Users API ────────────────────────────────────────────────────────────────
@@ -1682,26 +1664,6 @@ export const reportsApi = {
   getDashboard: (params?: Record<string, any>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
     return apiFetch<any>(`/reports/dashboard${qs}`);
-  },
-
-  getEmployees: (params?: Record<string, any>) => {
-    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
-    return apiFetch<any>(`/reports/employees${qs}`);
-  },
-
-  getApplications: (params?: Record<string, any>) => {
-    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
-    return apiFetch<any>(`/reports/applications${qs}`);
-  },
-
-  getDocuments: (params?: Record<string, any>) => {
-    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
-    return apiFetch<any>(`/reports/documents${qs}`);
-  },
-
-  getCompliance: (params?: Record<string, any>) => {
-    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
-    return apiFetch<any>(`/reports/compliance${qs}`);
   },
 
   // CRUD
