@@ -39,6 +39,7 @@ import { PlatformReviewAudit } from '../finance/platform-financial-review.contro
 import { AoReviewAudit } from './review-audit';
 import { ActivationLinkIssuer } from '../users/users.controller';
 import { AoActivationLink } from './activation-link';
+import { BackupDownloadAudit } from '../backup/backup.service';
 import { AoAccess } from './access';
 import { AoAdmission } from './admission';
 import { AoApplication } from './application';
@@ -102,7 +103,7 @@ export async function prepareR2(
     module: IsolatedR2,
     imports: [AppModule],
     controllers: [...def.controllers, R2WriteRoutes, InboxRoutes, CalendarRoutes, CompanyRoutes, OperationsRoutes, SettingsRoutes, RequirementRoutes, FleetRoutes, ReportRoutes, HistoryRoutes, ContractRoutes, DocumentRoutes, MoneyRoutes, StaffRoutes, PermitRoutes, AgencyRoutes, PipelineRoutes, MoveRoutes, ApplicantRoutes, ConversionRoutes, DraftRoutes, AccountRoutes, TenantRoutes, RoleRoutes, DirectoryRoutes, BroadcastRoutes, LocksRoutes, BackupRoutes, RecycleRoutes],
-    exports: [AO_LAB_READER, PlatformReviewAudit, ManualExpiryScan, ActivationLinkIssuer],
+    exports: [AO_LAB_READER, PlatformReviewAudit, ManualExpiryScan, ActivationLinkIssuer, BackupDownloadAudit],
     providers: [
       { provide: AO_LAB_READER, useValue: reader },
       { provide: AoAdmission, useValue: lease },
@@ -112,6 +113,7 @@ export async function prepareR2(
       { provide: ManualExpiryScan, useClass: AoExpiryScan },
       { provide: ActivationLinkIssuer, useClass: AoActivationLink },
       { provide: BackupCompletion, useValue: new BackupCompletion(writer, lease) },
+      { provide: BackupDownloadAudit, useExisting: BackupCompletion },
       AoNotes,
       AoSideTables,
       {

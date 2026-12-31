@@ -7,6 +7,7 @@ import {
   InternalServerErrorException,
   OnModuleInit,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -90,6 +91,15 @@ function dirSize(p: string): bigint {
 
 const RESTORE_CONFIRM_PHRASE = 'RESTORE DATABASE';
 
+/**
+ * Records a backup download. The production (AO-1) application supplies one
+ * that writes through its qualified writer and fails the download when the
+ * record cannot be written; without it the audit log service records it.
+ */
+export abstract class BackupDownloadAudit {
+  abstract record(actorId: string | undefined, backupId: string, changes: Record<string, unknown>): Promise<void>;
+}
+
 // ── Service ────────────────────────────────────────────────────────────────────
 
 @Injectable()
@@ -116,6 +126,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private prisma: PrismaService,
     private auditLog: AuditLogService,
+    @Optional() private readonly downloadAudit?: BackupDownloadAudit,
   ) {
     // Durable by default: honour BACKUP_DIR (should point at a persistent
     // volume in production — see docs/DISASTER_RECOVERY_RUNBOOK.md). Falls
@@ -689,6 +700,11 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private async recordDownload(id: string, userId: string | undefined, userEmail: string | undefined, changes: Record<string, unknown>) {
+    if (this.downloadAudit) return this.downloadAudit.record(userId, id, changes);
+    await this.auditLog.log({ userId, userEmail, action: 'BACKUP_DOWNLOADED', entity: 'SystemBackup', entityId: id, changes });
+  }
+
   async getDownloadStream(id: string, userId?: string, userEmail?: string) {
     const record = await (this.prisma as any).systemBackup.findUnique({ where: { id } });
     if (!record) throw new NotFoundException(`Backup ${id} not found`);
@@ -712,19 +728,18 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
           child.stdout.destroy(new Error('export failed'));
         }
       });
-      await this.auditLog.log({
-        userId, userEmail, action: 'BACKUP_DOWNLOADED', entity: 'SystemBackup', entityId: id,
-        changes: { fileName: record.fileName, engine: 'stream' },
-      });
+      try {
+        await this.recordDownload(id, userId, userEmail, { fileName: record.fileName, engine: 'stream' });
+      } catch (e) {
+        child.kill('SIGTERM');
+        throw e;
+      }
       return { stream: child.stdout as Readable, fileName: `${this.pkgOf(record)}.tar`, fileSize: null as bigint | null, cancel: () => child.kill('SIGTERM') };
     }
     const p = this.downloadPath(record);
     if (!p) throw new NotFoundException('Backup artifact not found on disk (reconcile may have flagged it missing).');
 
-    await this.auditLog.log({
-      userId, userEmail, action: 'BACKUP_DOWNLOADED', entity: 'SystemBackup', entityId: id,
-      changes: { fileName: record.fileName },
-    });
+    await this.recordDownload(id, userId, userEmail, { fileName: record.fileName });
     return { stream: fs.createReadStream(p) as Readable, fileName: path.basename(p), fileSize: BigInt(fs.statSync(p).size) as bigint | null, cancel: () => undefined };
   }
 

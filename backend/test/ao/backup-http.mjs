@@ -84,6 +84,36 @@ export async function backupWrites(c, http, live, tokens) {
       await c.query(`UPDATE users SET "refreshToken"=$1 WHERE id='admin'`, [prior]);
     }
     await call('POST', '/' + key + '/verify', 200);
+    // A download is recorded by the writer before the file is served.
+    const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tw-backup-')), 'lab.dump');
+    fs.writeFileSync(file, 'backup-fixture');
+    patch('isStream', () => false);
+    patch('downloadPath', () => file);
+    const downloads = async () =>
+      (await c.query(`SELECT "userId" FROM audit_logs WHERE action='BACKUP_DOWNLOADED' AND "entityId"=$1`, [key])).rows;
+    const got = await fetch(live.origin + '/api/v1/backup/' + key + '/download', {
+      headers: { Authorization: 'Bearer ' + tokens.admin },
+    });
+    assert.equal(got.status, 200);
+    assert.equal(await got.text(), 'backup-fixture');
+    assert.deepEqual(await downloads(), [{ userId: 'admin' }], 'BACKUP_DOWNLOADED not recorded');
+    // Without a current SUPER grant the record is refused, and so is the file.
+    await c.query(`UPDATE platform_admins SET level='OPERATOR' WHERE id='backup-admin'`);
+    try {
+      const denied = await fetch(live.origin + '/api/v1/backup/' + key + '/download', {
+        headers: { Authorization: 'Bearer ' + tokens.admin },
+      });
+      assert.notEqual(denied.status, 200);
+      assert.equal((await downloads()).length, 1);
+    } finally {
+      await c.query(`UPDATE platform_admins SET level='SUPER' WHERE id='backup-admin'`);
+    }
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+    for (const name of ['isStream', 'downloadPath']) {
+      proto[name] = saved.get(name);
+      saved.delete(name);
+    }
     await call('POST', '/reconcile', 200);
     const check = (
       await c.query(`SELECT "createdById","verifyResult","fileMissing" FROM system_backups WHERE id=$1`, [

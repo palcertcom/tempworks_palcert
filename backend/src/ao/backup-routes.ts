@@ -9,6 +9,7 @@ import {
   Post,
   Res,
   ConflictException,
+  NotFoundException,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Response } from 'express';
@@ -17,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PlatformOnly, PlatformAction } from '../auth/tenant-authority';
-import { BackupService } from '../backup/backup.service';
+import { BackupDownloadAudit, BackupService } from '../backup/backup.service';
 import { BackupController } from '../backup/backup.controller';
 import { CreateBackupDto } from '../backup/dto/backup.dto';
 import { BACKUP_ADVISORY_LOCK_KEY, PURGE_ADVISORY_LOCK_KEY } from '../backup/backup-lock';
@@ -32,11 +33,35 @@ import type { AoAdmission } from './admission';
 
 // This adapter is registered only by the candidate application. It must
 // never import the candidate writer into the shared rollback entry point.
-export class BackupCompletion {
+export class BackupCompletion implements BackupDownloadAudit {
   constructor(
     private readonly db: PrismaService,
     private readonly lease: AoAdmission,
   ) {}
+  // GET /backup/:id/download: the legacy audit write fails on the read-only
+  // reader and was swallowed, so a download left no record. Here the record
+  // is written by the writer, for a current SUPER operator, before the file
+  // is served; a failure refuses the download.
+  async record(actorId: string | undefined, backupId: string, changes: Record<string, unknown>) {
+    if (!actorId || !backupId) throw new ForbiddenException();
+    await this.db.$transaction(async (tx) => {
+      await this.lease.guard(tx, true);
+      const [p] = await tx.$queryRaw<
+        any[]
+      >`SELECT 1 FROM platform_admins a JOIN users x ON x.id=a."userId" WHERE a."userId"=${actorId} AND a.level='SUPER' AND x."deletedAt" IS NULL FOR SHARE OF a,x`;
+      if (!p) throw new ForbiddenException();
+      const [b] = await tx.$queryRaw<any[]>`SELECT id FROM system_backups WHERE id=${backupId} FOR SHARE`;
+      if (!b) throw new NotFoundException();
+      await inAuthorizedWrite(() =>
+        namedWrite(
+          'audit_logs',
+          () =>
+            tx.$executeRaw`INSERT INTO audit_logs(id,"userId",action,entity,"entityId",changes) VALUES(${randomUUID()},${actorId},'BACKUP_DOWNLOADED','SystemBackup',${backupId},${JSON.stringify(changes)}::jsonb)`,
+        ),
+      );
+      await this.lease.guard(tx, true);
+    });
+  }
   // Finish an admitted operation even when the initiating browser signs
   // out. There is no caller-supplied callback or general transaction access.
   finishBackup(actorId: string, job: string, data: Record<string, any>) {
