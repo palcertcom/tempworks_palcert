@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { inReportSnapshot } from '../reports/report-snapshot';
 import { OWNER_TENANT_CONFLICT, financialRecordOwnershipSql } from '../reports/report-tenant-scope';
 import { tenantSelectionDenied } from '../auth/tenant-authority';
-import { recordPlatformFinanceRead } from './platform-finance-audit';
+import { recordPlatformFinanceRead, type AppendFinanceAudit } from './platform-finance-audit';
 
 /**
  * Phase 2B (PHASE2A-PD-1 = A plus independent financial review, approved
@@ -112,7 +112,7 @@ export class PlatformFinancialReviewService {
     return { page, pageSize, classification, tenantId };
   }
 
-  async review(q: ReviewQuery, actor: ReviewActor) {
+  async review(q: ReviewQuery, actor: ReviewActor, append?: AppendFinanceAudit) {
     let parsed: Awaited<ReturnType<PlatformFinancialReviewService['parse']>>;
     try {
       parsed = await this.parse(q);
@@ -127,7 +127,7 @@ export class PlatformFinancialReviewService {
             ? { scope: 'tenant', reason: 'tenant-selection-refused' }
             : { scope: 'review', reason: 'invalid-review-query' },
           ip: actor.ip, userAgent: actor.userAgent,
-        }).catch(() => undefined);
+        }, append).catch(() => undefined);
       }
       throw e;
     }
@@ -260,7 +260,7 @@ export class PlatformFinancialReviewService {
       },
       ip: actor.ip,
       userAgent: actor.userAgent,
-    });
+    }, append);
 
     return {
       scope: { kind: tenantId ? 'tenant' : 'platform', tenantId, classification: classification ?? 'ALL' },
