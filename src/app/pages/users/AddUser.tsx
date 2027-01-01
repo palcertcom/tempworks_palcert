@@ -15,6 +15,7 @@ import { PhoneInput } from '../../components/ui/PhoneInput';
 import { toast } from 'sonner';
 import { usersApi, rolesApi, agenciesApi, settingsApi, getCurrentUser } from '../../services/api';
 import { SuperUserTenantField, isSuperUser } from '../../components/ui/super-user-tenant-field';
+import { createUserPayload } from './create-user-payload';
 import { apiError } from '../../../i18n/apiError';
 import { useValidationErrors } from '../../../i18n/useValidationErrors';
 import { FieldError } from '../../components/ui/field-error';
@@ -185,35 +186,12 @@ export function AddUser() {
 
     setSubmitting(true);
     try {
-      const payload: any = {
-        firstName: form.firstName,
-        middleName: form.middleName || undefined,
-        lastName: form.lastName,
-        email: form.email,
-        roleId: form.roleId,
-        agencyId: form.agencyId,
-        // Phase 1B (#23) — backend ignores tenantId for non-SUPER callers.
-        ...(isSuperUser() && tenantId ? { tenantId } : {}),
-        jobTitle: form.jobTitle || undefined,
-        department: form.department || undefined,
-        startDate: form.startDate ? new Date(`${form.startDate}T00:00:00.000Z`).toISOString() : undefined,
-        status: form.status,
-        dateOfBirth: form.dateOfBirth ? new Date(`${form.dateOfBirth}T00:00:00.000Z`).toISOString() : undefined,
-        gender: form.gender || undefined,
-        citizenship: form.citizenship || undefined,
-        phone: form.phone || undefined,
-        addressLine1: form.addressLine1 || undefined,
-        addressLine2: form.addressLine2 || undefined,
-        city: form.city || undefined,
-        country: form.country || undefined,
-        postalCode: form.postalCode || undefined,
-        preferredLanguage: form.preferredLanguage || undefined,
-        timeZone: form.timeZone || undefined,
+      const payload = createUserPayload(form, {
         sendActivationEmail,
-      };
-      if (!sendActivationEmail && form.password) {
-        payload.password = form.password;
-      }
+        superUser: isSuperUser(),
+        tenantId,
+        activeTenantId: (currentUser as any)?.activeTenantId,
+      });
 
       const newUser = await usersApi.create(payload);
       if (photoFile && newUser?.id) {
