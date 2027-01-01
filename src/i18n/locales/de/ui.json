@@ -50,5 +50,27 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "pausedJobs": {
+    "title": "In dieser Version nicht automatisch aktiv",
+    "job": {
+      "scheduledBackups": "Geplante Sicherungen",
+      "backupStaleAlert": "Warnung, wenn keine aktuelle Sicherung vorhanden ist",
+      "stuckBackupRepair": "Bereinigen hängender Sicherungen",
+      "storagePurge": "Entfernen gelöschter Dateien aus dem Speicher",
+      "contractAutoEnd": "Automatisches Beenden von Mitarbeitern bei Vertragsende",
+      "contractReminders": "Benachrichtigungen zum Vertragsablauf von Mitarbeitern",
+      "noteReminders": "Benachrichtigungen für Notizerinnerungen",
+      "appointmentReminders": "Benachrichtigungen für Terminerinnerungen",
+      "pipelineDeadlines": "Benachrichtigungen zu Fristen von Workflow-Phasen",
+      "vehicleReminders": "Benachrichtigungen zu Fahrzeugservice, Wartung und Überfälligkeit",
+      "complianceAlerts": "Automatische Compliance-Warnungen",
+      "birthdayReminders": "Geburtstagsbenachrichtigungen für Mitarbeiter",
+      "versionAnnouncement": "Hinweise auf neue Versionen"
+    },
+    "hint": {
+      "manualBackup": "Erstellen und laden Sie Sicherungen auf dieser Seite manuell herunter.",
+      "savedOnly": "Erinnerungen werden gespeichert, aber es wird keine Benachrichtigung gesendet."
+    }
   }
 }

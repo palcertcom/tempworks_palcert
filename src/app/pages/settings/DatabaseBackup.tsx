@@ -1,3 +1,4 @@
+import { PausedJobsNotice } from '../../components/ao/PausedJobsNotice';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -137,6 +138,7 @@ export function DatabaseBackup() {
             <p className="text-muted-foreground mt-1">
               {t('settings.directZip.pageSubtitle', { defaultValue: 'Download database and uploaded files as ZIP archives, and review download activity.' })}
             </p>
+            <PausedJobsNotice jobs={['scheduledBackups', 'backupStaleAlert', 'stuckBackupRepair', 'storagePurge']} hint="manualBackup" />
           </div>
         </div>
         <div className="flex items-center gap-2">

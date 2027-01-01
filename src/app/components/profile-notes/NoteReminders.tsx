@@ -8,6 +8,7 @@
  * carries the note text; delivery follows the assignee's notification
  * settings.
  */
+import { PausedJobsNotice } from '../ao/PausedJobsNotice';
 import { formatAuditTime } from '../../../i18n/formatters';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -147,6 +148,7 @@ export function NoteReminders({ noteId, reminders, canCreate, onChanged }: Props
           </Button>
         )}
       </div>
+      {reminders.length > 0 && <PausedJobsNotice jobs={['noteReminders']} hint="savedOnly" />}
       {reminders.map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-2 text-xs bg-muted/40 rounded px-2 py-1" data-testid="note-reminder-row">
           <CalendarClock className="w-3 h-3 shrink-0" />

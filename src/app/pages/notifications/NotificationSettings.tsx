@@ -1,3 +1,4 @@
+import { PausedJobsNotice } from '../../components/ao/PausedJobsNotice';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -187,6 +188,7 @@ export function NotificationSettings() {
         <div className="flex-1">
           <h1 className="text-3xl font-semibold text-[#0F172A]">{t('notifications.settings.title')}</h1>
           <p className="text-muted-foreground mt-1">{t('notifications.settings.subtitle')}</p>
+          <PausedJobsNotice jobs={['noteReminders', 'appointmentReminders', 'contractReminders', 'contractAutoEnd', 'pipelineDeadlines', 'vehicleReminders', 'complianceAlerts', 'birthdayReminders', 'versionAnnouncement']} />
         </div>
         <Button onClick={handleSave} disabled={saving || !dirty}>
           {saving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}

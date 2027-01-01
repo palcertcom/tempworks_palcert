@@ -50,5 +50,27 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "pausedJobs": {
+    "title": "Not running automatically in this release",
+    "job": {
+      "scheduledBackups": "Scheduled backups",
+      "backupStaleAlert": "Alert when no recent backup exists",
+      "stuckBackupRepair": "Repairing backups stuck in progress",
+      "storagePurge": "Removing deleted files from storage",
+      "contractAutoEnd": "Ending employees automatically when their contract ends",
+      "contractReminders": "Employee contract expiry notifications",
+      "noteReminders": "Note reminder notifications",
+      "appointmentReminders": "Appointment reminder notifications",
+      "pipelineDeadlines": "Workflow stage deadline notifications",
+      "vehicleReminders": "Vehicle service, maintenance and overdue notifications",
+      "complianceAlerts": "Automatic compliance alerts",
+      "birthdayReminders": "Employee birthday notifications",
+      "versionAnnouncement": "New version announcements"
+    },
+    "hint": {
+      "manualBackup": "Create and download backups manually from this page.",
+      "savedOnly": "Reminders are saved, but no notification is sent."
+    }
   }
 }

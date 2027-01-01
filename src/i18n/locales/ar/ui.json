@@ -50,5 +50,27 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "pausedJobs": {
+    "title": "لا يعمل تلقائيًا في هذا الإصدار",
+    "job": {
+      "scheduledBackups": "النسخ الاحتياطي المجدول",
+      "backupStaleAlert": "التنبيه عند عدم وجود نسخة حديثة",
+      "stuckBackupRepair": "تصحيح النسخ العالقة قيد التشغيل",
+      "storagePurge": "حذف الملفات المحذوفة من التخزين",
+      "contractAutoEnd": "إنهاء الموظف تلقائيًا عند انتهاء عقده",
+      "contractReminders": "إشعارات انتهاء عقود الموظفين",
+      "noteReminders": "إشعارات تذكيرات الملاحظات",
+      "appointmentReminders": "إشعارات تذكيرات المواعيد",
+      "pipelineDeadlines": "إشعارات مواعيد مراحل سير العمل",
+      "vehicleReminders": "إشعارات خدمة المركبات وصيانتها والمتأخر منها",
+      "complianceAlerts": "تنبيهات الامتثال التلقائية",
+      "birthdayReminders": "إشعارات أعياد ميلاد الموظفين",
+      "versionAnnouncement": "إعلان النسخ الجديدة من النظام"
+    },
+    "hint": {
+      "manualBackup": "أنشئ النسخ الاحتياطية ونزّلها يدويًا من هذه الصفحة.",
+      "savedOnly": "يُحفظ التذكير، لكن لا يُرسل أي إشعار."
+    }
   }
 }

@@ -57,6 +57,7 @@ import type { AuthConfig } from '../auth/auth-config';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { Request, Response, NextFunction } from 'express';
 import { checkR2 } from './r2';
+import { pausedSchedule } from './paused-jobs';
 import type { Client } from 'pg';
 
 const suspended = [
@@ -139,6 +140,8 @@ export async function prepareR2(
         if (!suspended.includes(name) || !p.instance) continue;
         for (const hook of ['onModuleInit', 'onApplicationBootstrap'])
           if (typeof (p.instance as any)[hook] === 'function') (p.instance as any)[hook] = () => {};
+        if (name === 'BackupScheduleService')
+          (p.instance as any).status = pausedSchedule((p.instance as any).status.bind(p.instance));
         seen.add(name);
       }
     }

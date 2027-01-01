@@ -50,5 +50,27 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "pausedJobs": {
+    "title": "V tejto verzii sa nespúšťa automaticky",
+    "job": {
+      "scheduledBackups": "Plánované zálohy",
+      "backupStaleAlert": "Upozornenie, keď neexistuje aktuálna záloha",
+      "stuckBackupRepair": "Oprava zaseknutých záloh",
+      "storagePurge": "Odstraňovanie vymazaných súborov z úložiska",
+      "contractAutoEnd": "Automatické ukončenie zamestnanca po skončení zmluvy",
+      "contractReminders": "Upozornenia na koniec zmlúv zamestnancov",
+      "noteReminders": "Upozornenia na pripomienky poznámok",
+      "appointmentReminders": "Upozornenia na pripomienky stretnutí",
+      "pipelineDeadlines": "Upozornenia na termíny fáz pracovného postupu",
+      "vehicleReminders": "Upozornenia na servis, údržbu a omeškania vozidiel",
+      "complianceAlerts": "Automatické upozornenia na súlad",
+      "birthdayReminders": "Upozornenia na narodeniny zamestnancov",
+      "versionAnnouncement": "Oznámenia o nových verziách"
+    },
+    "hint": {
+      "manualBackup": "Zálohy vytvárajte a sťahujte ručne na tejto stránke.",
+      "savedOnly": "Pripomienky sa uložia, ale neodošle sa žiadne upozornenie."
+    }
   }
 }

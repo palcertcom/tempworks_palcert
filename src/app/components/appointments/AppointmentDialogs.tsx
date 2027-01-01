@@ -9,6 +9,7 @@
  * double-submitted save makes one appointment. The server decides every
  * permission and the eligible responsible users.
  */
+import { PausedJobsNotice } from '../ao/PausedJobsNotice';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -223,6 +224,7 @@ export function AppointmentFormDialog({ open, onClose, ownerType, ownerId, editi
               <Switch id="appointment-reminder-on" checked={draft.reminderOn} onCheckedChange={(v) => set({ reminderOn: !!v })} data-testid="appointment-reminder-on" />
               <Label htmlFor="appointment-reminder-on">{t('appointments.reminder')}</Label>
             </div>
+            {draft.reminderOn && <PausedJobsNotice jobs={['appointmentReminders']} hint="savedOnly" />}
             {draft.reminderOn && (
               <>
                 <div className="grid grid-cols-2 gap-3">

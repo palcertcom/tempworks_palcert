@@ -50,5 +50,27 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "pausedJobs": {
+    "title": "Bu sürümde otomatik olarak çalışmıyor",
+    "job": {
+      "scheduledBackups": "Zamanlanmış yedeklemeler",
+      "backupStaleAlert": "Güncel yedek olmadığında uyarı",
+      "stuckBackupRepair": "Takılı kalan yedeklemelerin düzeltilmesi",
+      "storagePurge": "Silinen dosyaların depolamadan kaldırılması",
+      "contractAutoEnd": "Sözleşmesi biten çalışanın otomatik olarak sonlandırılması",
+      "contractReminders": "Çalışan sözleşmesi bitiş bildirimleri",
+      "noteReminders": "Not hatırlatıcı bildirimleri",
+      "appointmentReminders": "Randevu hatırlatıcı bildirimleri",
+      "pipelineDeadlines": "İş akışı aşaması son tarih bildirimleri",
+      "vehicleReminders": "Araç servis, bakım ve gecikme bildirimleri",
+      "complianceAlerts": "Otomatik uyum uyarıları",
+      "birthdayReminders": "Çalışan doğum günü bildirimleri",
+      "versionAnnouncement": "Yeni sürüm duyuruları"
+    },
+    "hint": {
+      "manualBackup": "Yedekleri bu sayfadan elle oluşturup indirin.",
+      "savedOnly": "Hatırlatıcılar kaydedilir, ancak bildirim gönderilmez."
+    }
   }
 }
