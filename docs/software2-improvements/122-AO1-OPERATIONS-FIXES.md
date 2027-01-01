@@ -15,6 +15,15 @@ additive-only policy (101): new code paths only, no new table or column.
 | FX6 | Eight frontend wrappers to routes that do not exist | Dead code | Removed (no caller in the UI) | frontend type check |
 | FX7 | `GET /backup/:id/download` left no audit record | The audit insert failed on the read-only reader and was swallowed | `BackupDownloadAudit` (optional) → `BackupCompletion.record`: the record is written by the writer for a current SUPER operator before the file is served; a failure refuses the download | `backup-http.mjs` (download section) |
 
+## Fixed after the UI test (1 January 2027)
+
+The UI test of the AO-1 build in Chromium on synthetic data found these two.
+
+| ID | Operation | Cause | Fix | Test (AO-1 suite) |
+|----|-----------|-------|-----|-------------------|
+| F-1 | `GET /employees/:id/workflow`, `/training`, `/performance`, `/financial-profile`, `/agency-access`; `GET /applicants/:id/financial`, `/agency-history` | The handlers read the record without the caller: no agency check and no session-tenant check (the detail `GET /employees/:id` has both). HR of tenant B read a tenant A employee's stages, performance, banking profile and access grants (200), and another agency of the same tenant read them without a grant | Every per-employee read goes through the detail's check (`EmployeesController.readable`: own agency or a view grant, then the session tenant; another tenant answers 404 as the detail). The agency-access list stays with the employee's own agency, as the grant writes. The two applicant reads first run the applicant detail's check | `employee-read-scope-http.mjs` R1-R6 |
+| F-2 | Add User (`POST /users` from the screen) | The screen always sent `sendActivationEmail`, which is not in `CreateUserDto`. The AO-1 application validates with `forbidNonWhitelisted` → 400 for every Add User. Neither server ever read the flag: both decide from the password (none → PENDING and an activation e-mail; a password → that password, no e-mail) | The screen's body is built by `create-user-payload.ts` with DTO fields only; the checkbox only decides whether the password is sent. Server validation unchanged (still strict). A SUPER user sends `tenantId` only when it differs from the session tenant, and the server then refuses it instead of creating the account in the session tenant | `add-user-http.mjs` U1-U5 (posts the body the screen's own module builds) |
+
 Harness: the AO-1 suite now hands the legacy application the field projection,
 as `ao/release.ts` does in production (`projectFields`). Before, the suite
 read through the bare reader and could not see FX1.
