@@ -218,7 +218,9 @@ export class ApplicantsController {
   @RequirePermission('finance:read')
   @ApiOperation({ summary: 'Get financial profile (Candidates only)' })
   @ApiParam({ name: 'id', description: 'Applicant UUID' })
-  getFinancialProfile(@Param('id') id: string) {
+  async getFinancialProfile(@Param('id') id: string, @CurrentUser() user: any) {
+    // UI finding F-1: the same access as the applicant detail first.
+    await this.applicantsService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
     return this.applicantsService.getFinancialProfile(id);
   }
 
@@ -242,7 +244,9 @@ export class ApplicantsController {
   @RequirePermission('applicants:read')
   @ApiOperation({ summary: 'Get agency assignment history for an applicant' })
   @ApiParam({ name: 'id', description: 'Applicant UUID' })
-  getAgencyHistory(@Param('id') id: string) {
+  async getAgencyHistory(@Param('id') id: string, @CurrentUser() user: any) {
+    // UI finding F-1: the same access as the applicant detail first.
+    await this.applicantsService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
     return this.applicantsService.getAgencyHistory(id);
   }
 

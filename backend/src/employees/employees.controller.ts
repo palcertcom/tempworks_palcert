@@ -1,6 +1,6 @@
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { TenantAggregateRead } from '../auth/tenant-authority';
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, NotFoundException, Res, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, UseInterceptors, UploadedFile, BadRequestException, ForbiddenException, NotFoundException, Res, Headers } from '@nestjs/common';
 import { Response } from 'express';
 import { resolveAcceptLanguage } from '../common/i18n/server-translate';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
@@ -106,10 +106,19 @@ export class EmployeesController {
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee by ID' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.readable(id, user);
+  }
+
+  /**
+   * The employee as the caller may open it: agency access (own agency or a
+   * view grant) and, Phase 1.2 (BD-05), the same session-tenant rule as the
+   * list — a record of another tenant is indistinguishable from a missing
+   * one. Every per-employee read goes through it (UI finding F-1: the
+   * workflow, training, performance, financial-profile and agency-access
+   * views read the record with no caller).
+   */
+  private async readable(id: string, user: any): Promise<any> {
     const emp: any = await this.employeesService.findOne(id, { role: user?.role, agencyId: user?.agencyId, agencyIsSystem: user?.agencyIsSystem });
-    // Phase 1.2 (BD-05): the detail follows the same session-tenant rule as
-    // the list — a record of another tenant is indistinguishable from a
-    // missing one.
     if (sessionTenantRecordWhere(user) && recordTenantOf(emp) !== (user?.tenantId ?? null)) {
       throw new NotFoundException('Employee not found');
     }
@@ -140,7 +149,12 @@ export class EmployeesController {
   @Roles(...ADMIN_ROLES)
   @RequirePermission('employees:manage-agency-access')
   @ApiOperation({ summary: 'List agencies that have been granted access to this employee' })
-  listAgencyAccess(@Param('id') id: string) {
+  async listAgencyAccess(@Param('id') id: string, @CurrentUser() user: any) {
+    const emp = await this.readable(id, user);
+    // The grants stay with the employee's own agency, as the grant writes.
+    if (user?.agencyIsSystem !== true && emp?.agencyId !== user?.agencyId) {
+      throw new ForbiddenException('Access to this employee has not been granted to your agency');
+    }
     return this.employeesService.listAgencyAccess(id);
   }
 
@@ -197,7 +211,10 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee workflow stages' })
-  getWorkflow(@Param('id') id: string) { return this.employeesService.getWorkflow(id); }
+  async getWorkflow(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.readable(id, user);
+    return this.employeesService.getWorkflow(id);
+  }
 
   @Get(':id/compliance')
   @Roles(...ALL_ROLES)
@@ -219,19 +236,28 @@ export class EmployeesController {
   @Roles(...ALL_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee training history' })
-  getTraining(@Param('id') id: string) { return this.employeesService.getTraining(id); }
+  async getTraining(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.readable(id, user);
+    return this.employeesService.getTraining(id);
+  }
 
   @Get(':id/performance')
   @Roles('System Admin', 'HR Manager', 'Compliance Officer', 'Read Only')
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee performance metrics' })
-  getPerformance(@Param('id') id: string) { return this.employeesService.getPerformance(id); }
+  async getPerformance(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.readable(id, user);
+    return this.employeesService.getPerformance(id);
+  }
 
   @Get(':id/financial-profile')
   @Roles('System Admin', 'HR Manager', 'Finance', 'Compliance Officer', 'Read Only')
   @RequirePermission('finance:read')
   @ApiOperation({ summary: 'Get the banking/salary profile for an employee (from applicant financial profile via employeeId link)' })
-  getFinancialProfile(@Param('id') id: string) { return this.employeesService.getFinancialProfile(id); }
+  async getFinancialProfile(@Param('id') id: string, @CurrentUser() user: any) {
+    await this.readable(id, user);
+    return this.employeesService.getFinancialProfile(id);
+  }
 
   @Post()
   @Roles(...WRITE_ROLES)
