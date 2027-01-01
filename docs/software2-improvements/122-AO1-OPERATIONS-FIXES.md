@@ -28,11 +28,41 @@ Harness: the AO-1 suite now hands the legacy application the field projection,
 as `ao/release.ts` does in production (`projectFields`). Before, the suite
 read through the bare reader and could not see FX1.
 
-## Not changed: decisions needed
+## Decided (1 January 2027)
 
-| ID | Operation | Why not |
-|----|-----------|---------|
-| FX3a | `POST /agencies/bulk-assign-unassigned-tenant` | Re-stamps the tenant of existing agency rows in bulk. CLAUDE.md lists "re-stamp tenants" among the data changes that are never made; blocked in AO-1 on purpose |
-| FX3b | `POST /recycle-bin/cleanup/execute` | Deletes every tenant's business data (doc 100 F-7 freeze). Blocked in AO-1 on purpose |
-| FX5 | Background jobs (scheduled backups, staleness alert, contract status sweep, notification scheduler, e-mail worker, document digest) | Suspended in AO-1. Turning them on means automatic data changes and real notifications in production: a separate AO-1 phase that needs its own authorization |
-| — | `POST /workflows/assign-employee`, `PATCH /workflows/employee/:id/current-stage`, `POST /backup/:id/restore`, SaaS diagnostics | Unused by the UI or blocked on purpose (restore is a separate operational step) |
+The owner accepted the recommendation for each of these.
+
+| ID | Operation | Decision | Change |
+|----|-----------|----------|--------|
+| FX3a | `POST /agencies/bulk-assign-unassigned-tenant` | Stays blocked in AO-1. It re-stamps the tenant of existing agency rows in bulk, and CLAUDE.md lists "re-stamp tenants" among the data changes that are never made. An agency without a tenant is handled as a separate operational step with its own explicit authorization | None |
+| FX3b | `POST /recycle-bin/cleanup/execute` | Stays blocked in AO-1. It deletes every tenant's business data (doc 100 F-7 freeze) | None |
+| FX5 | Background jobs | Option A: the legacy schedulers stay suspended, and the application says so. Turning any of them on means automatic data changes and real notifications in production: a separate AO-1 phase, with its own authorization per job | See below |
+
+FX5 option A, what changed:
+
+- `ao/paused-jobs.ts` lists the effects a user can notice: scheduled backups,
+  the no-recent-backup alert, repair of backups stuck in RUNNING, the deferred
+  storage purge, ending employees when their contract ends, and the notifications
+  for contract expiry, note reminders, appointment reminders, workflow stage
+  deadlines, vehicles, compliance, birthdays and new versions.
+- `GET /backup/schedule` in AO-1 answers `active: false`, `nextRun: null`,
+  `pausedInRelease: true` and the paused backup jobs. Its access is unchanged
+  (platform only).
+- The screens show a notice in AO-1 only (`PausedJobsNotice`, the same list in
+  `src/app/components/ao/paused-jobs.ts`, in all six languages):
+  - backups page: the four backup jobs;
+  - notification settings: the paused notifications and the contract sweep;
+  - note reminders (existing reminders; AO-1 already hides creating one) and
+    the appointment reminder switch: "saved, but no notification is sent".
+- Not in the list, because AO-1 runs them itself when the operator sets the
+  mail cut-off (`TW_MAIL_FROM_UTC`, `ao/release.ts`): e-mail delivery of queued
+  notifications and the document expiry digest.
+- Test: `paused-jobs-http.mjs` P1-P5 (screen list = server list, every entry
+  translated, access unchanged, the schedule answer, no cron job or interval
+  registered in the running application).
+
+## Not changed
+
+| Operation | Why not |
+|-----------|---------|
+| `POST /workflows/assign-employee`, `PATCH /workflows/employee/:id/current-stage`, `POST /backup/:id/restore`, SaaS diagnostics | Unused by the UI or blocked on purpose (restore is a separate operational step) |
