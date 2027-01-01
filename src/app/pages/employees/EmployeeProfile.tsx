@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { AGENCY_PROFILE_TABS, employeeView } from './employee-agency-view';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
@@ -42,10 +43,12 @@ const EMPLOYEE_URL_TABS = ['overview', 'application', 'documents', 'contracts', 
 export function EmployeeProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { canEdit, canDelete, canView, can } = usePermissions();
+  const { canView, can } = usePermissions();
   const { t, i18n } = useTranslation(['pages', 'common']);
   const dir = i18n.dir();
   const currentUser = getCurrentUser();
+  // UI finding F-6: an agency role reads the record only (employee-agency-view).
+  const view = employeeView(currentUser?.role, can);
   // Permission-based: matches the `finance:read` permission seeded on
   // Finance/HR Manager roles and ticked in the Roles UI for custom
   // roles (Phase 7A, BD-07: System Admin needs the permission too).
@@ -53,7 +56,9 @@ export function EmployeeProfile() {
   const [employee, setEmployee] = useState<any>(null);
   // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
   // document (or a refresh) reopens it.
-  const [activeTab, setActiveTab] = useUrlTab(EMPLOYEE_URL_TABS, 'overview');
+  const [urlTab, setActiveTab] = useUrlTab(EMPLOYEE_URL_TABS, 'overview');
+  // An agency role opens the record tabs only (UI finding F-6).
+  const activeTab = view.agencyReader && !(AGENCY_PROFILE_TABS as readonly string[]).includes(urlTab) ? 'overview' : urlTab;
   // Phase 2 (TW-003): document links carry an opaque return context.
   const docNav = useNavigationOrigin();
   const scrollToAppSection = (sectionId: string) => {
@@ -187,7 +192,7 @@ export function EmployeeProfile() {
   };
 
   // Reload when the archive view changes.
-  useEffect(() => { if (id) loadDocs(docArchivedView); }, [docArchivedView]);
+  useEffect(() => { if (id && !view.agencyReader) loadDocs(docArchivedView); }, [docArchivedView]);
 
   const handleArchiveDoc = async (doc: any) => {
     if (!(await confirm({
@@ -269,6 +274,8 @@ export function EmployeeProfile() {
       .catch((err) => toast.error(apiError(err, t('pages:employees.profile.toast.loadFailed'))))
       .finally(() => setLoading(false));
 
+    // The side views refuse the agency roles (UI finding F-6): not asked.
+    if (view.agencyReader) return;
     employeesApi.getDocuments(id!)
       .then((docs) => setDocuments(Array.isArray(docs) ? docs : []))
       .catch(() => setDocuments([]));
@@ -291,7 +298,7 @@ export function EmployeeProfile() {
     if (id && isFinanceOrAdmin) {
       employeesApi.getFinancialProfile(id).then(setFinancialProfile).catch(() => {});
     }
-    if (id) {
+    if (id && !view.agencyReader) {
       loadRecruitmentWorkflow();
       workflowApi.list().then(res => setAllWorkflows(Array.isArray(res) ? res : [])).catch(() => {});
       loadAgencyAccess();
@@ -394,14 +401,14 @@ export function EmployeeProfile() {
           <p className="text-muted-foreground mt-1">{t('pages:employees.profile.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          {canEdit('employees') && (
+          {view.canEdit && (
             <Button asChild>
               <Link to={`/dashboard/employees/${id}/edit`}>
                 <Edit className="w-4 h-4 me-2" />{t('pages:employees.profile.editProfile')}
               </Link>
             </Button>
           )}
-          {canDelete('employees') && (
+          {view.canDelete && (
             <Button variant="outline" className="text-[#EF4444] border-[#EF4444]" onClick={handleDelete}>
               <Trash2 className="w-4 h-4 me-2" />{t('pages:employees.profile.delete')}
             </Button>
@@ -513,6 +520,7 @@ export function EmployeeProfile() {
         <TabsList>
           <TabsTrigger value="overview">{t('pages:employees.profile.tabs.overview')}</TabsTrigger>
           <TabsTrigger value="application">{t('pages:employees.profile.tabs.application')}</TabsTrigger>
+          {!view.agencyReader && (<>
           <TabsTrigger value="documents">{t('pages:employees.profile.tabs.documents', { count: documents.length })}</TabsTrigger>
           {can('attendance', 'read') && (
             <TabsTrigger value="attendance">{t('pages:employees.profile.tabs.attendance')}</TabsTrigger>
@@ -526,6 +534,7 @@ export function EmployeeProfile() {
           )}
           <TabsTrigger value="appointments" data-testid="tab-appointments">{t('pages:appointments.tab')}</TabsTrigger>
           <TabsTrigger value="notes">{t('pages:employees.profile.tabs.notes')}</TabsTrigger>
+          </>)}
         </TabsList>
 
         {/* Overview */}
@@ -559,6 +568,8 @@ export function EmployeeProfile() {
             </Card>
 
             <div className="space-y-6">
+              {/* The document counters need the documents view, which the agency roles do not read (F-6). */}
+              {!view.agencyReader && (
               <Card>
                 <CardHeader><CardTitle>{t('pages:employees.profile.stats.title')}</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
@@ -579,8 +590,9 @@ export function EmployeeProfile() {
                   ))}
                 </CardContent>
               </Card>
+              )}
 
-              {canEdit('employees') && (
+              {view.canEdit && (
                 <Card>
                   <CardHeader><CardTitle>{t('pages:employees.profile.agency.title')}</CardTitle></CardHeader>
                   <CardContent className="space-y-3">
@@ -786,7 +798,7 @@ export function EmployeeProfile() {
                     <SelectItem value="all">{t('pages:employees.profile.documents.viewAll', { defaultValue: 'Active + Archived' })}</SelectItem>
                   </SelectContent>
                 </Select>
-                {canEdit('employees') && (
+                {view.canEdit && (
                   <Button size="sm" onClick={() => setShowUpload(v => !v)} variant={showUpload ? 'outline' : 'default'}>
                     {showUpload
                       ? <><X className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.cancel')}</>
@@ -891,12 +903,12 @@ export function EmployeeProfile() {
                         )}
                         {/* Renew — only for the employee's own documents (not
                             attendance proof files), when editable. */}
-                        {canEdit('employees') && doc.entityType === 'EMPLOYEE' && !doc.archivedAt && (
+                        {view.canEdit && doc.entityType === 'EMPLOYEE' && !doc.archivedAt && (
                           <Button variant="ghost" size="sm" onClick={() => openRenewDoc(doc)} title={t('pages:employees.profile.documents.renew', { defaultValue: 'Renew' })}>
                             <RefreshCw className="w-4 h-4 me-1" />{t('pages:employees.profile.documents.renew', { defaultValue: 'Renew' })}
                           </Button>
                         )}
-                        {canEdit('employees') && doc.entityType === 'EMPLOYEE' && (
+                        {view.canEdit && doc.entityType === 'EMPLOYEE' && (
                           doc.archivedAt ? (
                             <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => handleUnarchiveDoc(doc)} title={t('pages:employees.profile.documents.unarchive', { defaultValue: 'Restore to active' })}>
                               <ArchiveRestore className="w-4 h-4" />
@@ -970,9 +982,9 @@ export function EmployeeProfile() {
         <TabsContent value="contracts" className="space-y-6">
           {/* Chronological contract records (start→end), auto-created
               from uploaded contract documents. */}
-          <ContractsTimeline employeeId={id!} canWrite={canEdit('employees')} />
+          <ContractsTimeline employeeId={id!} canWrite={view.canEdit} />
           {/* Post-hire event timeline (probation, termination, …). */}
-          <WorkHistoryTimeline employeeId={id!} canWrite={canEdit('employees')} />
+          <WorkHistoryTimeline employeeId={id!} canWrite={view.canEdit} />
         </TabsContent>
 
         {/* Compliance */}
@@ -1076,7 +1088,7 @@ export function EmployeeProfile() {
         </TabsContent>
 
         <TabsContent value="notes">
-          <ProfileNotesList ownerType="EMPLOYEE" ownerId={id!} canWrite={canEdit('employees')} />
+          <ProfileNotesList ownerType="EMPLOYEE" ownerId={id!} canWrite={view.canEdit} />
         </TabsContent>
       </Tabs>
     </div>

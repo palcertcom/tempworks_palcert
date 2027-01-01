@@ -12,6 +12,7 @@ import { Plus, Search, Download, Eye, Edit, Trash2, RefreshCw, ArrowUp, ArrowDow
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { exportRecordsAsPdfZip, safeFilename } from '../../utils/bulkPdfExport';
+import { employeeView } from './employee-agency-view';
 import { buildEmployeePdfBlob } from '../../components/employees/EmployeePdfDocument';
 import { WhatsAppButton } from '../../components/WhatsAppButton';
 import { formatPhoneDisplay } from '../../data/phoneCodes';
@@ -102,7 +103,9 @@ function SortableHead({ label, field, sortBy, sortOrder, onSort, colKey, style, 
 }
 
 export function EmployeesList() {
-  const { canCreate, canEdit, canDelete, can } = usePermissions();
+  const { canCreate, can } = usePermissions();
+  // UI finding F-6: an agency role reads the list only (employee-agency-view).
+  const view = employeeView(getCurrentUser()?.role, can);
   const { t } = useTranslation('pages');
   const { t: tc } = useTranslation('common');
   const { t: tEnums } = useTranslation('enums');
@@ -489,6 +492,7 @@ export function EmployeesList() {
               <Button variant="outline" size="sm" onClick={fetchEmployees} disabled={loading}>
                 <RefreshCw className={`w-4 h-4 me-1 ${loading ? 'animate-spin' : ''}`} />{t('employees.list.refresh')}
               </Button>
+              {view.canExport && (<>
               <Button
                 variant="outline"
                 size="sm"
@@ -510,6 +514,7 @@ export function EmployeesList() {
                   : <FileText className="w-4 h-4 me-2" />}
                 {t('employees.list.exportPdfs')} ({selected.size})
               </Button>
+              </>)}
 
               {canBulkFinance && (
                 <Button
@@ -721,13 +726,13 @@ export function EmployeesList() {
                         <Button variant="ghost" size="sm" asChild>
                           <Link to={`/dashboard/employees/${driver.id}`}><Eye className="w-4 h-4 me-1" />{t('employees.list.actions.view')}</Link>
                         </Button>
-                        {canEdit('employees') && (
+                        {view.canEdit && (
                           <Button variant="ghost" size="sm" asChild>
                             <Link to={`/dashboard/employees/${driver.id}/edit`}><Edit className="w-4 h-4 me-1" />{t('employees.list.actions.edit')}</Link>
                           </Button>
                         )}
                         <WhatsAppButton phone={formatPhoneDisplay(driver.phone)} size="icon" />
-                        {canDelete('employees') && (
+                        {view.canDelete && (
                           <Button variant="ghost" size="sm" onClick={() => handleDelete(driver)} className="text-[#EF4444] hover:text-[#EF4444] hover:bg-[#FEF2F2]">
                             <Trash2 className="w-4 h-4" />
                           </Button>

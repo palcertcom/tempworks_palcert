@@ -624,7 +624,7 @@
     "policy": "document"
   },
   {
-    "id": "employees/employees.service:506",
+    "id": "employees/employees.service:523",
     "member": "create",
     "table": "employees",
     "op": "create",
@@ -632,7 +632,7 @@
     "policy": "directory"
   },
   {
-    "id": "employees/employees.service:603",
+    "id": "employees/employees.service:620",
     "member": "update",
     "table": "employees",
     "op": "update",
@@ -640,7 +640,7 @@
     "policy": "directory"
   },
   {
-    "id": "employees/employees.service:659",
+    "id": "employees/employees.service:676",
     "member": "setProfileLock",
     "table": "employees",
     "op": "update",
@@ -648,7 +648,7 @@
     "policy": "profile-lock"
   },
   {
-    "id": "employees/employees.service:763",
+    "id": "employees/employees.service:780",
     "member": "uploadPhoto",
     "table": "employees",
     "op": "update",
@@ -656,7 +656,7 @@
     "policy": "attachment"
   },
   {
-    "id": "employees/employees.service:795",
+    "id": "employees/employees.service:812",
     "member": "remove",
     "table": "employees",
     "op": "update",
@@ -664,7 +664,7 @@
     "policy": "directory"
   },
   {
-    "id": "employees/employees.service:802",
+    "id": "employees/employees.service:819",
     "member": "updateStatus",
     "table": "employees",
     "op": "update",

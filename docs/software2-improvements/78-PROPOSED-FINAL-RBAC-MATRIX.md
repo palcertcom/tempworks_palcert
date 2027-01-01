@@ -94,6 +94,8 @@ The legend separates what exists from what is proposed:
 | Recycle bin | r; restore *R-05*; permanent delete: SUPER | r; restore *R-05* | — | r; restore *R-05* | — | — | — | r |
 | Own account | S-1 | S-1 | S-1 | S-1 | S-1 | S-1 | S-1 | S-1 |
 
+**Employees, agency roles (UI finding F-6, decision of 1 January 2027).** The "r (own agency)" cell is now served: the employee list, its counters, the detail and the photo list Agency Manager and Agency User, scoped to their own agency plus `canView` grants in the session tenant (`122` F-6). The "u" cell is not: no employee write, export or side view lists the agency roles.
+
 ### Platform administrator levels (`PlatformAdmin`)
 
 A platform level decides **cross-tenant** scope and the platform-only routes. Under BD-07, a platform administrator still needs the route's role **and** permission: there is no name or level bypass. In the fixture, U_PLATFORM holds System Admin.

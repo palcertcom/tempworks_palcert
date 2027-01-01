@@ -64,6 +64,22 @@ import { guardString, guardBoolean } from '../common/validation/body-guards';
  * `Employee.email`, `Employee.employeeNumber` stay globally unique
  * (Phase 3 product). Identifier raw SQL stays global.
  */
+// Agency roles (UI finding F-6). Kept equal to AGENCY_READ_ROLES in the
+// controller; ui-findings-http.mjs checks both.
+const EMPLOYEE_AGENCY_ROLES = ['Agency Manager', 'Agency User'];
+
+/** The agency visibility predicate: own agency OR an explicit canView grant.
+ *  With no agency it matches nothing (fail closed), never everything. */
+function agencyScopeOr(agencyId: string | undefined | null, grantedIds: string[]): any {
+  if (!agencyId) return { id: { in: [] as string[] } };
+  return {
+    OR: [
+      { agencyId },
+      ...(grantedIds.length > 0 ? [{ id: { in: grantedIds } }] : []),
+    ],
+  };
+}
+
 @Injectable()
 export class EmployeesService {
   constructor(
@@ -148,8 +164,13 @@ export class EmployeesService {
    * own agency regardless of their role name, so an HR Manager in an
    * external agency is treated the same as an Agency Manager.
    */
-  private isExternalActor(actor?: { agencyId?: string; agencyIsSystem?: boolean }): boolean {
-    return !!actor && !!actor.agencyId && actor.agencyIsSystem !== true;
+  private isExternalActor(actor?: { role?: string; agencyId?: string; agencyIsSystem?: boolean }): boolean {
+    if (!actor) return false;
+    // UI finding F-6: an agency role is always scoped to its own agency,
+    // whatever the agency. It never gets the tenant-wide view, not even from
+    // the root agency, and without an agency it sees nothing (agencyScopeOr).
+    if (EMPLOYEE_AGENCY_ROLES.includes(String(actor.role ?? ''))) return true;
+    return !!actor.agencyId && actor.agencyIsSystem !== true;
   }
 
   /**
@@ -186,7 +207,7 @@ export class EmployeesService {
       // EmployeeAgencyAccess, PLUS every employee assigned to their own
       // agency (same-tenant + same-agency = automatic view). Cross-tenant
       // / cross-agency access still requires an explicit grant.
-      const grants = await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck (relation by employeeId; gated parents are tenant-scoped)
+      const grants = !actor!.agencyId ? [] : await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck (relation by employeeId; gated parents are tenant-scoped)
         where: { agencyId: actor!.agencyId!, canView: true },
         select: { employeeId: true },
       });
@@ -194,12 +215,7 @@ export class EmployeesService {
       // Phase 1.2 (BD-05, SEC-04): the visibility scope is an AND-ed
       // predicate, so a search or the drivers filter (both OR lists) can
       // only narrow it — never replace it.
-      where.AND = [...(where.AND ?? []), {
-        OR: [
-          { agencyId: actor!.agencyId! },
-          ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
-        ],
-      }];
+      where.AND = [...(where.AND ?? []), agencyScopeOr(actor!.agencyId, allowedIds)];
     }
     // Phase 2 (BD-16, BD-29): normalised full-name search (every word in
     // first or last name) OR employee number / e-mail / licence number.
@@ -338,6 +354,7 @@ export class EmployeesService {
     if (!employee) throw new NotFoundException('Employee not found');
 
     if (this.isExternalActor(actor)) {
+      if (!actor!.agencyId) throw new ForbiddenException('Access to this employee has not been granted to your agency');
       // Phase 2B (#35) — same-agency auto-grant: an external agency
       // user automatically sees employees whose agencyId matches their
       // own (same-tenant via the findFirst tenant predicate above).
@@ -942,17 +959,12 @@ export class EmployeesService {
       const sessionPredicate = sessionTenantRecordWhere(actor);
       if (sessionPredicate) where.AND = [...(where.AND ?? []), sessionPredicate];
       if (this.isExternalActor(actor)) {
-        const grants = await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
+        const grants = !actor!.agencyId ? [] : await this.prisma.employeeAgencyAccess.findMany({ // @tenant-reviewed: phase233-pilot-scope-precheck
           where: { agencyId: actor!.agencyId!, canView: true },
           select: { employeeId: true },
         });
         const allowedIds = grants.map(g => g.employeeId);
-        where.AND = [...(where.AND ?? []), {
-          OR: [
-            { agencyId: actor!.agencyId! },
-            ...(allowedIds.length > 0 ? [{ id: { in: allowedIds } }] : []),
-          ],
-        }];
+        where.AND = [...(where.AND ?? []), agencyScopeOr(actor!.agencyId, allowedIds)];
       }
       items = await this.prisma.employee.findMany({ // @tenant-reviewed: phase233-pilot-scope
         where,

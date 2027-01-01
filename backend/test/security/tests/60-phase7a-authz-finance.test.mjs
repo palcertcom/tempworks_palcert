@@ -117,17 +117,37 @@ secTest('P7A-BD45-TENANTLESS-01', { area: 'tenancy', sec: ['BD-45'], title: 'a t
 });
 
 // ── REV-074 ────────────────────────────────────────────────────────────────
-secTest('P7A-BD07-UNLISTED-ROLE-01', { area: 'rbac', sec: ['BD-07'], title: 'roles that hold employees:read but are not listed on the employee routes (Agency Manager, a custom role) are refused; a listed role of the same partner agency is allowed within its scope' }, async () => {
+// UI finding F-6 (decision of 1 January 2027): Agency Manager and Agency User
+// are now listed on the employee READ routes (list, counters, detail, photo),
+// always scoped to their own agency plus canView grants. A role that is not
+// listed (the custom SECFIX Employee Reader) is still refused outright, and
+// the agency roles stay off every other employee route.
+secTest('P7A-BD07-UNLISTED-ROLE-01', { area: 'rbac', sec: ['BD-07', 'F-6'], title: 'a role that holds employees:read but is not listed on the employee routes is refused; the agency roles read their own agency and its grants only' }, async () => {
   const hasPerm = async (label, perm) => (await one(`SELECT count(*)::int n FROM users u JOIN role_permissions rp ON rp."roleId" = u."roleId" JOIN permissions p ON p.id = rp."permissionId" WHERE u.id = $1 AND p.name = $2`, [ids[label], perm])).n === 1;
   need(await hasPerm('U_A_AGENCY', 'employees:read'), 'fixture: Agency Manager lacks employees:read');
   need(await hasPerm('U_A_EMPREADER', 'employees:read'), 'fixture: SECFIX Employee Reader lacks employees:read');
-  for (const label of ['U_A_AGENCY', 'U_A_EMPREADER']) {
-    const t = await tokenFor(label);
-    const l = await api('GET', '/employees?limit=5', { token: t });
-    violation('ROLE_AND_PERMISSION', l.status === 403, `${label} (permission held, role not listed): GET /employees → ${l.status}`);
-    const d = await api('GET', `/employees/${ids.E_A4}`, { token: t });
-    violation('ROLE_AND_PERMISSION', d.status === 403, `${label} (permission held, role not listed): GET /employees/:id → ${d.status}`);
-  }
+  const t = await tokenFor('U_A_EMPREADER');
+  const l = await api('GET', '/employees?limit=5', { token: t });
+  violation('ROLE_AND_PERMISSION', l.status === 403, `U_A_EMPREADER (permission held, role not listed): GET /employees → ${l.status}`);
+  const d = await api('GET', `/employees/${ids.E_A4}`, { token: t });
+  violation('ROLE_AND_PERMISSION', d.status === 403, `U_A_EMPREADER (permission held, role not listed): GET /employees/:id → ${d.status}`);
+  // Agency Manager of the partner agency AG_A2: own agency + canView grants only.
+  const am = await tokenFor('U_A_AGENCY');
+  const list = await api('GET', '/employees?limit=100', { token: am });
+  assertOk(list, 'Agency Manager: GET /employees');
+  const p = payloadOf(list);
+  const rows = Array.isArray(p) ? p : (p?.data ?? []);
+  const seen = new Set(rows.map((e) => e.id));
+  violation('AGENCY_SCOPE', seen.has(ids.E_A3) && seen.has(ids.E_A4), 'Agency Manager does not see its own (E_A3) and granted (E_A4) employees');
+  const leaked = ['E_A1', 'E_A5', 'E_B1'].filter((e) => seen.has(ids[e]));
+  violation('AGENCY_SCOPE', leaked.length === 0, `Agency Manager sees employees outside its agency and grants: ${leaked.join(', ')}`, { leaked });
+  assertOk(await api('GET', `/employees/${ids.E_A4}`, { token: am }), 'Agency Manager: shared employee detail');
+  const other = await api('GET', `/employees/${ids.E_A1}`, { token: am });
+  violation('AGENCY_SCOPE', other.status === 403, `Agency Manager: unshared employee detail → ${other.status}`);
+  const ex = await api('GET', '/employees/export/xlsx', { token: am });
+  violation('READ_ONLY', ex.status === 403, `Agency Manager: employee export → ${ex.status}`);
+  const w = await api('PATCH', `/employees/${ids.E_A3}`, { token: am, body: { notes: 'p7a agency' } });
+  violation('READ_ONLY', w.status === 403, `Agency Manager: employee update → ${w.status}`);
   // Positive control: same partner agency, listed role.
   assertOk(await api('GET', `/employees/${ids.E_A4}`, { token: await tokenFor('U_A_AGENCY_RO') }), 'listed role of the partner agency, shared employee');
 });

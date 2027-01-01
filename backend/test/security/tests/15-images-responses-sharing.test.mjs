@@ -74,7 +74,7 @@ secTest('BD46-EMP-PHOTO-CROSS-01', { area: 'storage', sec: ['SEC-16', 'SEC-11'],
 secTest('BD46-EMP-PHOTO-PERMISSION-01', { area: 'storage', sec: ['SEC-16'], title: 'employee photo follows employee visibility: shared with the agency → visible; not shared → refused' }, async () => {
   privateImage(await api('GET', `/employees/${ids.E_A4}/photo`, { token: await AGRO() }), 'agency user → shared employee E_A4 photo');
   imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AGRO() }), 'agency user → unshared employee E_A1 photo');
-  imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AG() }), 'Agency Manager (role not listed, BD-07) → unshared employee E_A1 photo');
+  imageDenied(await api('GET', `/employees/${ids.E_A1}/photo`, { token: await AG() }), 'Agency Manager (outside its agency scope) → unshared employee E_A1 photo');
 });
 
 secTest('BD46-PHOTO-LOCATOR-ABUSE-01', { area: 'storage', sec: ['SEC-16', 'SEC-02'], title: 'a photo locator pointing at a confidential document is never served as a photo' }, async () => {

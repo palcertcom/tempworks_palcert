@@ -16,6 +16,14 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 const ALL_ROLES = ['System Admin', 'HR Manager', 'Compliance Officer', 'Recruiter', 'Finance', 'Read Only'];
+// UI finding F-6 (decision of 1 January 2027): Agency Manager and Agency User
+// may read the employees of their own agency, plus those another agency shared
+// with theirs (canView). Read only: the list, its counters, the detail and the
+// photo. The agency scope is enforced in EmployeesService (an agency role is
+// always scoped to its agency, and one with no agency sees nothing). Exports,
+// sub-resources and every write keep their own role lists.
+export const AGENCY_READ_ROLES = ['Agency Manager', 'Agency User'];
+const READ_ROLES = [...ALL_ROLES, ...AGENCY_READ_ROLES];
 const WRITE_ROLES = ['System Admin', 'HR Manager'];
 const ADMIN_ROLES = ['System Admin', 'HR Manager'];
 
@@ -41,7 +49,7 @@ export class EmployeesController {
    */
   @TenantAggregateRead()
   @Get('kpis')
-  @Roles(...ALL_ROLES)
+  @Roles(...READ_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Employee KPI counters for the applied list filters' })
   kpis(
@@ -53,7 +61,7 @@ export class EmployeesController {
 
   @TenantAggregateRead()
   @Get()
-  @Roles(...ALL_ROLES)
+  @Roles(...READ_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'List employees with pagination and filters' })
   findAll(
@@ -102,7 +110,7 @@ export class EmployeesController {
   }
 
   @Get(':id')
-  @Roles(...ALL_ROLES)
+  @Roles(...READ_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee by ID' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
@@ -129,7 +137,7 @@ export class EmployeesController {
   // viewing the employee (employees:read, tenant scope, agency grants), then
   // the image-only safe reader. 404 IMAGE.NOT_FOUND → the SPA placeholder.
   @Get(':id/photo')
-  @Roles(...ALL_ROLES)
+  @Roles(...READ_ROLES)
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Employee photo (private image bytes)' })
   async photo(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
