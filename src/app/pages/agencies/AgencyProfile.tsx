@@ -20,8 +20,6 @@ import { enumLabel } from '../../../i18n/enumLabel';
 // (external) are intentionally excluded from every list so the tab does
 // not render at all for them.
 const FINANCE_VIEW_ROLES   = ['System Admin', 'HR Manager', 'Finance', 'Recruiter'];
-const FINANCE_WRITE_ROLES  = ['System Admin', 'HR Manager', 'Finance'];
-const FINANCE_STATUS_ROLES = ['System Admin', 'Finance'];
 
 export function AgencyProfile() {
   const { id } = useParams();
@@ -41,8 +39,6 @@ export function AgencyProfile() {
   const currentUser = getCurrentUser();
   const userRole = currentUser?.role ?? '';
   const canViewFinance   = FINANCE_VIEW_ROLES.includes(userRole);
-  const canWriteFinance  = FINANCE_WRITE_ROLES.includes(userRole);
-  const canStatusFinance = FINANCE_STATUS_ROLES.includes(userRole);
 
   useEffect(() => {
     Promise.all([
@@ -284,8 +280,6 @@ export function AgencyProfile() {
               entityType="AGENCY"
               entityId={id!}
               entityName={agency?.name}
-              canWrite={canWriteFinance}
-              canChangeStatus={canStatusFinance}
             />
           </TabsContent>
         )}

@@ -71,7 +71,11 @@ const allNavigationItems: NavItem[] = [
   { icon: LayoutDashboard, labelKey: 'dashboard',           path: '/dashboard',                  permission: 'dashboard:read' },
   { icon: UserCheck,       labelKey: 'applicants',          path: '/dashboard/applicants',       permission: 'applicants:read' },
   { icon: UserCheck,       labelKey: 'candidates',          path: '/dashboard/candidates',       permission: 'applicants:read' },
-  { icon: Users,           labelKey: 'employees',           path: '/dashboard/employees',        permission: 'employees:read' },
+  // UI finding F-6: the employee list (GET /employees) refuses agency roles
+  // even though the role catalogue gives them employees:read, so the entry
+  // is hidden for them, as the server decides. An agency keeps reaching an
+  // employee it was granted from that employee's own page.
+  { icon: Users,           labelKey: 'employees',           path: '/dashboard/employees',        permission: 'employees:read', hideForRoles: AGENCY_ROLES },
   { icon: ClipboardList,   labelKey: 'attendanceSheets',    path: '/dashboard/attendance',       permission: 'attendance:read' },
   // Phase 6 (TW-020): appointments of candidates / applicants and employees.
   { icon: CalendarClock,   labelKey: 'appointments',        path: '/dashboard/appointments',     permission: null, anyPermission: ['employees:read', 'applicants:read'], hideForRoles: AGENCY_ROLES },

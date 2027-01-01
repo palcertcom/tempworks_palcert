@@ -1,7 +1,9 @@
+import { saveApplicantWithAgency, agencyFieldRules } from './save-applicant';
+import { aoLab } from '../../components/ao/ScreenTools';
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { applicantsApi, settingsApi, agenciesApi, documentsApi } from '../../services/api';
+import { applicantsApi, settingsApi, agenciesApi, documentsApi, getCurrentUser } from '../../services/api';
 import { apiError, fieldErrors as resolveFieldErrors, isValidationError } from '../../../i18n/apiError';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
@@ -39,6 +41,7 @@ export function EditCandidate() {
   // silently drops an existing assignment — it never offers a NEW one.
   const [loadedAgencyId, setLoadedAgencyId] = useState<string>('');
   const [tenantId, setTenantId] = useState<string>('');
+  const agencyRules = agencyFieldRules(aoLab(), getCurrentUser()?.agencyIsSystem === true, loadedAgencyId);
   const [fieldErrs, setFieldErrs] = useState<Record<string, string>>({});
 
   const visibleTabs = useMemo(() => getVisibleTabs(formData), [formData.hasDrivingLicense]);
@@ -183,7 +186,8 @@ export function EditCandidate() {
     if (!id) return;
     setSubmitting(true);
     try {
-      await applicantsApi.update(id, buildPayload());
+      await saveApplicantWithAgency(applicantsApi, id, buildPayload(), loadedAgencyId);
+      setLoadedAgencyId(agencyId && agencyId !== 'none' ? agencyId : '');
       await uploadPhotoIfNeeded();
       await uploadAttachedDocumentsIfNeeded();
       toast.success(tc('toast.savedSuccessfully'));
@@ -201,7 +205,8 @@ export function EditCandidate() {
     if (!id) return;
     setSubmitting(true);
     try {
-      await applicantsApi.update(id, buildPayload());
+      await saveApplicantWithAgency(applicantsApi, id, buildPayload(), loadedAgencyId);
+      setLoadedAgencyId(agencyId && agencyId !== 'none' ? agencyId : '');
       await uploadPhotoIfNeeded();
       await uploadAttachedDocumentsIfNeeded();
       toast.success(tc('toast.savedSuccessfully'));
@@ -258,12 +263,12 @@ export function EditCandidate() {
               />
             </div>
             <Label htmlFor="agencyId" className="mb-2 block">{t('applicants.addPage.agencyLabel')} <span className="text-muted-foreground font-normal">{t('applicants.addPage.agencyOptional')}</span></Label>
-            <Select value={agencyId || 'none'} onValueChange={(v) => setAgencyId(v === 'none' ? '' : v)}>
+            <Select value={agencyId || 'none'} onValueChange={(v) => setAgencyId(v === 'none' ? '' : v)} disabled={agencyRules.locked}>
               <SelectTrigger id="agencyId">
                 <SelectValue placeholder={t('applicants.addPage.selectAgencyPh')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">{t('applicants.addPage.noAgency')}</SelectItem>
+                {agencyRules.offerNone && <SelectItem value="none">{t('applicants.addPage.noAgency')}</SelectItem>}
                 {agencies
                   .filter((a) => (isSuperUser() ? (!!tenantId && a.tenantId === tenantId) : true) || (!!loadedAgencyId && a.id === loadedAgencyId))
                   .map((a) => (

@@ -1066,8 +1066,6 @@ export function EmployeeProfile() {
               entityType="EMPLOYEE"
               entityId={id!}
               entityName={[employee?.firstName, employee?.lastName].filter(Boolean).join(' ')}
-              canWrite={canEdit('employees')}
-              canChangeStatus={can('finance', 'status')}
             />
           </TabsContent>
         )}

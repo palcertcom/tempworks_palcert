@@ -1767,8 +1767,6 @@ export function CandidateProfile() {
                   entityType="APPLICANT"
                   entityId={id!}
                   entityName={applicantData?.fullName}
-                  canWrite={canEdit('applicants')}
-                  canChangeStatus={can('finance', 'status')}
                 />
               </div>
             )}

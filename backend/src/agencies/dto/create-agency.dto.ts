@@ -1,6 +1,6 @@
 import { IsString, IsEmail, IsOptional, IsEnum, IsInt, Min, IsUrl } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class CreateAgencyDto {
   @ApiProperty() @IsString() name: string;
@@ -18,7 +18,14 @@ export class CreateAgencyDto {
   @ApiProperty() @IsString() phone: string;
   @ApiPropertyOptional() @IsOptional() @IsString() whatsapp?: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsUrl({ require_protocol: false }) website?: string;
+  // UI finding F-3: the form sends "" when the optional field is left empty.
+  // Blank means no website (null, which also clears it on update); any other
+  // value must still be a URL.
+  @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? null : value))
+  @IsOptional()
+  @IsUrl({ require_protocol: false })
+  website?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() logoUrl?: string;
 
   // Headquarters address pieces — all optional so existing rows migrate cleanly.

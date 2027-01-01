@@ -30,7 +30,10 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { toast } from 'sonner';
-import { financeApi, usersApi, getAccessToken } from '../../services/api';
+import { financeApi, usersApi, getAccessToken, getCurrentUser } from '../../services/api';
+import { usePermissions } from '../../hooks/usePermissions';
+import { useAuthContext } from '../../contexts/AuthContext';
+import { financeAccess } from './finance-access';
 import { openProtectedFileOrToast } from '../../services/protectedFiles';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/formatters';
 import { apiError } from '../../../i18n/apiError';
@@ -161,11 +164,19 @@ interface Props {
   /** Display name used for the exported Excel filename. Falls back to
    *  the entity id when omitted so older callers keep working. */
   entityName?: string;
-  canWrite: boolean;
-  canChangeStatus: boolean;
+  /** Optional extra limit from the screen (e.g. a read-only view). The
+   *  finance role and permissions decide the rest (finance-access.ts). */
+  canWrite?: boolean;
 }
 
-export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite, canChangeStatus }: Props) {
+export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite = true }: Props) {
+  const { can } = usePermissions();
+  const { user: ctxUser } = useAuthContext();
+  const access = financeAccess((ctxUser ?? getCurrentUser())?.role, can);
+  const canCreate = canWrite && access.create;
+  const canUpdate = canWrite && access.update;
+  const canRemove = canWrite && access.remove;
+  const canChangeStatus = canWrite && access.status;
   const { t, i18n } = useTranslation('pages');
   const dir = i18n.dir();
   const [records, setRecords] = useState<FinancialRecord[]>([]);
@@ -554,7 +565,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
           <Button size="sm" variant="outline" onClick={handleExport}>
             <Download className="w-4 h-4 me-1" />{t('finance.tab.exportExcel')}
           </Button>
-          {canWrite && (
+          {canCreate && (
             <Button size="sm" onClick={openAdd}>
               <Plus className="w-4 h-4 me-1" />{t('finance.tab.addTransaction')}
             </Button>
@@ -616,7 +627,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
             <div className="py-12 text-center">
               <Wallet className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
               <p className="text-muted-foreground text-sm">{t('finance.tab.empty')}</p>
-              {canWrite && (
+              {canCreate && (
                 <Button size="sm" className="mt-3" onClick={openAdd}>
                   <Plus className="w-4 h-4 me-1" />{t('finance.tab.addFirstTransaction')}
                 </Button>
@@ -704,8 +715,9 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                             {expandedId === rec.id
                               ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
                               : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
-                            {canWrite && (
+                            {(canUpdate || canChangeStatus || canRemove) && (
                               <>
+                                {canUpdate && (
                                 <Button
                                   size="icon" variant="ghost"
                                   className="h-7 w-7"
@@ -714,6 +726,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </Button>
+                                )}
                                 {canChangeStatus && rec.status !== 'DEDUCTED' && (
                                   <Button
                                     size="icon" variant="ghost"
@@ -724,6 +737,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                     <CheckCircle className="w-3.5 h-3.5" />
                                   </Button>
                                 )}
+                                {canRemove && (
                                 <Button
                                   size="icon" variant="ghost"
                                   className="h-7 w-7 text-red-500"
@@ -733,6 +747,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
+                                )}
                               </>
                             )}
                           </div>
@@ -831,7 +846,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                         {att.name}
                                       </button>
                                     </div>
-                                    {canWrite && (
+                                    {canUpdate && (
                                       <Button
                                         size="icon" variant="ghost"
                                         className="h-6 w-6 text-red-400 shrink-0"
@@ -842,7 +857,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                     )}
                                   </div>
                                 ))}
-                                {canWrite && attachingId === rec.id ? (
+                                {canUpdate && attachingId === rec.id ? (
                                   <div className="flex items-center gap-2">
                                     <input
                                       type="file"
@@ -865,7 +880,7 @@ export function FinancialRecordsTab({ entityType, entityId, entityName, canWrite
                                       <X className="w-4 h-4" />
                                     </Button>
                                   </div>
-                                ) : canWrite ? (
+                                ) : canUpdate ? (
                                   <Button
                                     size="sm" variant="outline"
                                     className="w-full text-xs"
