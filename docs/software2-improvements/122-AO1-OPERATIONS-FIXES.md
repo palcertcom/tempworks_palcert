@@ -54,6 +54,9 @@ FX5 option A, what changed:
   - notification settings: the paused notifications and the contract sweep;
   - note reminders (existing reminders; AO-1 already hides creating one) and
     the appointment reminder switch: "saved, but no notification is sent".
+  - the appointment dialog no longer shows "Sent once, at this time or later…"
+    in AO-1, and the note reminder dialog shows only the time zone there
+    instead of "The reminder is sent once…"; outside AO-1 both texts stay.
 - Not in the list, because AO-1 runs them itself when the operator sets the
   mail cut-off (`TW_MAIL_FROM_UTC`, `ao/release.ts`): e-mail delivery of queued
   notifications and the document expiry digest.

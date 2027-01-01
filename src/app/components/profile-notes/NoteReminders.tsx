@@ -9,6 +9,7 @@
  * settings.
  */
 import { PausedJobsNotice } from '../ao/PausedJobsNotice';
+import { aoLab } from '../ao/ScreenTools';
 import { formatAuditTime } from '../../../i18n/formatters';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -220,7 +221,11 @@ export function NoteReminders({ noteId, reminders, canCreate, onChanged }: Props
                   onChange={(e) => { setDraft((d) => ({ ...d, time: e.target.value, disambiguation: '' })); setAmbiguous(false); }} />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground" data-testid="note-reminder-zone">{t('noteReminders.timeZoneHint', { zone: ZONE })}</p>
+            {/* AO-1 sends no reminder (FX5): keep the time zone, drop the promise to send. */}
+            <p className="text-xs text-muted-foreground" data-testid="note-reminder-zone">
+              {aoLab() ? t('appointments.timeZoneHint', { zone: ZONE }) : t('noteReminders.timeZoneHint', { zone: ZONE })}
+            </p>
+            <PausedJobsNotice jobs={['noteReminders']} hint="savedOnly" />
             {ambiguous && (
               <div className="space-y-1.5" data-testid="note-reminder-ambiguous">
                 <p className="text-xs text-amber-800">{t('noteReminders.ambiguousHint')}</p>

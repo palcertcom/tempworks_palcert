@@ -10,6 +10,7 @@
  * permission and the eligible responsible users.
  */
 import { PausedJobsNotice } from '../ao/PausedJobsNotice';
+import { aoLab } from '../ao/ScreenTools';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -239,7 +240,8 @@ export function AppointmentFormDialog({ open, onClose, ownerType, ownerId, editi
                       onChange={(e) => { set({ reminderTime: e.target.value, reminderDisambiguation: '' }); setAmbiguous((a) => ({ ...a, reminder: false })); }} />
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">{t('appointments.reminderHint')}</p>
+                {/* AO-1 sends no reminder (FX5): the notice above says so instead. */}
+                {!aoLab() && <p className="text-xs text-muted-foreground" data-testid="appointment-reminder-hint">{t('appointments.reminderHint')}</p>}
                 {ambiguous.reminder && ambiguityPicker(draft.reminderDisambiguation, (v) => set({ reminderDisambiguation: v }), 'appointment-reminder-ambiguous')}
               </>
             )}
