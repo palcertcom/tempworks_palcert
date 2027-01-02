@@ -4120,6 +4120,7 @@
       "noDataReturned": "لا توجد بيانات",
       "reportBuilder": "منشئ التقارير",
       "employeesByStatus": "الموظفون حسب الحالة",
+      "employeesCount": "الموظفون",
       "applicantsByStatus": "المتقدمون حسب الحالة",
       "builderHelp": "اختر مصدرًا، ثم الأعمدة، وأضف عوامل التصفية، وحدّد الترتيب",
       "newClear": "جديد / مسح",

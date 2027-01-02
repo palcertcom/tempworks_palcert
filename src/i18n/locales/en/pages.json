@@ -4030,6 +4030,7 @@
       "noDataReturned": "No data returned",
       "reportBuilder": "Report Builder",
       "employeesByStatus": "Employees by Status",
+      "employeesCount": "Employees",
       "applicantsByStatus": "Applicants by Status",
       "builderHelp": "Select a source, pick columns, add filters, define sorting",
       "newClear": "New / Clear",

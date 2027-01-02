@@ -4036,6 +4036,7 @@
       "noDataReturned": "Keine Daten zurückgegeben",
       "reportBuilder": "Berichtsgenerator",
       "employeesByStatus": "Mitarbeiter nach Status",
+      "employeesCount": "Mitarbeiter",
       "applicantsByStatus": "Bewerber nach Status",
       "builderHelp": "Quelle wählen, Spalten auswählen, Filter hinzufügen, Sortierung festlegen",
       "newClear": "Neu / Leeren",

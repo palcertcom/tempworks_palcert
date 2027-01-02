@@ -1954,7 +1954,7 @@ export class ReportsService {
 
     // eslint-disable-next-line prefer-const
     let [
-      totalEmp, activeEmp, empThisMonth,
+      totalEmp, activeEmp, empThisMonth, empByStatus,
       pendingApps, totalApp, appByStatus,
       expiringSoonCount, expiredUnrenewedCount,
       stageTemplates,
@@ -1968,6 +1968,9 @@ export class ReportsService {
       this.prisma.employee.count({ where: employeeScope }),
       this.prisma.employee.count({ where: { ...employeeScope, status: 'ACTIVE' } }),
       this.prisma.employee.count({ where: { ...employeeScope, createdAt: { gte: startOfThisMonth } } }),
+      // The "Employees by status" chart: same scope as the total above, so
+      // the bars always add up to the card.
+      this.prisma.employee.groupBy({ by: ['status'], where: employeeScope, _count: { id: true }, orderBy: { status: 'asc' } }),
 
       // ── Applicants ──
       // "Pending" = status NEW (submitted but no action taken yet)
@@ -2116,6 +2119,7 @@ export class ReportsService {
         total:        totalEmp,
         active:       activeEmp,
         newThisMonth: empThisMonth,  // delta = employees added this calendar month
+        byStatus:     empByStatus.map((e: any) => ({ status: e.status, count: e._count.id })),
       },
 
       // Widget 3: Pending Applications

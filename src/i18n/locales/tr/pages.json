@@ -4036,6 +4036,7 @@
       "noDataReturned": "Veri bulunamadı",
       "reportBuilder": "Rapor Oluşturucu",
       "employeesByStatus": "Duruma göre çalışanlar",
+      "employeesCount": "Çalışanlar",
       "applicantsByStatus": "Duruma göre adaylar",
       "builderHelp": "Bir kaynak seçin, sütunları belirleyin, filtre ekleyin, sıralamayı tanımlayın",
       "newClear": "Yeni / Temizle",

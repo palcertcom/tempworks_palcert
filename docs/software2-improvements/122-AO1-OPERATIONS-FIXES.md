@@ -36,8 +36,9 @@ read through the bare reader and could not see FX1.
 ## Fixed after the UI test: partial items (2 January 2027)
 
 The seven items the UI test (1 January 2027) marked "works with a problem".
-No server rule is widened, no permission, schema or data change; the one
-server change (P7-2) refuses earlier what the server already refused.
+No server rule is widened, no permission, schema or data change. Of the
+two server changes, P7-2 refuses earlier what the server already refused,
+and P7-8 adds a read-only count in the caller's existing scope.
 
 | ID | Operation | Cause | Fix | Test (AO-1 suite) |
 |----|-----------|-------|-----|-------------------|
@@ -48,14 +49,14 @@ server change (P7-2) refuses earlier what the server already refused.
 | P7-5 | Reports (dashboard, builder, saved reports) in Arabic and other languages | Most labels were written in English in the page; 18 keys had English text in every language | All labels through `reports.dashboard.*`, translated in the six languages; status names in the charts through the shared status labels | `ui-partials-http.mjs` P5 (every key the page uses is translated; Arabic in Arabic script; the old English strings are gone) |
 | P7-6 | Settings denial message | The key `settings.index.noAccess` was missing, so the English fallback showed | Key added in the six languages | `ui-partials-http.mjs` P6 |
 | P7-7 | Vehicle form on a tenant with no vehicle types or statuses | The two pickers were empty with no hint, and the vehicle type is required | `vehicle-lookups.ts`: a hint above the form. A platform operator (who may edit Vehicle Settings) gets a link to it; anyone else is told that a platform administrator adds them. No list is seeded (DB policy: no auto-inserted settings) | `ui-partials-http.mjs` P7 (hint rule; the settings edit stays platform-only) |
+| P7-8 | Reports dashboard chart "Employees by status" | Always empty: the screen reads `employees.byStatus`, which the server never returned (also not in `1a0280f`). Found during the P7 UI check | **Decision of 2 January 2027: fix it.** `GET /reports/dashboard` adds `employees.byStatus` (`[{status, count}]`), counted over the same scope as the employee total beside it (`employeeScope`: session tenant, and for an agency-side caller its own agency plus `canView` grants), so the bars add up to the card. Read only. The bar's tooltip label is translated (`reports.dashboard.employeesCount`) | `ui-partials-http.mjs` P8 (HR of tenant A, HR of tenant B, System Admin, Agency User: bars = total, the ACTIVE bar = the active card, no count beyond the caller's tenant) |
 
 Negative controls: each of the seven UI changes undone in a copy → its
 P-case fails (7/7); the P7-2 server check removed → `draft-http` fails on
-the field names. Browser check in Chromium on synthetic data: 17/17.
-
-Found on the way, not changed: the Reports dashboard chart "Employees by
-status" is always empty; the server never returned `employees.byStatus`
-(also not in `1a0280f`).
+the field names; `employees.byStatus` removed → P8 fails. Browser check in Chromium on synthetic data: 17/17 for P7-1 … P7-7;
+for P7-8 the chart of HR in tenant A (English and Arabic) and tenant B
+draws one bar per status, adding up to the employee card, on a
+whole-number axis.
 
 ## Decided (1 January 2027)
 

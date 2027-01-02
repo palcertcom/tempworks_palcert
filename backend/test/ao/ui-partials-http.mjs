@@ -11,6 +11,8 @@
 //   translated.
 // - P6: the Settings denial message is a real key in every language.
 // - P7: the vehicle form says why its type and status pickers are empty.
+// - P8: the Reports dashboard "Employees by status" chart gets its data, in
+//   the same scope as the employee total it sits beside.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -198,6 +200,30 @@ export async function uiPartialsCheck(c, http, { live, tokens }) {
       const form = readFileSync(root('src/app/pages/vehicles/VehicleForm.tsx'), 'utf8');
       assert.match(form, /vehicleLookupHint\(lookups, canEdit\('settings'\) && hasPlatformLevel\(me, 'OPERATOR'\)\)/);
       for (const k of ['title', 'manage', 'askAdmin', 'openSettings']) translated('vehicles.form.lookupHint.' + k);
+    });
+    await run('P8 the employee status chart has data in the scope of the employee total', async () => {
+      const seen = {};
+      for (const who of ['alice', 'other', 'admin', 'agent']) {
+        const r = await raw(who, '/reports/dashboard');
+        if (who !== 'agent') assert.equal(r.status, 200, `${who} ${r.status}`);
+        if (r.status !== 200) continue;
+        const emp = r.body.employees;
+        assert.ok(Array.isArray(emp.byStatus), `${who}: employees.byStatus missing`);
+        const sum = emp.byStatus.reduce((n, x) => n + x.count, 0);
+        assert.equal(sum, emp.total, `${who}: chart ${sum} != card ${emp.total}`);
+        assert.equal(new Set(emp.byStatus.map((x) => x.status)).size, emp.byStatus.length, `${who}: repeated status`);
+        assert.equal(emp.byStatus.find((x) => x.status === 'ACTIVE')?.count ?? 0, emp.active, `${who}: ACTIVE bar != active card`);
+        assert.ok(emp.byStatus.every((x) => x.count > 0 && typeof x.status === 'string'), who);
+        seen[who] = emp;
+      }
+      // The fixture has employees in both tenants; each HR sees its own.
+      const db = (await c.query(`SELECT "tenantId", count(*)::int n FROM employees WHERE "deletedAt" IS NULL GROUP BY 1`)).rows;
+      const inTenant = (t) => db.find((r) => r.tenantId === t)?.n ?? 0;
+      assert.ok(seen.alice.total > 0 && seen.other.total > 0, 'fixture needs employees in A and B');
+      assert.ok(seen.alice.total <= inTenant('A') + (db.find((r) => r.tenantId === null)?.n ?? 0), 'alice counts beyond tenant A');
+      assert.ok(seen.other.total <= inTenant('B') + (db.find((r) => r.tenantId === null)?.n ?? 0), 'other counts beyond tenant B');
+      const page = readFileSync(root('src/app/pages/reports/ReportsDashboard.tsx'), 'utf8');
+      assert.match(page, /kpis\?\.employees\?\.byStatus/);
     });
   } finally {
     await c.query(`DELETE FROM agencies WHERE id=ANY($1::text[])`, [agencies]);

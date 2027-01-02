@@ -340,9 +340,9 @@ export function ReportsDashboard() {
                   <BarChart data={(kpis?.employees?.byStatus ?? []).map((r: any) => ({ ...r, status: enumLabel('employeeStatus', r.status) || r.status }))} barSize={40}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                     <XAxis dataKey="status" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                     <Tooltip />
-                    <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="count" name={t('reports.dashboard.employeesCount')} radius={[4, 4, 0, 0]}>
                       {(kpis?.employees?.byStatus ?? []).map((_: any, i: number) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
                     </Bar>
                   </BarChart>

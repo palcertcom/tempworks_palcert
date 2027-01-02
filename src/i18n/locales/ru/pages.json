@@ -4078,6 +4078,7 @@
       "noDataReturned": "Нет данных",
       "reportBuilder": "Конструктор отчётов",
       "employeesByStatus": "Сотрудники по статусу",
+      "employeesCount": "Сотрудники",
       "applicantsByStatus": "Кандидаты по статусу",
       "builderHelp": "Выберите источник, столбцы, добавьте фильтры и задайте сортировку",
       "newClear": "Новый / Очистить",
