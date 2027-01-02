@@ -397,6 +397,7 @@
       "changePhoto": "Change Photo",
       "uploadPhoto": "Upload Photo",
       "photoHelp": "JPEG, PNG or WebP · max 5 MB",
+      "agencyHrManaged": "الحالة والوكالة والفئة الوظيفية والملاحظات الداخلية يديرها قسم الموارد البشرية.",
       "statusTitle": "Status",
       "status": "Status *",
       "saving": "Saving…",

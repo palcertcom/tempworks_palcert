@@ -28,6 +28,7 @@ import { namedWrite } from './client';
 import { hr, exact, requireOne, audit, Fields } from './options';
 import { agencyLock } from './write-check';
 import { saveEmployee } from './employee-write';
+import { AGENCY_EDIT_ROLES, isAgencyEditor } from '../employees/employee-agency-edit';
 
 const manage = 'employees:manage-agency-access';
 async function locked(tx: Tx, u: Actor, id: string, manageGrants = false) {
@@ -37,7 +38,8 @@ async function locked(tx: Tx, u: Actor, id: string, manageGrants = false) {
     >`SELECT "agencyId" FROM employees WHERE id=${id} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL FOR UPDATE`,
   );
   if (row.agencyId) await agencyLock(tx, u, row.agencyId);
-  if (!u.agencyIsSystem) {
+  // An agency role stays on its own agency's grant even with platform authority.
+  if (!u.agencyIsSystem || isAgencyEditor(u.role)) {
     await agencyLock(tx, u, u.agencyId);
     if (manageGrants && row.agencyId !== u.agencyId) throw new ForbiddenException();
     const [grant] = await tx.$queryRaw<
@@ -152,6 +154,7 @@ export class StaffRoutes {
     );
   }
   @Patch(':id/photo')
+  @Roles(...hr, ...AGENCY_EDIT_ROLES)
   @RequirePermission('employees:update')
   @UseInterceptors(privatePhoto)
   photo(@CurrentUser() u: Actor, @Param('id') id: string, @UploadedFile() file: Express.Multer.File) {
@@ -171,7 +174,7 @@ export class StaffRoutes {
         await audit(tx, u, 'EMPLOYEE_PHOTO', id);
         return { id, photoUrl: ref };
       },
-      hr,
+      [...hr, ...AGENCY_EDIT_ROLES],
     );
   }
   @Delete(':id')

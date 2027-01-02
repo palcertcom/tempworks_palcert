@@ -11,6 +11,7 @@ import { hr, requireOne } from './options';
 import { namedWrite } from './client';
 import { Prisma } from '@prisma/client';
 import type { CreateEmployeeDto } from '../employees/dto/create-employee.dto';
+import { AGENCY_EDIT_ROLES, assertAgencyEditable, isAgencyEditor } from '../employees/employee-agency-edit';
 
 // Never turn arbitrary DTO keys into SQL identifiers. Each scalar has an explicit
 // binding. The only physical enum here is the existing EmployeeStatus.
@@ -76,11 +77,17 @@ function one(n: number) {
 }
 
 export async function saveEmployee(tx: Tx, u: Actor, dto: Partial<CreateEmployeeDto>, existingId?: string) {
+  // Agency roles only update, only the personal and contact fields, and stay
+  // scoped to their own agency's canEdit grant even with platform authority.
+  const agencyEditor = isAgencyEditor(u.role);
+  if (agencyEditor && !existingId) throw new ForbiddenException();
+  assertAgencyEditable(u.role, dto);
+  const scoped = !u.agencyIsSystem || agencyEditor;
   const data = scalars(dto);
   const id = existingId ?? randomUUID();
   // The JWT strategy derives agencyIsSystem from PlatformAdmin authority.
   // actor() revalidates that authority under locks before any mutation.
-  if (!u.agencyIsSystem) await agencyLock(tx, u, u.agencyId);
+  if (scoped) await agencyLock(tx, u, u.agencyId);
   const existing = existingId
     ? requireOne(
         await tx.$queryRaw<any[]>`SELECT "agencyId","tenantId","contractEndDate" FROM employees
@@ -88,7 +95,7 @@ export async function saveEmployee(tx: Tx, u: Actor, dto: Partial<CreateEmployee
       )
     : null;
   if (existing?.agencyId) await agencyLock(tx, u, existing.agencyId);
-  if (!u.agencyIsSystem) {
+  if (scoped) {
     if (existing) {
       const grant = await tx.$queryRaw<any[]>`SELECT id FROM employee_agency_access
        WHERE "agencyId"=${u.agencyId} AND "employeeId"=${id} AND "canEdit" FOR SHARE`;
@@ -118,7 +125,7 @@ export async function saveEmployee(tx: Tx, u: Actor, dto: Partial<CreateEmployee
       throw new ConflictException('EMPLOYEE.EMAIL_UNAVAILABLE');
   }
   await writeParents(tx, u, 'employees', { ...existing, ...data, tenantId: u.tenantId }, data);
-  await actor(tx, u, existing ? 'employees:update' : 'employees:create', hr);
+  await actor(tx, u, existing ? 'employees:update' : 'employees:create', existing ? [...hr, ...AGENCY_EDIT_ROLES] : hr);
   if (existing) {
     const assignments = Object.entries(data).map(([k, v]) => Prisma.sql`${identifier(k)}=${bind(k, v)}`);
     one(

@@ -47,13 +47,14 @@ export function EmployeeProfile() {
   const { t, i18n } = useTranslation(['pages', 'common']);
   const dir = i18n.dir();
   const currentUser = getCurrentUser();
-  // UI finding F-6: an agency role reads the record only (employee-agency-view).
-  const view = employeeView(currentUser?.role, can);
   // Permission-based: matches the `finance:read` permission seeded on
   // Finance/HR Manager roles and ticked in the Roles UI for custom
   // roles (Phase 7A, BD-07: System Admin needs the permission too).
   const isFinanceOrAdmin = canView('finance');
   const [employee, setEmployee] = useState<any>(null);
+  // UI finding F-6: an agency role reads the record, and edits it only with
+  // its agency's canEdit grant (employee-agency-view).
+  const view = employeeView(currentUser?.role, can, employee);
   // Phase 2 (TW-003, BD-18): the tab is URL-addressable so returning from a
   // document (or a refresh) reopens it.
   const [urlTab, setActiveTab] = useUrlTab(EMPLOYEE_URL_TABS, 'overview');
@@ -401,7 +402,7 @@ export function EmployeeProfile() {
           <p className="text-muted-foreground mt-1">{t('pages:employees.profile.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          {view.canEdit && (
+          {view.canEditProfile && (
             <Button asChild>
               <Link to={`/dashboard/employees/${id}/edit`}>
                 <Edit className="w-4 h-4 me-2" />{t('pages:employees.profile.editProfile')}

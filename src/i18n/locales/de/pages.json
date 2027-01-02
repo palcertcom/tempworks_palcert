@@ -381,6 +381,7 @@
       "changePhoto": "Change Photo",
       "uploadPhoto": "Upload Photo",
       "photoHelp": "JPEG, PNG or WebP · max 5 MB",
+      "agencyHrManaged": "Status, agency, job category and internal notes are managed by HR.",
       "statusTitle": "Status",
       "status": "Status *",
       "saving": "Saving…",

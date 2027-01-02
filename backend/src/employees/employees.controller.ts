@@ -32,6 +32,7 @@ import { canReachTenantRecord, recordTenantOf, requireMutationTenant, sessionTen
 import { StorageService } from '../common/storage/storage.service';
 import { imageNotFound, sendPersonalImage } from '../common/storage/personal-image';
 import { guardBoolean } from '../common/validation/body-guards';
+import { isAgencyEditor } from './employee-agency-edit';
 @ApiTags('Employees')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -114,7 +115,12 @@ export class EmployeesController {
   @RequirePermission('employees:read')
   @ApiOperation({ summary: 'Get employee by ID' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.readable(id, user);
+    const emp = await this.readable(id, user);
+    // Agency roles edit only where their agency holds a canEdit grant; the
+    // screen reads this flag instead of the role's employees:update.
+    if (isAgencyEditor(user?.role))
+      return { ...emp, viewerCanEdit: await this.employeesService.agencyCanEdit(id, user?.agencyId) };
+    return emp;
   }
 
   /**

@@ -12,13 +12,14 @@ import { PhoneInput } from '../../components/ui/PhoneInput';
 import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { toast } from 'sonner';
-import { employeesApi, agenciesApi, settingsApi } from '../../services/api';
+import { employeesApi, agenciesApi, settingsApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { useValidationErrors } from '../../../i18n/useValidationErrors';
 import { FieldError } from '../../components/ui/field-error';
 import { ValidationSummary } from '../../components/ui/validation-summary';
 import { DateInput } from '../../components/ui/date-input';
 import { getProtectedImageUrl, invalidateProtectedImage } from '../../services/protectedImages';
+import { agencyLocked, agencyPayload, employeeView } from './employee-agency-view';
 
 
 export function EditEmployee() {
@@ -26,7 +27,12 @@ export function EditEmployee() {
   const { t: tc } = useTranslation('common');
   const { id } = useParams();
   const navigate = useNavigate();
-  const { canEdit } = usePermissions();
+  const { canEdit, can } = usePermissions();
+  // An agency role edits the personal and contact details only, and only with
+  // its agency's canEdit grant (viewerCanEdit on the detail response).
+  const [viewerCanEdit, setViewerCanEdit] = useState<unknown>(false);
+  const view = employeeView(getCurrentUser()?.role, can, { viewerCanEdit });
+  const locked = (field: string) => agencyLocked(view.agencyReader, field);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -53,13 +59,21 @@ export function EditEmployee() {
   });
 
   useEffect(() => {
+    const agencyReader = view.agencyReader;
     Promise.all([
       employeesApi.get(id!),
-      agenciesApi.list({ limit: 200 }),
-      settingsApi.getJobTypes().catch(() => []),
+      // An agency role does not pick the agency or the category: the current
+      // values come with the employee.
+      agencyReader ? Promise.resolve({ data: [] }) : agenciesApi.list({ limit: 200 }),
+      agencyReader ? Promise.resolve([]) : settingsApi.getJobTypes().catch(() => []),
     ]).then(([emp, agencyResult, jt]) => {
-      setAgencies((agencyResult as any)?.data ?? []);
-      setJobTypes(Array.isArray(jt) ? jt.filter((j: any) => j.isActive !== false) : []);
+      setViewerCanEdit((emp as any).viewerCanEdit);
+      setAgencies(agencyReader ? ((emp as any).agency ? [(emp as any).agency] : []) : (agencyResult as any)?.data ?? []);
+      setJobTypes(
+        agencyReader
+          ? ((emp as any).jobType ? [(emp as any).jobType] : [])
+          : Array.isArray(jt) ? jt.filter((j: any) => j.isActive !== false) : [],
+      );
       // Phase 1.2 (BD-46): the photo is private — fetched with the session.
       setCurrentPhotoUrl(null);
       if ((emp as any).hasPhoto ?? emp.photoUrl) {
@@ -150,7 +164,7 @@ export function EditEmployee() {
         // SUPER USER only — backend ignores/strips for everyone else.
         ...(isSuperUser() ? { tenantId: form.tenantId } : {}),
       };
-      await employeesApi.update(id!, payload);
+      await employeesApi.update(id!, view.agencyReader ? agencyPayload(payload) : payload);
 
       // Upload photo if a new one was selected
       if (photoFile) {
@@ -181,7 +195,7 @@ export function EditEmployee() {
 
   if (loading) return <div className="p-8 text-muted-foreground">{tc('states.loading')}</div>;
 
-  if (!canEdit('employees')) {
+  if (!canEdit('employees') || !view.canEditProfile) {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground">
         <ShieldOff className="w-12 h-12 opacity-30" />
@@ -326,7 +340,7 @@ export function EditEmployee() {
                       })}
                     />
                     <Label htmlFor="agencyId">{t('employees.add.agency')}</Label>
-                    <Select value={form.agencyId || '__none__'} onValueChange={val => setForm(prev => ({ ...prev, agencyId: val === '__none__' ? '' : val }))}>
+                    <Select disabled={locked('agencyId')} value={form.agencyId || '__none__'} onValueChange={val => setForm(prev => ({ ...prev, agencyId: val === '__none__' ? '' : val }))}>
                       <SelectTrigger id="agencyId"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">{t('employees.add.directHire')}</SelectItem>
@@ -342,7 +356,7 @@ export function EditEmployee() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="jobTypeId">{t('employees.edit.jobCategory')}</Label>
-                    <Select value={form.jobTypeId || '__none__'} onValueChange={val => setForm(prev => ({ ...prev, jobTypeId: val === '__none__' ? '' : val }))}>
+                    <Select disabled={locked('jobTypeId')} value={form.jobTypeId || '__none__'} onValueChange={val => setForm(prev => ({ ...prev, jobTypeId: val === '__none__' ? '' : val }))}>
                       <SelectTrigger id="jobTypeId"><SelectValue placeholder={t('employees.edit.selectJobCategory')} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">{t('employees.edit.notSpecified')}</SelectItem>
@@ -369,7 +383,7 @@ export function EditEmployee() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="notes">{t('employees.add.notes')}</Label>
-                  <Input id="notes" value={form.notes} onChange={set('notes')} />
+                  <Input id="notes" value={form.notes} onChange={set('notes')} disabled={locked('notes')} />
                 </div>
               </CardContent>
             </Card>
@@ -445,9 +459,14 @@ export function EditEmployee() {
             <Card>
               <CardHeader><CardTitle>{t('employees.edit.statusTitle')}</CardTitle></CardHeader>
               <CardContent className="space-y-4">
+                {view.agencyReader && (
+                  <p className="text-xs text-muted-foreground" data-testid="agency-hr-managed">
+                    {t('employees.edit.agencyHrManaged')}
+                  </p>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="status">{t('employees.edit.status')}</Label>
-                  <Select value={form.status} onValueChange={val => setForm(prev => ({ ...prev, status: val }))}>
+                  <Select disabled={locked('status')} value={form.status} onValueChange={val => setForm(prev => ({ ...prev, status: val }))}>
                     <SelectTrigger id="status"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="PENDING">{t('employees.edit.statusOptions.pending')}</SelectItem>

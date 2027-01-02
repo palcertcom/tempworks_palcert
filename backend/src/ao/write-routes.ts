@@ -23,6 +23,7 @@ import { captcha, PublicApplication, submit, upload, type Attachment } from './p
 import { saveEmployee } from './employee-write';
 import { CreateEmployeeDto } from '../employees/dto/create-employee.dto';
 import { UpdateEmployeeDto } from '../employees/dto/update-employee.dto';
+import { AGENCY_EDIT_ROLES } from '../employees/employee-agency-edit';
 import { Public } from '../common/decorators/public.decorator';
 import { ModuleRef } from '@nestjs/core';
 import { LoginV2Dto } from '../auth/dto/login-v2.dto';
@@ -608,7 +609,7 @@ export class R2WriteRoutes {
     return this.writes.employee(u, dto);
   }
   @Patch('employees/:id')
-  @Roles('System Admin', 'HR Manager')
+  @Roles('System Admin', 'HR Manager', ...AGENCY_EDIT_ROLES)
   @RequirePermission('employees:update')
   patchEmployee(@CurrentUser() u: Actor, @Param('id') id: string, @Body() dto: UpdateEmployeeDto) {
     return this.writes.employee(u, dto, str(id));

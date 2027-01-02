@@ -382,6 +382,20 @@ export class EmployeesService {
     return employee;
   }
 
+  /**
+   * Whether the caller's agency may edit this employee: an explicit grant with
+   * canEdit (the same-agency auto-grant covers viewing only). Called after the
+   * caller has been allowed to read the employee.
+   */
+  async agencyCanEdit(employeeId: string, agencyId?: string | null): Promise<boolean> {
+    if (!agencyId) return false;
+    const grant = await this.prisma.employeeAgencyAccess.findUnique({ // @tenant-reviewed: phase233-pilot-scope-precheck (parent gated by the caller)
+      where: { employeeId_agencyId: { employeeId, agencyId } },
+      select: { canEdit: true },
+    });
+    return grant?.canEdit === true;
+  }
+
   // ── Per-employee agency access grants (admin-only) ──────────────────────────
 
   async listAgencyAccess(employeeId: string) {

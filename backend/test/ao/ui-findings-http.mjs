@@ -264,6 +264,126 @@ export async function uiFindingsCheck(c, http, { live, tokens, ids }) {
       await c.query(`DELETE FROM employee_agency_access WHERE id IN ('agl-g1','agl-g2')`);
       await c.query(`DELETE FROM employees WHERE id IN ('agl-own','agl-c','agl-shared','agl-hidden')`);
     }
+    // Agency edits (decision of 2 January 2027): the personal and contact
+    // fields and the photo of an employee the agency holds a canEdit grant
+    // for; status, contract, category, notes, agency and tenant stay with HR.
+    await emp('age-edit', 'agA');
+    await emp('age-noedit', 'agA');
+    await emp('age-view', 'agC');
+    await emp('age-c', 'agC');
+    await c.query(
+      `INSERT INTO employee_agency_access(id,"employeeId","agencyId","canView","canEdit") VALUES
+       ('age-g1','age-edit','agA',true,true),('age-g2','age-view','agA',true,false),('age-g3','age-c','agC',true,true)`,
+    );
+    const row = async (id) =>
+      (await c.query(`SELECT phone,city,status::text,notes,"agencyId","tenantId","jobTypeId","contractEndDate","photoUrl" FROM employees WHERE id=$1`, [id])).rows[0];
+    const photo = (who, id) => {
+      const body = new FormData();
+      body.append('photo', new Blob([Buffer.from('89504e470d0a1a0a00000000000000000000000000000000', 'hex')], { type: 'image/png' }), 'a.png');
+      return fetch(live.origin + '/api/v1/employees/' + id + '/photo', { method: 'PATCH', headers: auth(who), body });
+    };
+    const storage = live.app.get(require('../../dist/src/common/storage/storage.service').StorageService);
+    const upload = storage.uploadFile;
+    let stored = 0;
+    storage.uploadFile = async (b, opts) => {
+      stored++;
+      return { url: opts.keyPrefix + '/agency.png' };
+    };
+    // The role catalogue gives Agency User employees:update; this fixture
+    // seeds its read permissions only, so the real grant is added here.
+    const granted = (
+      await c.query(
+        `INSERT INTO role_permissions("roleId","permissionId") SELECT 'Agency User',id FROM permissions WHERE name='employees:update' ON CONFLICT DO NOTHING RETURNING "permissionId"`,
+      )
+    ).rowCount;
+    try {
+      await run('U13 agency edits the contact fields of a granted employee', async () => {
+        const saved = await http('agent', 'PATCH', '/employees/age-edit', 200, { phone: '+111', city: 'Agency City' });
+        assert.equal(saved.phone ?? saved.data?.phone, '+111');
+        const r = await row('age-edit');
+        assert.equal(r.phone, '+111');
+        assert.equal(r.city, 'Agency City');
+        const [log] = (await c.query(`SELECT changes FROM audit_logs WHERE "userId"='agent' AND "entityId"='age-edit' AND action='EMPLOYEE_UPDATED'`)).rows;
+        assert.deepEqual([...log.changes.fields].sort(), ['city', 'phone']);
+        const flag = async (who, id) => {
+          const e = await http(who, 'GET', '/employees/' + id, 200);
+          return (e?.data && 'firstName' in e.data ? e.data : e).viewerCanEdit;
+        };
+        assert.equal(await flag('agent', 'age-edit'), true);
+        assert.equal(await flag('agent', 'age-noedit'), false);
+        assert.equal(await flag('agent', 'age-view'), false);
+        assert.equal(await flag('alice', 'age-edit'), undefined);
+      });
+      await run('U13b a field kept for HR refuses the whole agency request', async () => {
+        const before = await row('age-edit');
+        for (const body of [
+          { status: 'ACTIVE' },
+          { notes: 'agency' },
+          { jobTypeId: null },
+          { agencyId: 'agC' },
+          { contractStartDate: '2030-01-01' },
+          { contractEndDate: '2030-01-01' },
+          { tenantId: 'B' },
+          { phone: '+222', status: 'ACTIVE' },
+          { city: 'Moved', agencyId: 'agC' },
+        ])
+          await http('agent', 'PATCH', '/employees/age-edit', 403, body);
+        assert.deepEqual(await row('age-edit'), before);
+      });
+      await run('U13c no canEdit grant, another agency or another tenant: refused', async () => {
+        const before = await Promise.all(['age-noedit', 'age-view', 'age-c', ids.B].map(row));
+        await http('agent', 'PATCH', '/employees/age-noedit', 403, { phone: '+333' });
+        await http('agent', 'PATCH', '/employees/age-view', 403, { phone: '+333' });
+        await http('agent', 'PATCH', '/employees/age-c', 403, { phone: '+333' });
+        const cross = await fetch(live.origin + '/api/v1/employees/' + ids.B, {
+          method: 'PATCH',
+          headers: { ...auth('agent'), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: '+333' }),
+        });
+        assert.notEqual(cross.status, 200);
+        await http('remote', 'PATCH', '/employees/age-edit', 403, { phone: '+333' });
+        assert.deepEqual(await Promise.all(['age-noedit', 'age-view', 'age-c', ids.B].map(row)), before);
+        // The other agency edits its own granted employee.
+        await http('remote', 'PATCH', '/employees/age-c', 200, { phone: '+444' });
+        assert.equal((await row('age-c')).phone, '+444');
+      });
+      await run('U13d photo with the grant only; status, create, delete stay closed', async () => {
+        stored = 0;
+        assert.equal((await photo('agent', 'age-noedit')).status, 403);
+        assert.equal((await photo('agent', 'age-view')).status, 403);
+        assert.equal(stored, 0);
+        const ok = await photo('agent', 'age-edit');
+        assert.equal(ok.status, 200, await ok.text());
+        assert.equal(stored, 1);
+        assert.match((await row('age-edit')).photoUrl, /^employees\/age-edit\/photos\//);
+        const before = await row('age-edit');
+        await http('agent', 'PATCH', '/employees/age-edit/status', 403, { status: 'ACTIVE' });
+        await http('agent', 'PATCH', '/employees/age-edit/profile-lock', 403, { locked: true });
+        await http('agent', 'POST', '/employees', 403, { firstName: 'Agl' });
+        await http('agent', 'DELETE', '/employees/age-edit', 403);
+        await http('agent', 'GET', '/employees/age-edit/documents', 403);
+        assert.deepEqual(await row('age-edit'), before);
+      });
+      await run('U13e platform access does not widen agency edits', async () => {
+        await c.query(`INSERT INTO platform_admins(id,"userId",level) VALUES ('age-pa','agent','SUPER')`);
+        try {
+          const before = await Promise.all(['age-noedit', 'age-c', 'age-edit'].map(row));
+          await http('agent', 'PATCH', '/employees/age-noedit', 403, { phone: '+555' });
+          await http('agent', 'PATCH', '/employees/age-c', 403, { phone: '+555' });
+          await http('agent', 'PATCH', '/employees/age-edit', 403, { status: 'ACTIVE' });
+          assert.equal((await photo('agent', 'age-c')).status, 403);
+          assert.deepEqual(await Promise.all(['age-noedit', 'age-c', 'age-edit'].map(row)), before);
+        } finally {
+          await c.query(`DELETE FROM platform_admins WHERE id='age-pa'`);
+        }
+      });
+    } finally {
+      if (granted)
+        await c.query(`DELETE FROM role_permissions WHERE "roleId"='Agency User' AND "permissionId" IN (SELECT id FROM permissions WHERE name='employees:update')`);
+      storage.uploadFile = upload;
+      await c.query(`DELETE FROM employee_agency_access WHERE id IN ('age-g1','age-g2','age-g3')`);
+      await c.query(`DELETE FROM employees WHERE id IN ('age-edit','age-noedit','age-view','age-c')`);
+    }
     await run('U12 F-6 the menu and screens match the server role lists', async () => {
       const src = readFileSync(root('src/app/components/layout/Sidebar.tsx'), 'utf8');
       const item = src.split('\n').find((l) => /labelKey: 'employees',/.test(l)) ?? '';
@@ -275,10 +395,34 @@ export async function uiFindingsCheck(c, http, { live, tokens, ids }) {
       const roles = /const EMPLOYEE_AGENCY_ROLES = \[([^\]]*)\]/.exec(service)?.[1];
       assert.deepEqual(eval('[' + roles + ']'), server.AGENCY_READ_ROLES);
       const all = () => true;
-      for (const role of server.AGENCY_READ_ROLES)
-        assert.deepEqual(screen.employeeView(role, all), { agencyReader: true, canEdit: false, canDelete: false, canExport: false });
-      assert.deepEqual(screen.employeeView('HR Manager', all), { agencyReader: false, canEdit: true, canDelete: true, canExport: true });
-      assert.deepEqual(screen.employeeView('HR Manager', (m, a) => a !== 'update'), { agencyReader: false, canEdit: false, canDelete: true, canExport: true });
+      const reader = { agencyReader: true, canEdit: false, canEditProfile: false, canDelete: false, canExport: false };
+      for (const role of server.AGENCY_READ_ROLES) {
+        assert.deepEqual(screen.employeeView(role, all), reader);
+        assert.deepEqual(screen.employeeView(role, all, { viewerCanEdit: false }), reader);
+        assert.deepEqual(screen.employeeView(role, all, { viewerCanEdit: 'true' }), reader);
+        assert.deepEqual(screen.employeeView(role, all, { viewerCanEdit: true }), { ...reader, canEditProfile: true });
+      }
+      assert.deepEqual(screen.employeeView('HR Manager', all), { agencyReader: false, canEdit: true, canEditProfile: true, canDelete: true, canExport: true });
+      assert.deepEqual(screen.employeeView('HR Manager', (m, a) => a !== 'update', { viewerCanEdit: true }), { agencyReader: false, canEdit: false, canEditProfile: false, canDelete: true, canExport: true });
+      // Agency edits: one field list and one role list on both sides.
+      const policy = require('../../dist/src/employees/employee-agency-edit');
+      assert.deepEqual([...screen.AGENCY_EDITABLE_FIELDS], [...policy.AGENCY_EDITABLE_FIELDS]);
+      assert.deepEqual(policy.AGENCY_EDIT_ROLES, server.AGENCY_READ_ROLES);
+      for (const f of ['status', 'notes', 'agencyId', 'jobTypeId', 'tenantId', 'contractStartDate', 'contractEndDate'])
+        assert.ok(!policy.AGENCY_EDITABLE_FIELDS.includes(f), f);
+      assert.deepEqual(screen.agencyPayload({ phone: '1', status: 'ACTIVE', notes: 'x', agencyId: 'a', city: undefined }), { phone: '1', city: undefined });
+      assert.equal(screen.agencyLocked(true, 'status'), true);
+      assert.equal(screen.agencyLocked(true, 'phone'), false);
+      assert.equal(screen.agencyLocked(false, 'status'), false);
+      const { R2WriteRoutes } = require('../../dist/src/ao/write-routes');
+      const { StaffRoutes } = require('../../dist/src/ao/staff-routes');
+      const routeRoles = (cls, m) => Reflect.getMetadata('roles', cls.prototype[m]);
+      for (const r of policy.AGENCY_EDIT_ROLES) {
+        assert.ok(routeRoles(R2WriteRoutes, 'patchEmployee').includes(r));
+        assert.ok(routeRoles(StaffRoutes, 'photo').includes(r));
+        assert.ok(!routeRoles(R2WriteRoutes, 'createEmployee').includes(r));
+        assert.ok(!(routeRoles(StaffRoutes, 'status') ?? Reflect.getMetadata('roles', StaffRoutes)).includes(r));
+      }
     });
   } finally {
     await c.query(`DELETE FROM applicant_agency_history WHERE "applicantId"=$1`, [applicant]);
