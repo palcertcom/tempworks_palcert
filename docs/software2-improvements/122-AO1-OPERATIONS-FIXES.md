@@ -33,6 +33,30 @@ Harness: the AO-1 suite now hands the legacy application the field projection,
 as `ao/release.ts` does in production (`projectFields`). Before, the suite
 read through the bare reader and could not see FX1.
 
+## Fixed after the UI test: partial items (2 January 2027)
+
+The seven items the UI test (1 January 2027) marked "works with a problem".
+No server rule is widened, no permission, schema or data change; the one
+server change (P7-2) refuses earlier what the server already refused.
+
+| ID | Operation | Cause | Fix | Test (AO-1 suite) |
+|----|-----------|-------|-----|-------------------|
+| P7-1 | Add Agency as a System Admin of an ordinary agency | After the save the screen always opened the new agency, which such an admin may not read (`GET /agencies/:id` 403), so the page said "Agency not found" although the agency was created | `agency-after-create.ts`: the screen opens the new agency only when the caller may read it by the server's rule (no agency, the root agency, or that agency); otherwise it returns to the agency list. Server rule unchanged | `ui-partials-http.mjs` P1 (the screen's rule matches the `GET` status for three callers and three agencies) |
+| P7-2 | Add / Edit Applicant, Edit Candidate: a document that needs an expiry date saved without one | The draft attach step sent the document to the document service, which refused it with the document's own field names (`expiryDate`, `issueDate`) and the generic "Validation failed"; the form could not map them to a field or a step | `draft-routes.ts` checks the document metadata with the document service's own rules (`validateDocumentMetadata`) before the attach and names the form's fields (`passportExpiryDate`, …) with the same codes (`VALIDATION.EXPIRY_DATE_REQUIRED`, …). `field-steps.ts` maps every field to its step: the form opens that step, marks the field and shows its message. Nothing is saved, as before | `draft-http.mjs` (field names and codes); `ui-partials-http.mjs` P2 (field-to-step map checked against the form's fields) |
+| P7-3 | Job category picker on a tenant with no job categories | The placeholder said "Loading categories…" whenever the list was empty, also after it had loaded | The picker knows when the list has loaded; an empty loaded list says "No job categories are set up yet" (four screens: Add / Edit Applicant, Edit Candidate, public application) | `ui-partials-http.mjs` P3 |
+| P7-4 | Edit page of a converted, archived or deleted applicant or candidate | The read answered 404 and the page showed an empty form with Save | The page shows "can no longer be edited" with a way back to the list, no form; another load error shows "could not be loaded" | `ui-partials-http.mjs` P4 |
+| P7-5 | Reports (dashboard, builder, saved reports) in Arabic and other languages | Most labels were written in English in the page; 18 keys had English text in every language | All labels through `reports.dashboard.*`, translated in the six languages; status names in the charts through the shared status labels | `ui-partials-http.mjs` P5 (every key the page uses is translated; Arabic in Arabic script; the old English strings are gone) |
+| P7-6 | Settings denial message | The key `settings.index.noAccess` was missing, so the English fallback showed | Key added in the six languages | `ui-partials-http.mjs` P6 |
+| P7-7 | Vehicle form on a tenant with no vehicle types or statuses | The two pickers were empty with no hint, and the vehicle type is required | `vehicle-lookups.ts`: a hint above the form. A platform operator (who may edit Vehicle Settings) gets a link to it; anyone else is told that a platform administrator adds them. No list is seeded (DB policy: no auto-inserted settings) | `ui-partials-http.mjs` P7 (hint rule; the settings edit stays platform-only) |
+
+Negative controls: each of the seven UI changes undone in a copy → its
+P-case fails (7/7); the P7-2 server check removed → `draft-http` fails on
+the field names. Browser check in Chromium on synthetic data: 17/17.
+
+Found on the way, not changed: the Reports dashboard chart "Employees by
+status" is always empty; the server never returned `employees.byStatus`
+(also not in `1a0280f`).
+
 ## Decided (1 January 2027)
 
 The owner accepted the recommendation for each of these.

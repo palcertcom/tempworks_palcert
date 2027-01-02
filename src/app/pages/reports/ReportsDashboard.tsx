@@ -26,6 +26,8 @@ import { reportsApi, getCurrentUser } from '../../services/api';
 import { apiError } from '../../../i18n/apiError';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatDate } from '../../../i18n/formatters';
+import { enumLabel } from '../../../i18n/enumLabel';
+import i18n from '../../../i18n';
 import { ShareReportDialog } from '../../components/reports/ShareReportDialog';
 import { Share2, User, Lock, Globe } from 'lucide-react';
 
@@ -44,19 +46,9 @@ function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-const OPERATORS = [
-  { value: 'eq',          label: 'Equals' },
-  { value: 'ne',          label: 'Not Equals' },
-  { value: 'gt',          label: 'Greater Than' },
-  { value: 'gte',         label: 'Greater or Equal' },
-  { value: 'lt',          label: 'Less Than' },
-  { value: 'lte',         label: 'Less or Equal' },
-  { value: 'like',        label: 'Contains' },
-  { value: 'between',     label: 'Between' },
-  { value: 'in',          label: 'In (comma-separated)' },
-  { value: 'is_null',     label: 'Is Empty' },
-  { value: 'is_not_null', label: 'Is Not Empty' },
-];
+// Labels come from pages:reports.dashboard.operators.<value> (UI report,
+// partial item 5); the values are the stable codes the server reads.
+const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'like', 'between', 'in', 'is_null', 'is_not_null'].map((value) => ({ value }));
 
 const AGG_TYPES = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX'];
 
@@ -83,7 +75,7 @@ function KpiCard({ title, icon, value, sub, loading, color }: any) {
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function fmtCell(value: any, type?: string): string {
   if (value === null || value === undefined) return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'boolean') return i18n.t(value ? 'pages:reports.dashboard.yes' : 'pages:reports.dashboard.no');
   if (type === 'date' || value instanceof Date) {
     const d = value instanceof Date ? value : new Date(value);
     if (!isNaN(d.getTime())) {
@@ -323,10 +315,10 @@ export function ReportsDashboard() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="w-full grid grid-cols-3 mb-2">
-          <TabsTrigger value="dashboard"><BarChart3 className="w-4 h-4 me-2" />Dashboard</TabsTrigger>
+          <TabsTrigger value="dashboard"><BarChart3 className="w-4 h-4 me-2" />{t('reports.dashboard.tabDashboard')}</TabsTrigger>
           <TabsTrigger value="builder"><Plus className="w-4 h-4 me-2" />{t('reports.dashboard.reportBuilder')}</TabsTrigger>
           <TabsTrigger value="saved">
-            <Database className="w-4 h-4 me-2" />Saved Reports
+            <Database className="w-4 h-4 me-2" />{t('reports.dashboard.tabSaved')}
             {savedReports.length > 0 && <Badge className="ms-2 bg-[#2563EB] text-white text-xs px-1.5">{savedReports.length}</Badge>}
           </TabsTrigger>
         </TabsList>
@@ -334,10 +326,10 @@ export function ReportsDashboard() {
         {/* ── DASHBOARD ─────────────────────────────────────────────── */}
         <TabsContent value="dashboard" className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <KpiCard title="Total Employees"     icon={<Users className="w-4 h-4" />}         value={kpis?.employees?.total ?? '—'}              sub={`${kpis?.employees?.active ?? 0} active`}                     loading={kpiLoading} color="#2563EB" />
-            <KpiCard title="Total Applicants"    icon={<TrendingUp className="w-4 h-4" />}    value={kpis?.applicants?.total ?? '—'}             sub={`+${kpis?.applicants?.newThisMonth ?? 0} this month`}          loading={kpiLoading} color="#22C55E" />
-            <KpiCard title="Open Alerts"         icon={<AlertTriangle className="w-4 h-4" />} value={kpis?.compliance?.openAlerts ?? '—'}        sub={`${kpis?.compliance?.criticalAlerts ?? 0} critical`}           loading={kpiLoading} color="#EF4444" />
-            <KpiCard title="Docs Expiring (30d)" icon={<FileCheck className="w-4 h-4" />}     value={kpis?.compliance?.expiringDocuments ?? '—'} sub="within next 30 days"                                          loading={kpiLoading} color="#F59E0B" />
+            <KpiCard title={t('reports.dashboard.kpi.totalEmployees')} icon={<Users className="w-4 h-4" />}         value={kpis?.employees?.total ?? '—'}              sub={t('reports.dashboard.kpi.activeN', { count: kpis?.employees?.active ?? 0 })}                     loading={kpiLoading} color="#2563EB" />
+            <KpiCard title={t('reports.dashboard.kpi.totalApplicants')} icon={<TrendingUp className="w-4 h-4" />}    value={kpis?.applicants?.total ?? '—'}             sub={t('reports.dashboard.kpi.newThisMonthN', { count: kpis?.applicants?.newThisMonth ?? 0 })}          loading={kpiLoading} color="#22C55E" />
+            <KpiCard title={t('reports.dashboard.kpi.openAlerts')} icon={<AlertTriangle className="w-4 h-4" />} value={kpis?.compliance?.openAlerts ?? '—'}        sub={t('reports.dashboard.kpi.criticalN', { count: kpis?.compliance?.criticalAlerts ?? 0 })}           loading={kpiLoading} color="#EF4444" />
+            <KpiCard title={t('reports.dashboard.kpi.docsExpiring')} icon={<FileCheck className="w-4 h-4" />}     value={kpis?.compliance?.expiringDocuments ?? '—'} sub={t('reports.dashboard.kpi.within30Days')}                                          loading={kpiLoading} color="#F59E0B" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -345,7 +337,7 @@ export function ReportsDashboard() {
               <CardHeader><CardTitle className="text-base">{t('reports.dashboard.employeesByStatus')}</CardTitle></CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={kpis?.employees?.byStatus ?? []} barSize={40}>
+                  <BarChart data={(kpis?.employees?.byStatus ?? []).map((r: any) => ({ ...r, status: enumLabel('employeeStatus', r.status) || r.status }))} barSize={40}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                     <XAxis dataKey="status" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
@@ -362,7 +354,7 @@ export function ReportsDashboard() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={260}>
                   <PieChart>
-                    <Pie data={kpis?.applicants?.byStatus ?? []} dataKey="count" nameKey="status" cx="50%" cy="50%" outerRadius={95} label={({ status, percent }: any) => `${status} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
+                    <Pie data={(kpis?.applicants?.byStatus ?? []).map((r: any) => ({ ...r, status: enumLabel('applicantStatus', r.status) || r.status }))} dataKey="count" nameKey="status" cx="50%" cy="50%" outerRadius={95} label={({ status, percent }: any) => `${status} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
                       {(kpis?.applicants?.byStatus ?? []).map((_: any, i: number) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
                     </Pie>
                     <Tooltip /><Legend />
@@ -377,7 +369,7 @@ export function ReportsDashboard() {
         <TabsContent value="builder" className="space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-lg">{editingId ? 'Edit Report' : 'New Report'}</h2>
+              <h2 className="font-semibold text-lg">{editingId ? t('reports.dashboard.editReport') : t('reports.dashboard.newReport')}</h2>
               <p className="text-sm text-muted-foreground">{t('reports.dashboard.builderHelp')}</p>
             </div>
             {editingId && <Button variant="outline" size="sm" onClick={resetBuilder}>{t('reports.dashboard.newClear')}</Button>}
@@ -392,15 +384,15 @@ export function ReportsDashboard() {
                 <CardHeader><CardTitle className="text-sm flex items-center gap-2"><Database className="w-4 h-4 text-[#2563EB]" />{t('reports.dashboard.reportInfo')}</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
                   <div>
-                    <Label>Name *</Label>
-                    <Input className="mt-1" placeholder="Active Employees by Country" value={builder.name} onChange={e => setBuilder(b => ({ ...b, name: e.target.value }))} />
+                    <Label>{t('reports.dashboard.nameLabel')} *</Label>
+                    <Input className="mt-1" placeholder={t('reports.dashboard.namePh')} value={builder.name} onChange={e => setBuilder(b => ({ ...b, name: e.target.value }))} />
                   </div>
                   <div>
-                    <Label>Description</Label>
-                    <Input className="mt-1" placeholder="Optional" value={builder.description} onChange={e => setBuilder(b => ({ ...b, description: e.target.value }))} />
+                    <Label>{t('reports.dashboard.descriptionLabel')}</Label>
+                    <Input className="mt-1" placeholder={t('reports.dashboard.optionalPh')} value={builder.description} onChange={e => setBuilder(b => ({ ...b, description: e.target.value }))} />
                   </div>
                   <div>
-                    <Label>Data Source *</Label>
+                    <Label>{t('reports.dashboard.dataSourceLabel')} *</Label>
                     <Select value={builder.dataSource} onValueChange={v => setBuilder(b => {
                       // Phase 3 Reports Hardening — Phase D (#19):
                       // when the user picks a new source, pre-select
@@ -426,7 +418,7 @@ export function ReportsDashboard() {
                         .filter(Boolean);
                       return { ...emptyBuilder(), name: b.name, description: b.description, dataSource: v, columns: seedColumns as any };
                     })}>
-                      <SelectTrigger className="mt-1"><SelectValue placeholder="Select…" /></SelectTrigger>
+                      <SelectTrigger className="mt-1"><SelectValue placeholder={t('reports.dashboard.selectPh')} /></SelectTrigger>
                       <SelectContent>
                         {dataSources.some((ds: any) => ds.group === 'single') && (
                           <>
@@ -484,7 +476,7 @@ export function ReportsDashboard() {
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <CardTitle className="text-sm flex items-center gap-2">
                         <Layers className="w-4 h-4 text-[#8B5CF6]" />
-                        Columns
+                        {t('reports.dashboard.columns')}
                         <Badge variant="outline" className="ms-1 text-xs">
                           {builder.columns.length}/{sourceFields.filter((f: any) => showAdvancedColumns || !f.hideByDefault).length}
                         </Badge>
@@ -533,21 +525,21 @@ export function ReportsDashboard() {
                           </div>
                           {col && (
                             <div className="ps-6 space-y-2">
-                              <Input className="h-7 text-xs" placeholder="Display name" value={col.displayName} onChange={e => updateColumn(f.key, { displayName: e.target.value })} />
+                              <Input className="h-7 text-xs" placeholder={t('reports.dashboard.displayNamePh')} value={col.displayName} onChange={e => updateColumn(f.key, { displayName: e.target.value })} />
                               <div className="flex gap-3">
                                 <label className="flex items-center gap-1 text-xs cursor-pointer">
                                   <Checkbox checked={col.isGrouped} onCheckedChange={v => updateColumn(f.key, { isGrouped: !!v })} />
-                                  Group by
+                                  {t('reports.dashboard.groupBy')}
                                 </label>
                                 <label className="flex items-center gap-1 text-xs cursor-pointer">
                                   <Checkbox checked={col.isAggregated} onCheckedChange={v => updateColumn(f.key, { isAggregated: !!v, aggregationType: v ? 'COUNT' : null })} />
-                                  Aggregate
+                                  {t('reports.dashboard.aggregate')}
                                 </label>
                               </div>
                               {col.isAggregated && (
                                 <Select value={col.aggregationType ?? 'COUNT'} onValueChange={v => updateColumn(f.key, { aggregationType: v })}>
                                   <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent>{AGG_TYPES.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
+                                  <SelectContent>{AGG_TYPES.map(a => <SelectItem key={a} value={a}>{t(`reports.dashboard.aggregations.${a}`)}</SelectItem>)}</SelectContent>
                                 </Select>
                               )}
                             </div>
@@ -559,7 +551,7 @@ export function ReportsDashboard() {
                     {builder.columns.length >= 2 && (
                       <div className="pt-3 border-t mt-1 space-y-1.5">
                         <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                          <SortAsc className="w-3.5 h-3.5" />Column Order
+                          <SortAsc className="w-3.5 h-3.5" />{t('reports.dashboard.columnOrder')}
                         </p>
                         {[...builder.columns]
                           .sort((a: any, b: any) => a.position - b.position)
@@ -595,9 +587,9 @@ export function ReportsDashboard() {
               {builder.dataSource && (
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2"><SortAsc className="w-4 h-4 text-[#F59E0B]" />Sorting</CardTitle>
+                    <CardTitle className="text-sm flex items-center gap-2"><SortAsc className="w-4 h-4 text-[#F59E0B]" />{t('reports.dashboard.sorting')}</CardTitle>
                     <Select onValueChange={addSort}>
-                      <SelectTrigger className="h-7 w-36 text-xs"><SelectValue placeholder="+ Add field" /></SelectTrigger>
+                      <SelectTrigger className="h-7 w-36 text-xs"><SelectValue placeholder={t('reports.dashboard.addFieldPh')} /></SelectTrigger>
                       <SelectContent>{sourceFields.map((f: any) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}</SelectContent>
                     </Select>
                   </CardHeader>
@@ -608,7 +600,7 @@ export function ReportsDashboard() {
                         <span className="text-xs flex-1 truncate font-medium">{s.columnName}</span>
                         <Select value={s.direction} onValueChange={v => updateSort(i, { direction: v })}>
                           <SelectTrigger className="h-7 w-20 text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent><SelectItem value="ASC">ASC</SelectItem><SelectItem value="DESC">DESC</SelectItem></SelectContent>
+                          <SelectContent><SelectItem value="ASC">{t('reports.dashboard.sortAsc')}</SelectItem><SelectItem value="DESC">{t('reports.dashboard.sortDesc')}</SelectItem></SelectContent>
                         </Select>
                         <Button size="icon" variant="ghost" className="h-6 w-6 text-[#EF4444]" onClick={() => removeSort(i)}>×</Button>
                       </div>
@@ -624,7 +616,7 @@ export function ReportsDashboard() {
               {builder.dataSource && (
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle className="text-sm flex items-center gap-2"><Filter className="w-4 h-4 text-[#06B6D4]" />Filters <Badge variant="outline">{builder.filters.length}</Badge></CardTitle>
+                    <CardTitle className="text-sm flex items-center gap-2"><Filter className="w-4 h-4 text-[#06B6D4]" />{t('reports.dashboard.filters')} <Badge variant="outline">{builder.filters.length}</Badge></CardTitle>
                     <Button size="sm" variant="outline" onClick={addFilter}><Plus className="w-3.5 h-3.5 me-1" />{t('reports.dashboard.addFilter')}</Button>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -632,29 +624,29 @@ export function ReportsDashboard() {
                     {builder.filters.map((f: any, i: number) => (
                       <div key={f.id ?? i} className="border rounded-lg p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
                         <div>
-                          <Label className="text-xs">Field</Label>
+                          <Label className="text-xs">{t('reports.dashboard.field')}</Label>
                           <Select value={f.fieldName} onValueChange={v => { const m = sourceFields.find((sf: any) => sf.key === v); updateFilter(i, { fieldName: v, valueType: m?.type ?? 'string', value: '', value2: '' }); }}>
                             <SelectTrigger className="h-8 text-xs mt-0.5"><SelectValue /></SelectTrigger>
                             <SelectContent>{sourceFields.map((sf: any) => <SelectItem key={sf.key} value={sf.key}>{sf.label}</SelectItem>)}</SelectContent>
                           </Select>
                         </div>
                         <div>
-                          <Label className="text-xs">Operator</Label>
+                          <Label className="text-xs">{t('reports.dashboard.operator')}</Label>
                           <Select value={f.operator} onValueChange={v => updateFilter(i, { operator: v })}>
                             <SelectTrigger className="h-8 text-xs mt-0.5"><SelectValue /></SelectTrigger>
-                            <SelectContent>{OPERATORS.map(op => <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>)}</SelectContent>
+                            <SelectContent>{OPERATORS.map(op => <SelectItem key={op.value} value={op.value}>{t(`reports.dashboard.operators.${op.value}`)}</SelectItem>)}</SelectContent>
                           </Select>
                         </div>
                         {!['is_null', 'is_not_null'].includes(f.operator) && (
                           <div>
-                            <Label className="text-xs">Value{f.operator === 'between' ? ' (from)' : ''}</Label>
-                            <Input className="h-8 text-xs mt-0.5" placeholder={f.operator === 'in' ? 'a,b,c' : 'value'} value={f.value} onChange={e => updateFilter(i, { value: e.target.value })} />
+                            <Label className="text-xs">{f.operator === 'between' ? t('reports.dashboard.valueFrom') : t('reports.dashboard.value')}</Label>
+                            <Input className="h-8 text-xs mt-0.5" placeholder={f.operator === 'in' ? 'a,b,c' : t('reports.dashboard.valuePh')} value={f.value} onChange={e => updateFilter(i, { value: e.target.value })} />
                           </div>
                         )}
                         {f.operator === 'between' ? (
                           <div>
                             <Label className="text-xs">{t('reports.dashboard.valueTo')}</Label>
-                            <Input className="h-8 text-xs mt-0.5" placeholder="end" value={f.value2 ?? ''} onChange={e => updateFilter(i, { value2: e.target.value })} />
+                            <Input className="h-8 text-xs mt-0.5" placeholder={t('reports.dashboard.endPh')} value={f.value2 ?? ''} onChange={e => updateFilter(i, { value2: e.target.value })} />
                           </div>
                         ) : (
                           <div className="flex items-end">
@@ -687,7 +679,7 @@ export function ReportsDashboard() {
                   className="bg-[#2563EB] hover:bg-[#1D4ED8]"
                 >
                   {previewLoading ? <RefreshCw className="w-4 h-4 me-2 animate-spin" /> : <Play className="w-4 h-4 me-2" />}
-                  {previewLoading ? 'Running preview…' : 'Preview (50 rows)'}
+                  {previewLoading ? t('reports.dashboard.runningPreview') : t('reports.dashboard.preview50')}
                 </Button>
                 <Button
                   onClick={handleSave}
@@ -695,12 +687,12 @@ export function ReportsDashboard() {
                   variant="outline"
                 >
                   {saving ? <RefreshCw className="w-4 h-4 me-2 animate-spin" /> : null}
-                  {saving ? 'Saving…' : editingId ? 'Update Report' : 'Save Report'}
+                  {saving ? t('reports.dashboard.saving') : editingId ? t('reports.dashboard.updateReport') : t('reports.dashboard.saveReport')}
                 </Button>
                 {editingId && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
                   <Button key={fmt} variant="outline" size="sm" className="flex items-center gap-1.5" disabled={!!exporting[`${editingId}-${fmt}`]} onClick={() => handleExport(editingId!, fmt, builder.name)}>
                     {FORMAT_ICONS[fmt]}
-                    {exporting[`${editingId}-${fmt}`] ? 'Exporting…' : fmt.toUpperCase()}
+                    {exporting[`${editingId}-${fmt}`] ? t('reports.dashboard.exporting') : fmt.toUpperCase()}
                   </Button>
                 ))}
               </div>
@@ -708,7 +700,7 @@ export function ReportsDashboard() {
               {/* Preview table */}
               {previewResult && (
                 <Card>
-                  <CardHeader><CardTitle className="text-sm">Preview — {previewResult.rows?.length ?? 0} of {previewResult.total ?? 0} total rows</CardTitle></CardHeader>
+                  <CardHeader><CardTitle className="text-sm">{t('reports.dashboard.previewTitle', { shown: previewResult.rows?.length ?? 0, total: previewResult.total ?? 0 })}</CardTitle></CardHeader>
                   <CardContent className="p-0 overflow-x-auto">
                     <PreviewTable result={previewResult} />
                     <HistoricalOrphansNote summary={previewResult.historicalOrphans} />
@@ -813,10 +805,10 @@ export function ReportsDashboard() {
                     </div>
                     {report.description && <p className="text-sm text-muted-foreground mb-2 truncate">{report.description}</p>}
                     <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1"><Layers className="w-3 h-3" />{report.columns?.length ?? 0} columns</span>
-                      <span className="flex items-center gap-1"><Filter className="w-3 h-3" />{report.filters?.length ?? 0} filters</span>
-                      <span className="flex items-center gap-1"><SortAsc className="w-3 h-3" />{report.sorting?.length ?? 0} sorts</span>
-                      <span>Updated {formatDate(report.updatedAt)}</span>
+                      <span className="flex items-center gap-1"><Layers className="w-3 h-3" />{t('reports.dashboard.columnsN', { count: report.columns?.length ?? 0 })}</span>
+                      <span className="flex items-center gap-1"><Filter className="w-3 h-3" />{t('reports.dashboard.filtersN', { count: report.filters?.length ?? 0 })}</span>
+                      <span className="flex items-center gap-1"><SortAsc className="w-3 h-3" />{t('reports.dashboard.sortsN', { count: report.sorting?.length ?? 0 })}</span>
+                      <span>{t('reports.dashboard.updatedAt', { date: formatDate(report.updatedAt) })}</span>
                       {creatorName && (
                         <span className="flex items-center gap-1">
                           <User className="w-3 h-3" />
@@ -835,16 +827,16 @@ export function ReportsDashboard() {
                     {canRun && (
                       <Button size="sm" variant="outline" onClick={() => handleRunReport(report.id)} disabled={runningId === report.id}>
                         {runningId === report.id ? <RefreshCw className="w-3.5 h-3.5 me-1 animate-spin" /> : <Play className="w-3.5 h-3.5 me-1" />}
-                        Run
+                        {t('reports.dashboard.run')}
                       </Button>
                     )}
                     {canEditReport && canEdit('reports') && (
                       <Button size="sm" variant="outline" onClick={() => loadIntoBuilder(report)}>
-                        <Edit3 className="w-3.5 h-3.5 me-1" />Edit
+                        <Edit3 className="w-3.5 h-3.5 me-1" />{t('reports.dashboard.edit')}
                       </Button>
                     )}
                     {canRun && canExportReports && (['excel', 'pdf', 'word'] as const).map(fmt => (
-                      <Button key={fmt} size="sm" variant="ghost" title={`Export as ${fmt}`} disabled={!!exporting[`${report.id}-${fmt}`]} onClick={() => handleExport(report.id, fmt, report.name)}>
+                      <Button key={fmt} size="sm" variant="ghost" title={t('reports.dashboard.exportAs', { format: fmt.toUpperCase() })} disabled={!!exporting[`${report.id}-${fmt}`]} onClick={() => handleExport(report.id, fmt, report.name)}>
                         {FORMAT_ICONS[fmt]}
                       </Button>
                     ))}
@@ -864,8 +856,8 @@ export function ReportsDashboard() {
               {runResult[report.id] && (
                 <div className="border-t">
                   <div className="px-5 py-2 bg-[#F8FAFC] flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{runResult[report.id].rows?.length} of {runResult[report.id].total} rows (page 1, limit 100)</span>
-                    <Button size="sm" variant="ghost" className="text-xs h-6" onClick={() => setRunResult(p => { const c = { ...p }; delete c[report.id]; return c; })}>Collapse</Button>
+                    <span>{t('reports.dashboard.runSummary', { shown: runResult[report.id].rows?.length ?? 0, total: runResult[report.id].total ?? 0 })}</span>
+                    <Button size="sm" variant="ghost" className="text-xs h-6" onClick={() => setRunResult(p => { const c = { ...p }; delete c[report.id]; return c; })}>{t('reports.dashboard.collapse')}</Button>
                   </div>
                   <div className="overflow-x-auto">
                     <PreviewTable result={runResult[report.id]} maxRows={20} />

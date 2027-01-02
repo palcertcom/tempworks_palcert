@@ -419,6 +419,7 @@ async function execute(cluster, major, exceptions, NativeClient, readerSpec) {
       Object.assign(results.guardedWrites, await (await import('./add-user-http.mjs')).addUser(c, http, live));
       Object.assign(results.guardedWrites, await (await import('./paused-jobs-http.mjs')).pausedJobsCheck(c, http, live));
       Object.assign(results.guardedWrites, await (await import('./ui-findings-http.mjs')).uiFindingsCheck(c, http, { live, tokens, ids }));
+      Object.assign(results.guardedWrites, await (await import('./ui-partials-http.mjs')).uiPartialsCheck(c, http, { live, tokens }));
       Object.assign(results.guardedWrites, await (await import('./pipeline-http.mjs')).pipelineWrites(c, http, ids));
       Object.assign(results.guardedWrites, await (await import('./agency-http.mjs')).agencyWrites(c, http, ids, live, tokens));
       Object.assign(results.guardedWrites, await (await import('./staff-http.mjs')).staffWrites(c, http, ids, live, tokens));

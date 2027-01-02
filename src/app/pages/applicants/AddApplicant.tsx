@@ -11,6 +11,7 @@ import { ArrowLeft, ChevronRight, ChevronLeft, UserPlus, ShieldOff, Save, Trash2
 import { toast } from 'sonner';
 import { confirm } from '../../components/ui/ConfirmDialog';
 import { apiError, fieldErrors as resolveFieldErrors, isValidationError } from '../../../i18n/apiError';
+import { validationFocus } from '../../components/applicants/field-steps';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ApplicantFormSteps, EMPTY_FORM, getVisibleTabs, getStepErrors, getStepFieldErrors, StepIndicator, FormSettings, DEFAULT_FORM_SETTINGS, ApplicantFormData } from '../../components/applicants/ApplicantFormSteps';
 import { joinPhone } from '../../data/phoneCodes';
@@ -26,6 +27,7 @@ export function AddApplicant() {
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [jobTypes, setJobTypes] = useState<any[]>([]);
+  const [jobTypesLoaded, setJobTypesLoaded] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(DEFAULT_FORM_SETTINGS);
   const [uploadedFiles, setUploadedFiles] = useState<any[]>([]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -56,9 +58,19 @@ export function AddApplicant() {
   // /apply flow where the applicant has to agree to data processing.
   const visibleTabs = useMemo(() => getVisibleTabs(formData, true), [formData.hasDrivingLicense]);
 
+  // UI report, partial item 2: a server validation error moves the form to
+  // the step holding the field and names it, instead of a bare "Validation
+  // failed" on the current step.
+  const focusValidation = (errs: Record<string, string>) => {
+    setFieldErrors(errs);
+    const focus = validationFocus(errs, visibleTabs);
+    if (focus.step !== null) { setCurrentStep(focus.step); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    return focus;
+  };
+
   useEffect(() => {
     Promise.all([
-      settingsApi.getJobTypes().then(setJobTypes).catch(() => {}),
+      settingsApi.getJobTypes().then(setJobTypes).catch(() => {}).finally(() => setJobTypesLoaded(true)),
       settingsApi.getAll().then((res: any) => {
         const arr: any[] = Array.isArray(res.form) ? res.form : [];
         if (arr.length > 0) {
@@ -299,10 +311,8 @@ export function AddApplicant() {
       // Backend validation errors → replace inline field map so step
       // components highlight the offending inputs. Otherwise keep the
       // existing toast-style error rendering.
-      if (isValidationError(err)) {
-        setFieldErrors(resolveFieldErrors(err));
-      }
-      toast.error(apiError(err, 'Failed to create applicant'));
+      const focus = isValidationError(err) ? focusValidation(resolveFieldErrors(err)) : null;
+      toast.error(focus?.message ?? apiError(err, 'Failed to create applicant'));
     } finally {
       setSubmitting(false);
     }
@@ -383,6 +393,7 @@ export function AddApplicant() {
       <Card>
         <CardContent className="p-8">
           <ApplicantFormSteps
+            jobTypesLoaded={jobTypesLoaded}
             currentStep={currentStep}
             visibleTabs={visibleTabs}
             formData={formData}

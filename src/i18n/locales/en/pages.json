@@ -859,7 +859,12 @@
     },
     "editPage": {
       "applicantSubtitle": "Update applicant information - ID: {{id}}",
-      "candidateSubtitle": "Update candidate information - ID: {{id}}"
+      "candidateSubtitle": "Update candidate information - ID: {{id}}",
+      "notFoundTitle": "This record can no longer be edited here",
+      "notFoundBody": "It was not found as an applicant or candidate: it may have been converted to an employee, archived or removed.",
+      "failedTitle": "The record could not be loaded",
+      "failedBody": "Nothing was changed. Try again later or go back to the list.",
+      "backToList": "Back to the list"
     },
     "deleteRequestsPage": {
       "approveTitle": "Approve delete request?",
@@ -1520,7 +1525,8 @@
         "abroadCountryPh": "Country",
         "abroadAddress": "Full Address",
         "abroadDateFrom": "Date From",
-        "abroadDateTo": "Date To"
+        "abroadDateTo": "Date To",
+        "noCategories": "No job categories are set up yet"
       },
       "step2": {
         "title": "Contact Details",
@@ -3656,6 +3662,12 @@
         "updated": "Vehicle updated",
         "created": "Vehicle created",
         "saveFailed": "Save failed"
+      },
+      "lookupHint": {
+        "title": "Vehicle types and statuses are not set up yet",
+        "manage": "Add them in Vehicle Settings; the vehicle type is required to save.",
+        "askAdmin": "A platform administrator adds them in Settings → Vehicle Settings; until then the vehicle cannot be saved (the type is required).",
+        "openSettings": "Open Vehicle Settings"
       }
     },
     "workshops": {
@@ -4031,7 +4043,80 @@
       "valueTo": "Value (to)",
       "loadingSavedReports": "Loading saved reports…",
       "noSavedReportsTitle": "No saved reports yet",
-      "noSavedReportsBody": "Use the Report Builder tab to create and save your first report."
+      "noSavedReportsBody": "Use the Report Builder tab to create and save your first report.",
+      "tabDashboard": "Dashboard",
+      "tabSaved": "Saved Reports",
+      "kpi": {
+        "totalEmployees": "Total Employees",
+        "totalApplicants": "Total Applicants",
+        "openAlerts": "Open Alerts",
+        "docsExpiring": "Docs Expiring (30d)",
+        "activeN": "{{count}} active",
+        "newThisMonthN": "+{{count}} this month",
+        "criticalN": "{{count}} critical",
+        "within30Days": "within next 30 days"
+      },
+      "editReport": "Edit Report",
+      "nameLabel": "Name",
+      "namePh": "Active Employees by Country",
+      "descriptionLabel": "Description",
+      "optionalPh": "Optional",
+      "dataSourceLabel": "Data Source",
+      "selectPh": "Select…",
+      "columns": "Columns",
+      "displayNamePh": "Display name",
+      "groupBy": "Group by",
+      "aggregate": "Aggregate",
+      "columnOrder": "Column Order",
+      "sorting": "Sorting",
+      "addFieldPh": "+ Add field",
+      "sortAsc": "Ascending",
+      "sortDesc": "Descending",
+      "filters": "Filters",
+      "field": "Field",
+      "operator": "Operator",
+      "value": "Value",
+      "valueFrom": "Value (from)",
+      "valuePh": "value",
+      "endPh": "end",
+      "operators": {
+        "eq": "Equals",
+        "ne": "Not Equals",
+        "gt": "Greater Than",
+        "gte": "Greater or Equal",
+        "lt": "Less Than",
+        "lte": "Less or Equal",
+        "like": "Contains",
+        "between": "Between",
+        "in": "In (comma-separated)",
+        "is_null": "Is Empty",
+        "is_not_null": "Is Not Empty"
+      },
+      "aggregations": {
+        "COUNT": "Count",
+        "SUM": "Sum",
+        "AVG": "Average",
+        "MIN": "Minimum",
+        "MAX": "Maximum"
+      },
+      "runningPreview": "Running preview…",
+      "preview50": "Preview (50 rows)",
+      "saving": "Saving…",
+      "updateReport": "Update Report",
+      "saveReport": "Save Report",
+      "exporting": "Exporting…",
+      "previewTitle": "Preview — {{shown}} of {{total}} total rows",
+      "columnsN": "{{count}} columns",
+      "filtersN": "{{count}} filters",
+      "sortsN": "{{count}} sorts",
+      "updatedAt": "Updated {{date}}",
+      "run": "Run",
+      "edit": "Edit",
+      "exportAs": "Export as {{format}}",
+      "runSummary": "{{shown}} of {{total}} rows (page 1, limit 100)",
+      "collapse": "Collapse",
+      "yes": "Yes",
+      "no": "No"
     },
     "sharing": {
       "permission": {
@@ -4750,7 +4835,8 @@
         "databaseStatus": "Database Status",
         "totalUsers": "Total Users",
         "notSet": "Not set"
-      }
+      },
+      "noAccess": "You don't have permission to view Settings."
     },
     "documentTypes": {
       "list": "Document Types",

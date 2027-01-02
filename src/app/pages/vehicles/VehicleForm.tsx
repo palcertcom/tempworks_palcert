@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Save, Truck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -19,6 +19,9 @@ import { FieldError } from '../../components/ui/field-error';
 import { ValidationSummary } from '../../components/ui/validation-summary';
 import { enumLabel } from '../../../i18n/enumLabel';
 import { DateInput } from '../../components/ui/date-input';
+import { usePermissions } from '../../hooks/usePermissions';
+import { hasPlatformLevel } from '../../utils/platformAuthority';
+import { vehicleLookupHint } from './vehicle-lookups';
 
 type VehicleLookups = Record<string, string[]>;
 
@@ -132,6 +135,9 @@ export function VehicleForm() {
   // Phase 3.19 — SUPER PlatformAdmin tenant reassignment.
   const me = getCurrentUser();
   const isSuper = me?.platformAdmin?.level === 'SUPER';
+  // Same rule as the Vehicle Settings card on the Settings page.
+  const { canEdit } = usePermissions();
+  const lookupHint = vehicleLookupHint(lookups, canEdit('settings') && hasPlatformLevel(me, 'OPERATOR'));
   const [tenantOptions, setTenantOptions] = useState<Array<{ id: string; name: string; slug: string }>>([]);
   useEffect(() => {
     if (!isSuper) return;
@@ -332,6 +338,17 @@ export function VehicleForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <ValidationSummary errors={fieldErrs} />
+        {lookupHint && (
+          <div role="status" data-testid="vehicle-lookup-hint" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-medium">{t('pages:vehicles.form.lookupHint.title')}</p>
+            <p className="mt-1">
+              {t(`pages:vehicles.form.lookupHint.${lookupHint}`)}
+              {lookupHint === 'manage' && (
+                <> <Link to="/dashboard/settings/vehicles" className="underline font-medium">{t('pages:vehicles.form.lookupHint.openSettings')}</Link></>
+              )}
+            </p>
+          </div>
+        )}
         {/* Vehicle Details */}
         <Card>
           <CardHeader><CardTitle className="text-base">{t('pages:vehicles.form.sections.details')}</CardTitle></CardHeader>

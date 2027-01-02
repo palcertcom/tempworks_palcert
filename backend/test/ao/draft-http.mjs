@@ -66,7 +66,12 @@ export async function draftWrites(c, http, live, tokens) {
       ]);
       await upload('documents', name);
     }
-    await http('admin', 'POST', p + '/submit', 400, result);
+    // UI report, partial item 2: the missing dates are named by the form's
+    // own fields, so the form can move to their step and highlight them.
+    const missing = await http('admin', 'POST', p + '/submit', 400, result);
+    assert.equal(missing.code, 'VALIDATION.FAILED');
+    assert.deepEqual(missing.fields.map((f) => f.field).sort(), ['passportExpiryDate', 'passportIssueDate']);
+    assert.deepEqual(missing.fields.map((f) => f.code).sort(), ['VALIDATION.EXPIRY_DATE_REQUIRED', 'VALIDATION.ISSUE_DATE_REQUIRED']);
     Object.assign(result.applicationData, {
       passportNumber: 'P01',
       passportIssueDate: '2024-01-01',

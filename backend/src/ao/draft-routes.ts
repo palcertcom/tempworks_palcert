@@ -28,7 +28,7 @@ import { readConfidentialFile } from '../common/storage/confidential-file';
 import { sendStoredFile } from '../common/storage/file-response';
 import { memoryUpload, IMAGE_MIME, DOCUMENT_MIME } from '../common/storage/multer.config';
 import { contentMatchesDeclared } from '../common/storage/content-sniff';
-import { resolveCanonicalDocumentType } from '../documents/document-metadata-rules';
+import { resolveCanonicalDocumentType, validateDocumentMetadata } from '../documents/document-metadata-rules';
 import { syncDocument } from './document-sync';
 import { DocumentIdService } from '../documents/document-id.service';
 import { actor, Actor, AoAccess, Tx } from './access';
@@ -62,6 +62,26 @@ async function checkJob(tx: Tx, u: Actor, id: string | null) {
         any[]
       >`SELECT id FROM job_ads WHERE id=${str(id)} AND "tenantId"=${u.tenantId} AND "deletedAt" IS NULL AND status='PUBLISHED' FOR SHARE`,
     );
+}
+// UI report, partial item 2: a document attached from the application form
+// takes its dates and number from the form's own fields (passportExpiryDate,
+// euVisaExpiryDate, ...). A missing one is reported under that form field, so
+// the form can move to its step and highlight it; the generic names
+// (expiryDate, ...) match no input there. Same rule, code and message as
+// assertDocumentMetadata, which still runs when the document is recorded.
+const FORM_SUFFIX = { issueDate: 'IssueDate', expiryDate: 'ExpiryDate', documentNumber: 'Number' } as const;
+export function draftMetadataErrors(type: { code?: string | null; name?: string | null } | null | undefined, prefix: string | null, fields: Record<string, unknown>) {
+  if (!prefix) return [];
+  return validateDocumentMetadata(type, fields).map((f) => ({ ...f, field: prefix + FORM_SUFFIX[f.field] }));
+}
+function assertDraftMetadata(type: any, prefix: string | null, fields: Record<string, unknown>) {
+  const errors = draftMetadataErrors(type, prefix, fields);
+  if (errors.length)
+    throw new BadRequestException({
+      code: 'VALIDATION.FAILED',
+      message: errors.map((f) => f.message).join('; '),
+      fields: errors,
+    });
 }
 async function attach(
   tx: Tx,
@@ -103,6 +123,7 @@ async function attach(
         documentNumber: form[prefix + 'Number'],
       }
     : {};
+  assertDraftMetadata(type, prefix, fields);
   const docId = await modules
     .get(DocumentIdService, { strict: false })
     .generate(entityId, 'APPLICANT', documentTypeId, tx);

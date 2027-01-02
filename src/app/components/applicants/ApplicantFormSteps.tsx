@@ -16,6 +16,7 @@ import { enumLabel } from '../../../i18n/enumLabel';
 import { countryName } from '../../../i18n/formatters';
 import { DateInput } from '../ui/date-input';
 import { PhoneCodeCombobox } from '../ui/PhoneCodeCombobox';
+import { jobCategoryPlaceholderKey } from './field-steps';
 
 /** Shorthand for translating keys under pages.applicants.form.* */
 const tf = (key: string, opts?: Record<string, unknown>): string =>
@@ -949,10 +950,11 @@ function localizeJobCategoryName(name: string, tEnums: ReturnType<typeof useTran
   return tEnums(`jobCategory.${name}`, { defaultValue: name });
 }
 
-function Step1Personal({ d, u, jobTypes, photoFile, onPhotoChange, existingPhotoUrl, jobAdTitle }: {
+function Step1Personal({ d, u, jobTypes, jobTypesLoaded, photoFile, onPhotoChange, existingPhotoUrl, jobAdTitle }: {
   d: ApplicantFormData;
   u: (fn: (p: ApplicantFormData) => ApplicantFormData) => void;
   jobTypes: JobType[];
+  jobTypesLoaded?: boolean;
   photoFile?: File | null;
   onPhotoChange?: (file: File | null) => void;
   existingPhotoUrl?: string;
@@ -981,7 +983,7 @@ function Step1Personal({ d, u, jobTypes, photoFile, onPhotoChange, existingPhoto
             <SubSection title={t('applicants.form.step1.jobCategory')} />
             <Select value={d.jobTypeId} onValueChange={set('jobTypeId')} disabled={jobTypes.length === 0}>
               <SelectTrigger>
-                <SelectValue placeholder={jobTypes.length === 0 ? t('applicants.form.step1.loadingCategories') : t('applicants.form.step1.jobCategoryPh')} />
+                <SelectValue placeholder={t(`applicants.form.step1.${jobCategoryPlaceholderKey(jobTypes.length, jobTypesLoaded)}`)} />
               </SelectTrigger>
               <SelectContent>
                 {jobTypes.map(jt => <SelectItem key={jt.id} value={jt.id}>{localizeJobCategoryName(jt.name, tEnums)}</SelectItem>)}
@@ -2970,6 +2972,9 @@ export interface ApplicantFormStepsProps {
   formData: ApplicantFormData;
   onChange: (updater: (prev: ApplicantFormData) => ApplicantFormData) => void;
   jobTypes?: JobType[];
+  /** True once the job category list has been fetched (even if empty or
+   *  failed), so an empty list says "no categories" instead of "loading". */
+  jobTypesLoaded?: boolean;
   uploadedFiles?: UploadedFileItem[];
   onFilesChange?: (files: UploadedFileItem[]) => void;
   settings?: FormSettings;
@@ -2992,6 +2997,7 @@ export function ApplicantFormSteps({
   formData: d,
   onChange: u,
   jobTypes = [],
+  jobTypesLoaded,
   uploadedFiles = [],
   onFilesChange = () => {},
   settings = DEFAULT_FORM_SETTINGS,
@@ -3007,7 +3013,7 @@ export function ApplicantFormSteps({
 
   return (
     <>
-      {actualTab === 1 && <Step1Personal d={d} u={u} jobTypes={jobTypes} photoFile={photoFile} onPhotoChange={onPhotoChange} existingPhotoUrl={existingPhotoUrl} jobAdTitle={jobAdTitle} />}
+      {actualTab === 1 && <Step1Personal d={d} u={u} jobTypes={jobTypes} jobTypesLoaded={jobTypesLoaded} photoFile={photoFile} onPhotoChange={onPhotoChange} existingPhotoUrl={existingPhotoUrl} jobAdTitle={jobAdTitle} />}
       {actualTab === 2 && <Step2Contact d={d} u={u} settings={settings} hideEmergencyContact={hideEmergencyContact} />}
       {actualTab === 3 && <Step3Identification d={d} u={u} settings={settings} uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} requiredDocuments={requiredDocuments} fieldErrors={fieldErrors} />}
       {actualTab === 4 && <Step4DrivingLicense d={d} u={u} settings={settings} uploadedFiles={uploadedFiles} onFilesChange={onFilesChange} requiredDocuments={requiredDocuments} fieldErrors={fieldErrors} />}

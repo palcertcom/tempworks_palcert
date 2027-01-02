@@ -19,6 +19,7 @@ import { CountrySelect } from '../../components/ui/CountrySelect';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { toast } from 'sonner';
 import { agenciesApi } from '../../services/api';
+import { pathAfterAgencyCreate } from './agency-after-create';
 
 // Lightweight website validator — mirrors the backend's IsUrl(require_protocol: false)
 // which tolerates "www.example.com" as well as "https://example.com".
@@ -142,7 +143,7 @@ export function AddAgency() {
         catch (err: any) { toast.warning(t('agencies.add.toast.logoUploadFailed', { error: apiError(err) })); }
       }
       toast.success(t('agencies.add.toast.addSuccess'));
-      navigate(created?.id ? `/dashboard/agencies/${created.id}` : '/dashboard/agencies');
+      navigate(pathAfterAgencyCreate(created?.id, getCurrentUser()));
     } catch (err: any) {
       setFromError(err);
       toast.error(apiError(err, t('agencies.add.toast.addFailed')));

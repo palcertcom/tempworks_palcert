@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { applicantsApi, settingsApi, agenciesApi, documentsApi, getCurrentUser } from '../../services/api';
 import { apiError, fieldErrors as resolveFieldErrors, isValidationError } from '../../../i18n/apiError';
+import { validationFocus, loadErrorKind } from '../../components/applicants/field-steps';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Label } from '../../components/ui/label';
@@ -29,6 +30,7 @@ export function EditApplicant() {
   const [formData, setFormData] = useState<ApplicantFormData>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [jobTypes, setJobTypes] = useState<any[]>([]);
+  const [jobTypesLoaded, setJobTypesLoaded] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(DEFAULT_FORM_SETTINGS);
   const [uploadedFiles, setUploadedFiles] = useState<any[]>([]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -43,12 +45,23 @@ export function EditApplicant() {
   const [tenantId, setTenantId] = useState<string>('');
   const agencyRules = agencyFieldRules(aoLab(), getCurrentUser()?.agencyIsSystem === true, loadedAgencyId);
   const [fieldErrs, setFieldErrs] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState<'notFound' | 'failed' | null>(null);
 
   const visibleTabs = useMemo(() => getVisibleTabs(formData), [formData.hasDrivingLicense]);
 
+  // UI report, partial item 2: a server validation error moves the form to
+  // the step holding the field and names it, instead of a bare "Validation
+  // failed" on the current step.
+  const focusValidation = (errs: Record<string, string>) => {
+    setFieldErrs(errs);
+    const focus = validationFocus(errs, visibleTabs);
+    if (focus.step !== null) { setCurrentStep(focus.step); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    return focus;
+  };
+
   useEffect(() => {
     Promise.all([
-      settingsApi.getJobTypes().then(setJobTypes).catch(() => {}),
+      settingsApi.getJobTypes().then(setJobTypes).catch(() => {}).finally(() => setJobTypesLoaded(true)),
       settingsApi.getAll().then((res: any) => {
         const arr: any[] = Array.isArray(res.form) ? res.form : [];
         if (arr.length > 0) {
@@ -76,7 +89,8 @@ export function EditApplicant() {
       if ((applicant as any).hasPhoto ?? applicant.photoUrl) {
         getProtectedImageUrl({ kind: 'applicant', id }).then((u) => { if (u) setExistingPhotoUrl(u); });
       }
-    }).catch(() => {
+    }).catch((err) => {
+      setLoadError(loadErrorKind(err));
       toast.error(t('applicants.toast.loadFailed'));
     }).finally(() => setLoading(false));
   }, [id]);
@@ -199,8 +213,8 @@ export function EditApplicant() {
       toast.success(tc('toast.savedSuccessfully'));
     } catch (err: any) {
       if (!err?.message?.includes('photo upload failed')) {
-        if (isValidationError(err)) setFieldErrs(resolveFieldErrors(err));
-        toast.error(apiError(err, tc('toast.saveFailed')));
+        const focus = isValidationError(err) ? focusValidation(resolveFieldErrors(err)) : null;
+        toast.error(focus?.message ?? apiError(err, tc('toast.saveFailed')));
       }
     } finally {
       setSubmitting(false);
@@ -219,8 +233,8 @@ export function EditApplicant() {
       navigate(`/dashboard/applicants/${id}`);
     } catch (err: any) {
       if (!err?.message?.includes('photo upload failed')) {
-        if (isValidationError(err)) setFieldErrs(resolveFieldErrors(err));
-        toast.error(apiError(err, tc('toast.saveFailed')));
+        const focus = isValidationError(err) ? focusValidation(resolveFieldErrors(err)) : null;
+        toast.error(focus?.message ?? apiError(err, tc('toast.saveFailed')));
       }
     } finally {
       setSubmitting(false);
@@ -229,6 +243,20 @@ export function EditApplicant() {
 
   if (loading) {
     return <div className="flex items-center justify-center h-64 text-muted-foreground">{tc('states.loading')}</div>;
+  }
+
+  // UI report, partial item 4: a record that did not load (converted,
+  // archived, removed, or any other error) gets a message and a way back,
+  // not an empty form whose Save would fail.
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground" data-testid="edit-load-error">
+        <ShieldOff className="w-12 h-12 opacity-30" />
+        <p className="text-lg font-semibold">{t(`applicants.editPage.${loadError}Title`)}</p>
+        <p className="text-sm text-center max-w-md">{t(`applicants.editPage.${loadError}Body`)}</p>
+        <Button asChild variant="outline"><Link to="/dashboard/applicants"><ArrowLeft className="w-4 h-4 me-2" />{t('applicants.editPage.backToList')}</Link></Button>
+      </div>
+    );
   }
 
   if (!canEdit('applicants')) {
@@ -298,6 +326,7 @@ export function EditApplicant() {
       <Card>
         <CardContent className="p-8">
           <ApplicantFormSteps
+            jobTypesLoaded={jobTypesLoaded}
             currentStep={currentStep}
             visibleTabs={visibleTabs}
             formData={formData}

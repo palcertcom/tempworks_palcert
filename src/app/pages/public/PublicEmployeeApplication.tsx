@@ -30,6 +30,7 @@ export function PublicEmployeeApplication() {
   const [formData, setFormData] = useState<ApplicantFormData>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [jobTypes, setJobTypes] = useState<{ id: string; name: string }[]>([]);
+  const [jobTypesLoaded, setJobTypesLoaded] = useState(false);
   const [settings, setSettings] = useState<FormSettings>(DEFAULT_FORM_SETTINGS);
   const [uploadedFiles, setUploadedFiles] = useState<any[]>(() => {
     try {
@@ -58,7 +59,7 @@ export function PublicEmployeeApplication() {
         const match = types.find((t) => t.name === jobCategory);
         if (match) setFormData(prev => ({ ...prev, jobTypeId: match.id }));
       }
-    });
+    }).catch(() => {}).finally(() => setJobTypesLoaded(true));
   }, [i18n.language, jobCategory]);
 
   useEffect(() => {
@@ -264,6 +265,7 @@ export function PublicEmployeeApplication() {
       <main className="flex-1 max-w-5xl mx-auto w-full px-6 py-8">
         <div className="bg-white rounded-xl shadow-sm border p-8">
           <ApplicantFormSteps
+            jobTypesLoaded={jobTypesLoaded}
             currentStep={currentStep}
             visibleTabs={visibleTabs}
             formData={formData}
